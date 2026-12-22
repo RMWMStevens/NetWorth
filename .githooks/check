@@ -104,22 +104,14 @@ content=$(added | LC_ALL=C awk '
   file ~ /packages\.lock\.json$/ && /^\+ *"contentHash": "[A-Za-z0-9+\/=]*",?$/ { next }
   {
     line = substr($0, 2)
-    # A pinned action ends in a commit hash of 40 characters, which can look like an IBAN.
-    if (match(line, /@[0-9a-f]+/) && RLENGTH == 41) line = substr(line, 1, RSTART) substr(line, RSTART + RLENGTH)
-    # A commit hash is a whole word of 40 lowercase hexadecimal characters; as random text it can look
-    # like an IBAN, for example in the merge message GitHub writes ("Merge {sha} into {sha}"). A word
-    # glued to a letter, digit or underscore is not a hash and stays in the check.
+    # A whole word of 40 lowercase hexadecimal characters is a commit hash: random text that can look like an IBAN.
     rest = line
     line = ""
-    while (match(rest, /[0-9a-f]+/)) {
+    while (match(rest, /[0-9A-Za-z_]+/)) {
       word = substr(rest, RSTART, RLENGTH)
-      before = substr(rest, 1, RSTART - 1)
-      after = substr(rest, RSTART + RLENGTH)
-      prior = (before != "") ? substr(before, length(before), 1) : substr(line, length(line), 1)
-      line = line before
-      if (RLENGTH != 40 || prior ~ /[0-9A-Za-z_]/ || after ~ /^[0-9A-Za-z_]/)
-        line = line word
-      rest = after
+      line = line substr(rest, 1, RSTART - 1)
+      rest = substr(rest, RSTART + RLENGTH)
+      if (length(word) != 40 || word ~ /[^0-9a-f]/) line = line word
     }
     line = line rest
     if (iban(line)) print file ": a real IBAN (its check digits are right)"
