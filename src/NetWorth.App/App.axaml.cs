@@ -21,7 +21,7 @@ public class App : Application
     }
 
     /// <summary>The choice of start window, with the open session for Main and the message for Failed.</summary>
-    internal readonly record struct StartChoice(StartWindow Window, AppDbContext? Session, string? Error);
+    internal readonly record struct StartChoice(StartWindow Window, VaultSession? Session, string? Error);
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
@@ -69,6 +69,15 @@ public class App : Application
                     desktop.MainWindow = window;
                 }
             }
+
+#if !DEBUG
+            if (desktop.MainWindow is { } firstWindow)
+            {
+                // One line per start, after the second drawn frame of the first window. Only Release
+                // builds record: a Debug start (dotnet run) would mix into the same log.
+                StartTime.RecordAfterFirstFrames(firstWindow);
+            }
+#endif
         }
 
         base.OnFrameworkInitializationCompleted();

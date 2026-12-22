@@ -5,6 +5,12 @@
     <AssemblyName>NetWorth</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <!-- Native AOT: a publish compiles the app to machine code. An ordinary build gets the AOT
+         analyzers and the same runtime limits, such as no reflection-based JSON. -->
+    <PublishAot>true</PublishAot>
+    <!-- Pins the publish RID, so the SDK does not default it to the build PC's own RID and
+         append that to RuntimeIdentifiers (see Directory.Build.props). -->
+    <PublishRuntimeIdentifier>win-x64</PublishRuntimeIdentifier>
   </PropertyGroup>
 
   <ItemGroup>

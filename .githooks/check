@@ -104,8 +104,16 @@ content=$(added | LC_ALL=C awk '
   file ~ /packages\.lock\.json$/ && /^\+ *"contentHash": "[A-Za-z0-9+\/=]*",?$/ { next }
   {
     line = substr($0, 2)
-    # A pinned action ends in a commit hash of 40 characters, which can look like an IBAN.
-    if (match(line, /@[0-9a-f]+/) && RLENGTH == 41) line = substr(line, 1, RSTART) substr(line, RSTART + RLENGTH)
+    # A whole word of 40 lowercase hexadecimal characters is a commit hash: random text that can look like an IBAN.
+    rest = line
+    line = ""
+    while (match(rest, /[0-9A-Za-z_]+/)) {
+      word = substr(rest, RSTART, RLENGTH)
+      line = line substr(rest, 1, RSTART - 1)
+      rest = substr(rest, RSTART + RLENGTH)
+      if (length(word) != 40 || word ~ /[^0-9a-f]/) line = line word
+    }
+    line = line rest
     if (iban(line)) print file ": a real IBAN (its check digits are right)"
     # A data row: 9 or more quoted fields, also as a C# string, or a date and 8 or more separators
     # without a space after them. The named test CSVs skip this rule; the IBAN rule above still holds.

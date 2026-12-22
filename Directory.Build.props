@@ -18,6 +18,15 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
 
+  <!-- The one RID this app is published for, named for every project so the lock files stay
+       valid on every OS. The App project pins PublishRuntimeIdentifier to the same RID: with
+       PublishAot the SDK would otherwise default it to the build PC's own RID and append that
+       to this list (linux-x64 on the CI runner), which breaks the locked restore there.
+       Linux support names its own RID later. -->
+  <PropertyGroup>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+  </PropertyGroup>
+
   <!--
     Avalonia sends data about each build (a machine id among it) from this package's build target.
     Excluding its assets keeps the target out of every build, with no setting on any PC or in CI.

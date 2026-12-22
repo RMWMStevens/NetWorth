@@ -19,11 +19,10 @@ public class OfflineTests
     // network code before adding it here.
     // Socket code sits in Avalonia (the designer preview), Avalonia.Remote.Protocol (the same),
     // Avalonia.FreeDesktop.AtSpi and Tmds.DBus.Protocol (local Linux services). The app uses none
-    // of it on Windows. No package refers to System.Net.Http. EF Core refers to System.Net only in
-    // value converters that parse IPAddress and PhysicalAddress (read in the assembly metadata on
-    // 2026-12-22); it opens no connection. SQLitePCLRaw and SQLite3MC wrap the local native
-    // library, ProtectedData wraps DPAPI, and the Microsoft.Extensions packages hold no network
-    // code.
+    // of it on Windows. No package refers to System.Net.Http. Microsoft.Data.Sqlite and
+    // SQLitePCLRaw/SQLite3MC wrap the local native library, ProtectedData wraps DPAPI. The
+    // ILCompiler packages run at publish time on the build PC and are not shipped in the app; a
+    // scan of their assemblies found no System.Net reference either (2026-12-22).
     private static readonly HashSet<string> Packages = new(StringComparer.OrdinalIgnoreCase)
     {
         "Avalonia 12.2.2",
@@ -46,30 +45,18 @@ public class OfflineTests
         "HarfBuzzSharp.NativeAssets.Win32 8.3.1.3",
         "MicroCom.Runtime 0.11.7",
         "Microsoft.Data.Sqlite.Core 10.0.16",
-        "Microsoft.EntityFrameworkCore 10.0.16",
-        "Microsoft.EntityFrameworkCore.Abstractions 10.0.16",
-        "Microsoft.EntityFrameworkCore.Analyzers 10.0.16",
-        "Microsoft.EntityFrameworkCore.Relational 10.0.16",
-        "Microsoft.EntityFrameworkCore.Sqlite.Core 10.0.16",
-        "Microsoft.Extensions.Caching.Abstractions 10.0.16",
-        "Microsoft.Extensions.Caching.Memory 10.0.16",
-        "Microsoft.Extensions.Configuration.Abstractions 10.0.16",
-        "Microsoft.Extensions.DependencyInjection 10.0.16",
-        "Microsoft.Extensions.DependencyInjection.Abstractions 10.0.16",
-        "Microsoft.Extensions.DependencyModel 10.0.16",
-        "Microsoft.Extensions.Logging 10.0.16",
-        "Microsoft.Extensions.Logging.Abstractions 10.0.16",
-        "Microsoft.Extensions.Options 10.0.16",
-        "Microsoft.Extensions.Primitives 10.0.16",
-        "SQLite3MC.PCLRaw.bundle 2.8.0",
-        "SQLite3MC.PCLRaw.lib 2.8.0",
-        "SQLite3MC.PCLRaw.provider 2.8.0",
-        "SQLitePCLRaw.core 3.0.2",
+        "Microsoft.DotNet.ILCompiler 10.0.16",
+        "Microsoft.NET.ILLink.Tasks 10.0.16",
+        "runtime.win-x64.Microsoft.DotNet.ILCompiler 10.0.16",
         "SkiaSharp 3.119.4",
         "SkiaSharp.NativeAssets.Linux 3.119.4",
         "SkiaSharp.NativeAssets.macOS 3.119.4",
         "SkiaSharp.NativeAssets.WebAssembly 3.119.4",
         "SkiaSharp.NativeAssets.Win32 3.119.4",
+        "SQLite3MC.PCLRaw.bundle 2.8.0",
+        "SQLite3MC.PCLRaw.lib 2.8.0",
+        "SQLite3MC.PCLRaw.provider 2.8.0",
+        "SQLitePCLRaw.core 3.0.2",
         "System.Security.Cryptography.ProtectedData 10.0.16",
         "Tmds.DBus.Protocol 0.94.1",
     };

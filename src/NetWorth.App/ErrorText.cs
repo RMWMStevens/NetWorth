@@ -20,6 +20,7 @@ internal static class ErrorText
     {
         ErrorKind.NotABackup => texts.NotABackup,
         ErrorKind.DatabaseExists => texts.DatabaseExists,
+        ErrorKind.DatabaseNewerThanApp => texts.DatabaseNewerThanApp,
         ErrorKind.InsideGitFolder => texts.InsideGitFolder,
         ErrorKind.InsideStackFolder => texts.InsideStackFolder,
         _ => Fallback(texts, error),

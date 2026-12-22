@@ -8,7 +8,7 @@ namespace NetWorth.App;
 public partial class MainWindow : Window
 {
     private readonly Vault? _vault;
-    private AppDbContext? _session;
+    private VaultSession? _session;
 
     // Without a vault, as the tests build the window: the data menu stays disabled.
     public MainWindow()
@@ -18,7 +18,7 @@ public partial class MainWindow : Window
         RestoreBackupItem.IsEnabled = false;
     }
 
-    internal MainWindow(AppDbContext session, Vault vault, Language language) : this()
+    internal MainWindow(VaultSession session, Vault vault, Language language) : this()
     {
         _session = session;
         _vault = vault;

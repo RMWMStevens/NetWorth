@@ -105,7 +105,7 @@ public sealed class VaultViewModel : INotifyPropertyChanged
     public bool HasError => Error is not null;
 
     /// <summary>Set when the database is open; the window then closes.</summary>
-    public AppDbContext? Session { get; private set; }
+    public VaultSession? Session { get; private set; }
 
     /// <summary>Generates and shows a new recovery key. <see cref="Continue"/> creates the database with it.</summary>
     public void Create()
