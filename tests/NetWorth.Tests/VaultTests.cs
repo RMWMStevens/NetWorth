@@ -108,6 +108,20 @@ public sealed class VaultTests : IDisposable
     }
 
     [Fact]
+    public void OpenWithRecoveryKey_WhenTheKeyWriteFails_LeavesNoOpenFile()
+    {
+        var protector = new FakeKeyProtector();
+        var vault = new Vault(_temp.PathTo("data"), protector);
+        var recoveryKey = vault.Create();
+        protector.ThrowOnProtect = true;
+
+        Assert.ThrowsAny<Exception>(() => vault.OpenWithRecoveryKey(recoveryKey));
+
+        // An undisposed context would keep the file open and block this delete on Windows.
+        File.Delete(_temp.PathTo("data/networth.db"));
+    }
+
+    [Fact]
     public void Database_WithoutAnyKey_RefusesToRead()
     {
         var vault = NewVault("data");

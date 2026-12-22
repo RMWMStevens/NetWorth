@@ -79,8 +79,17 @@ public sealed class Vault
     {
         var databaseKey = KeyFile.ReadRecovery(_folder, recoveryKey);
         var context = Open(DatabasePath, databaseKey);
-        KeyFile.WriteDpapi(_folder, _protector, databaseKey);
-        return context;
+        try
+        {
+            KeyFile.WriteDpapi(_folder, _protector, databaseKey);
+            return context;
+        }
+        catch
+        {
+            // An undisposed context keeps the database file open and can block a later restore.
+            context.Dispose();
+            throw;
+        }
     }
 
     /// <summary>
