@@ -7,25 +7,36 @@ namespace NetWorth.App;
 internal static class Program
 {
     [STAThread]
-    public static int Main(string[] args)
+    public static int Main(string[] args) =>
+        OperatingSystem.IsWindows() ? Run(() => Start(args), ErrorBox.Show) : Start(args);
+
+    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UsePlatformDetect();
+
+    /// <summary>
+    /// Returns what <paramref name="start"/> returns, or 1 after showing why it failed. The app has
+    /// no console and Windows reports nothing for it, so without this it would just be gone.
+    /// </summary>
+    internal static int Run(Func<int> start, Action<string> show)
     {
         try
         {
-            if (OperatingSystem.IsWindows())
-            {
-                CrashReports.TurnOff();
-            }
-
-            return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+            return start();
         }
-        catch (Exception error) when (OperatingSystem.IsWindows())
+        catch (Exception error)
         {
-            // The app has no console and Windows reports nothing for it, so say what failed.
-            var texts = Texts.For(CultureInfo.CurrentCulture.ToLanguage(saved: null));
-            ErrorBox.Show($"{texts.Stopped}\n\n{error.Message}");
+            var texts = Texts.For(CultureInfo.CurrentUICulture.ToLanguage(saved: null));
+            show($"{texts.Stopped}\n\n{error.Message}");
             return 1;
         }
     }
 
-    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UsePlatformDetect();
+    private static int Start(string[] args)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            CrashReports.TurnOff();
+        }
+
+        return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+    }
 }

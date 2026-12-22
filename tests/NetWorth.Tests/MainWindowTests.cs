@@ -34,6 +34,7 @@ public class MainWindowTests
         Assert.DoesNotContain("Overview", texts);
         Assert.Equal([Language.Dutch], saved);
         Assert.Equal("nl-NL", CultureInfo.CurrentCulture.Name);
+        Assert.Equal("nl-NL", CultureInfo.CurrentUICulture.Name);
     }
 
     [AvaloniaFact]

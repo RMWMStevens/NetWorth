@@ -17,4 +17,8 @@
     <ProjectReference Include="..\NetWorth.Lib\NetWorth.Lib.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="NetWorth.Tests" />
+  </ItemGroup>
+
 </Project>

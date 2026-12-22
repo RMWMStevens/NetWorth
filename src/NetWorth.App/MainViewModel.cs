@@ -60,7 +60,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     private void Apply()
     {
-        CultureInfo.CurrentCulture = CultureInfo.DefaultThreadCurrentCulture = _language.ToCulture();
+        var culture = _language.ToCulture();
+        CultureInfo.CurrentCulture = CultureInfo.DefaultThreadCurrentCulture = culture;
+        CultureInfo.CurrentUICulture = CultureInfo.DefaultThreadCurrentUICulture = culture;
         foreach (var item in Screens)
         {
             item.Title = TitleOf(item.Screen);

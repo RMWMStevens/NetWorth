@@ -2,7 +2,7 @@
 
   <!--
     One version per package for the whole solution. The app must not be able to send data, so a
-    new package also goes on the list in tests/NetWorth.Tests/OfflineTests.cs.
+    new package or a new version also goes on the list in tests/NetWorth.Tests/OfflineTests.cs.
   -->
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
