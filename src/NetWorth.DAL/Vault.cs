@@ -29,6 +29,10 @@ public sealed class Vault
 
     private string DatabasePath => Path.Combine(_folder, DatabaseName);
 
+    private string DpapiPath => Path.Combine(_folder, KeyFile.DpapiName);
+
+    private string RecoveryPath => Path.Combine(_folder, KeyFile.RecoveryName);
+
     /// <summary>The database and both wrapped keys are there.</summary>
     public bool Exists => File.Exists(DatabasePath)
         && File.Exists(Path.Combine(_folder, KeyFile.DpapiName))
@@ -135,7 +139,8 @@ public sealed class Vault
     /// opened and integrity-checked before anything changes, so a wrong key or a damaged file
     /// leaves the data alone. <paramref name="beforeReplace"/> runs after that verification and
     /// before the replace, so the caller can close its open session only when the copy is proven
-    /// good. The key files are wrapped again for this PC.
+    /// good. The old database and key files stay under a temp name until the new set is written
+    /// and opens, and go back when a write fails. The key files are wrapped again for this PC.
     /// </summary>
     public void Restore(string backupFile, RecoveryKey recoveryKey, Action? beforeReplace = null)
     {
@@ -143,6 +148,7 @@ public sealed class Vault
         var (databaseKey, databaseBytes) = BackupFile.Read(path, recoveryKey);
         Directory.CreateDirectory(_folder);
         var verify = Path.Combine(_folder, $"networth-{Guid.NewGuid():N}.verify");
+        var movedAside = new List<(string Aside, string Original)>();
         try
         {
             File.WriteAllBytes(verify, databaseBytes);
@@ -160,13 +166,42 @@ public sealed class Vault
 
             beforeReplace?.Invoke();
 
-            File.Move(verify, DatabasePath, overwrite: true);
+            foreach (var original in new[] { DatabasePath, DpapiPath, RecoveryPath })
+            {
+                if (File.Exists(original))
+                {
+                    var aside = $"{original}.old-{Guid.NewGuid():N}";
+                    File.Move(original, aside);
+                    movedAside.Add((aside, original));
+                }
+            }
+
+            File.Move(verify, DatabasePath);
             KeyFile.WriteDpapi(_folder, _protector, databaseKey);
             KeyFile.WriteRecovery(_folder, recoveryKey, databaseKey);
+            using (OpenWithWindowsKey())
+            {
+                // The new set is written and opens; only now may the old set go.
+            }
+        }
+        catch
+        {
+            foreach (var (aside, original) in movedAside)
+            {
+                File.Delete(original);
+                File.Move(aside, original);
+            }
+
+            throw;
         }
         finally
         {
             File.Delete(verify);
+        }
+
+        foreach (var (aside, _) in movedAside)
+        {
+            File.Delete(aside);
         }
     }
 

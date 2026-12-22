@@ -51,7 +51,7 @@ public partial class MainWindow : Window
 
     private async void RestoreBackupClick(object? sender, RoutedEventArgs e)
     {
-        if (_vault is null || _session is null)
+        if (_vault is null)
             return;
 
         var path = await Pickers.BackupFile(this, Texts.RestoreBackup);
@@ -73,7 +73,7 @@ public partial class MainWindow : Window
         }
         else if (_session is null)
         {
-            // The restore did not finish; the old database is still there. Open it again.
+            // The restore did not finish; the old set was put back. Open it again.
             try
             {
                 _session = _vault.OpenWithWindowsKey();

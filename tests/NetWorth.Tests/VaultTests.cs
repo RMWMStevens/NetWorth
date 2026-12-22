@@ -298,6 +298,28 @@ public sealed class VaultTests : IDisposable
     }
 
     [Fact]
+    public void Restore_WhenTheKeyWriteFails_PutsTheOldSetBack()
+    {
+        var protector = new FakeKeyProtector();
+        var vault = new Vault(_temp.PathTo("data"), protector);
+        var recoveryKey = vault.Create();
+        using (var context = vault.OpenWithWindowsKey())
+        {
+            context.MetaValues.Add(new MetaValue { Key = "mark", Value = Marker });
+            context.SaveChanges();
+        }
+
+        var backup = vault.Backup(_temp.PathTo("backups"));
+        var before = HashesOf(_temp.PathTo("data"));
+        protector.ThrowOnProtect = true;
+
+        Assert.ThrowsAny<Exception>(() => vault.Restore(backup, recoveryKey));
+
+        // The old database and both key files are back, byte for byte, and no temp file is left.
+        Assert.Equal(before, HashesOf(_temp.PathTo("data")));
+    }
+
+    [Fact]
     public void Vault_AndBackup_InsideAGitFolder_AreRefused()
     {
         Directory.CreateDirectory(_temp.PathTo("clone/.git"));
