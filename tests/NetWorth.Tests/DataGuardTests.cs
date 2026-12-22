@@ -51,16 +51,6 @@ public sealed class DataGuardTests : IClassFixture<GuardRepository>
     }
 
     [Fact]
-    public void Check_HistoryOfThisRepository_HasNoData()
-    {
-        using var temp = new TempFolder();
-
-        var (exitCode, output) = temp.Run(OfflineTests.RepositoryRoot(), "git", "-c", "alias.check=!.githooks/check", "check", "range", "HEAD");
-
-        Assert.True(exitCode == 0, output);
-    }
-
-    [Fact]
     public void Hooks_InThisRepository_MayBeRun()
     {
         using var temp = new TempFolder();
@@ -76,7 +66,11 @@ public sealed class DataGuardTests : IClassFixture<GuardRepository>
     {
         var german = FakeData.CheckedIban("DE", "000000000000000001");
         var grouped = string.Join(' ', Iban.Chunk(4).Select(part => new string(part)));
-        var row = string.Join(",", Enumerable.Range(1, 10).Select(field => $"\"{field}\""));
+        var fields = Enumerable.Range(1, 10).Select(field => $"{field}").ToArray();
+        var row = string.Join(",", fields.Select(field => $"\"{field}\""));
+        var semicolonRow = row.Replace(',', ';');
+        var codeRow = row.Replace("\"", "\\\"", StringComparison.Ordinal);
+        var datedRow = $"2026-01-31,{string.Join(",", fields)}";
         return new()
         {
             { "tests/export.csv", "made up", "not on the list" },
@@ -90,7 +84,13 @@ public sealed class DataGuardTests : IClassFixture<GuardRepository>
             { "tests/A.cs", $"// {Iban.ToLowerInvariant()}", "a real IBAN" },
             { "tests/A.cs", $"// {german}", "a real IBAN" },
             { "tests/A.cs", $"++ {Iban}", "a real IBAN" },
+            // No-break spaces, then narrow ones, as text copied from a page or a PDF holds.
+            { "tests/A.cs", $"// {grouped.Replace(' ', '\u00a0')}", "a real IBAN" },
+            { "tests/A.cs", $"// {grouped.Replace(' ', '\u202f')}", "a real IBAN" },
             { "docs/decisions/a.md", row, "a row of a data file" },
+            { "docs/decisions/a.md", semicolonRow, "a row of a data file" },
+            { "docs/decisions/a.md", datedRow, "a row of a data file" },
+            { "tests/A.cs", $"var line = \"{codeRow}\";", "a row of a data file" },
             { $"docs/decisions/{Iban}.md", "made up", "a file name): holds a real IBAN" },
             { "tests/A.cs", "a\0b", "binary file" },
         };
@@ -109,15 +109,31 @@ public sealed class DataGuardTests : IClassFixture<GuardRepository>
         Assert.DoesNotContain("TEST000", output, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact]
-    public void Commit_DataFileWithANumberInItsName_PrintsNoNumber()
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    public void Commit_DataFileWithANumberInItsName_PrintsNoNumber(string separator)
     {
-        _repository.Add($"export_{Iban}.csv", "made up");
+        var name = string.Join(separator, Iban.Chunk(4).Select(part => new string(part)));
+        _repository.Add($"export_{name}.csv", "made up");
 
         var (_, output) = _repository.Git("commit", "--quiet", "--message=Add");
 
         Assert.Contains("#########.csv: not on the list", output, StringComparison.Ordinal);
-        Assert.DoesNotContain("0000000001", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("0000", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Commit_DataFileThatAListInASubfolderAllows_IsRefused()
+    {
+        _repository.Write("tests/.gitignore", "!*.csv");
+        _repository.Write("tests/export.csv", "made up");
+        _repository.Git("add", "--all");
+
+        var (exitCode, output) = _repository.Git("commit", "--quiet", "--message=Add");
+
+        Assert.NotEqual(0, exitCode);
+        Assert.Contains("tests/export.csv: not on the list", output, StringComparison.Ordinal);
     }
 
     public static TheoryData<string, string> Allowed()
@@ -129,6 +145,7 @@ public sealed class DataGuardTests : IClassFixture<GuardRepository>
             { "tests/A.cs", $"var account = \"{FakeData.Account(1)}\";" },
             { "tests/A.cs", $"var account = \"{FakeData.Account(fake)}\";" },
             { "tests/A.cs", "// Text at 20 px is 1,0 mm, and it is 24 px in 2026." },
+            { "tests/A.cs", "var days = new[] { \"2026-01-31\", \"b\", \"c\", \"d\", \"e\", \"f\", \"g\", \"h\", \"i\", \"j\" };" },
             // A commit hash of 40 characters that holds the pattern of an IBAN with right check digits.
             { ".github/workflows/ci.yml", $"        uses: some/action@{FakeData.CheckedIban("BE", "000000000001").ToLowerInvariant().PadRight(40, 'a')} # v1" },
             { "tests/packages.lock.json", $"      \"contentHash\": \"{Iban}\"" },
@@ -188,10 +205,12 @@ public sealed class DataGuardTests : IClassFixture<GuardRepository>
     public void Push_DataFileThatComesInThroughAMerge_IsRefused()
     {
         _repository.Git("checkout", "--quiet", "-B", "side");
-        _repository.CommitUnchecked("export.csv", "made up");
+        _repository.CommitUnchecked("src/A.cs", "// a");
         _repository.Git("checkout", "--quiet", "main");
         _repository.CommitUnchecked("src/B.cs", "// b");
-        _repository.Git("merge", "--quiet", "--no-verify", "--message=Merge side", "side");
+        _repository.Git("merge", "--quiet", "--no-commit", "side");
+        // The file is in the merge commit only, in neither side.
+        _repository.CommitUnchecked("export.csv", "made up", message: "Merge side");
 
         AssertRefused("export.csv: not on the list");
     }

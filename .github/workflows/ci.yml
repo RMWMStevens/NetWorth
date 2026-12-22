@@ -1,8 +1,8 @@
 name: CI
 
 # Two profiles, to save Actions minutes on a private repository:
-#   fast  build only (the default while the repository is private)
-#   full  build and tests (the default when it is public)
+#   fast  data check and build (the default while the repository is private)
+#   full  data check, build and tests (the default when it is public)
 # The repository variable CI_PROFILE (fast or full) overrides the pick.
 on:
   pull_request:
@@ -35,11 +35,12 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # The same check as the hooks, over every commit of the pull request or push.
+      # The same check as the hooks, over every commit of the pull request or push. A run by hand
+      # checks what is not on main.
       - name: Check for data files and bank numbers
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: .githooks/check range "${BASE:+$BASE..}HEAD"
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'origin/main' }}
+        run: .githooks/check range "$BASE..HEAD"
 
       # A draft pull request stops after the check, to save minutes: the rest runs when marked ready.
       - name: Set up .NET

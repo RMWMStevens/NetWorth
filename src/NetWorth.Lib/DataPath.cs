@@ -1,8 +1,8 @@
 namespace NetWorth.Lib;
 
 /// <summary>
-/// Keeps data files away from git. Every database, backup and import path goes through here before
-/// it is read or written.
+/// Keeps data files away from git. Call it for every database, backup and import path before that is
+/// read or written.
 /// </summary>
 public static class DataPath
 {

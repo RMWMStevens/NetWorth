@@ -5,7 +5,7 @@
 set -uo pipefail
 
 fail() {
-  echo "STOPPED: the data check could not run ($1). Nothing was committed or pushed." >&2
+  echo "STOPPED: the data check could not run ($1)." >&2
   exit 1
 }
 
@@ -19,7 +19,8 @@ case $mode in
     ;;
   range)
     range=("$@")
-    files() { git -c core.quotePath=false log --format= -m --no-renames --diff-filter=d "$@" "${range[@]}" --; }
+    # A merge is compared with each parent, whatever log.diffMerges of this PC says.
+    files() { git -c core.quotePath=false log --format= --diff-merges=separate --no-renames --diff-filter=d "$@" "${range[@]}" --; }
     ;;
   *) fail "unknown mode '$mode'" ;;
 esac
@@ -33,15 +34,19 @@ added() {
   files -p -U0 --text --no-color --no-ext-diff --no-textconv --src-prefix=a/ --dst-prefix=b/
 }
 
-# 1. Only paths that .gitignore allows, also after "git add -f". check-ignore ends with 1 for "none".
-unlisted=$(files --name-only -z | { git check-ignore --no-index -z --stdin; [ $? -le 1 ]; } | tr '\0' '\n' |
-  sed '/^$/d; s/$/: not on the list of allowed files (.gitignore)/') || fail "the list of files"
+# 1. Only paths that .gitignore allows, also after "git add -f". Only the list at the root counts, not
+# one in a subfolder. check-ignore gives four lines per path (list, line, pattern, path) and ends with
+# 1 when it ignores none.
+unlisted=$(files --name-only -z | { git check-ignore --no-index --verbose --non-matching -z --stdin; [ $? -le 1 ]; } | tr '\0' '\n' |
+  awk 'NR % 4 == 1 { list = $0 } NR % 4 == 3 { pattern = $0 }
+    NR % 4 == 0 && !(list == ".gitignore" && pattern ~ /^!/) { print $0 ": not on the list of allowed files (.gitignore)" }') ||
+  fail "the list of files"
 
 # 2. No binary file.
 binary=$(files --numstat | awk -F '\t' '$1 == "-" { print $3 ": binary file" }') || fail "binary files"
 
 # 3. No bank number or data row in an added line, a file name or a commit message.
-content=$(added | awk '
+content=$(added | LC_ALL=C awk '
   # The mod 97 check of an IBAN. The check digits 00, 01 and 99 are never given out.
   function valid(s,   t, i, c, r, digits) {
     digits = substr(s, 3, 2)
@@ -86,22 +91,31 @@ content=$(added | awk '
   file ~ /packages\.lock\.json$/ && /^\+ *"contentHash": "[A-Za-z0-9+\/=]*",?$/ { next }
   {
     line = substr($0, 2)
+    # No-break and other wide spaces, as text copied from a page or a PDF holds, count as a space.
+    gsub(/\302\240|\342\200[\200-\257]/, " ", line)
     # A pinned action ends in a commit hash of 40 characters, which can look like an IBAN.
     if (match(line, /@[0-9a-f]+/) && RLENGTH == 41) line = substr(line, 1, RSTART) substr(line, RSTART + RLENGTH)
-    if(gsub(/","/, "&", line) >= 8) print file ": a row of a data file"
     if (iban(line)) print file ": a real IBAN (its check digits are right)"
+    # A data row: 9 or more quoted fields, also as a C# string, or a date and 8 or more separators
+    # without a space after them.
+    gsub(/\\"/, "\"", line)
+    quoted = gsub(/"[,;]"/, "&", line)
+    gsub(/[,;] /, "", line)
+    dated = line ~ /[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/
+    if (quoted >= 8 || (dated && gsub(/[,;]/, "&", line) >= 8)) print file ": a row of a data file"
   }') || fail "the content"
 
-# A long number in a file name is masked, so no account number is printed.
-found=$(printf '%s\n' "$unlisted" "$binary" "$content" | sed '/^$/d; s/[0-9]\{9,\}/#########/g' | sort -u) || fail "the report"
+# A long number in a file name is masked, also when grouped, so no account number is printed.
+found=$(printf '%s\n' "$unlisted" "$binary" "$content" | sed -E '/^$/d; s/[0-9]([ ._-]?[0-9]){8,}/#########/g' | sort -u) || fail "the report"
 [ -z "$found" ] && exit 0
 {
-  echo 'STOPPED: this looks like bank data. Nothing was committed or pushed.'
+  echo 'STOPPED: this looks like bank data.'
   echo "$found"
   if [ "$mode" = staged ]; then
-    echo 'Take the file or the number out. To unstage a file: git restore --staged {file}'
+    echo 'Nothing was committed. Take the file or the number out. To unstage a file: git restore --staged {file}'
   else
     echo 'It is in a commit: take it out of that commit. A later commit that removes it is not enough.'
+    echo 'If CI says this, the data is on GitHub already: make the repository private, then remove the commit.'
   fi
   echo 'Tests make their own data; made-up accounts start with NL00. A new kind of code file needs a line in .gitignore.'
 } >&2

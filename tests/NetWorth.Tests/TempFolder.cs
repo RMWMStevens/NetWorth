@@ -10,12 +10,11 @@ public sealed class TempFolder : IDisposable
     /// <summary>With the separators of this system: <c>mklink</c> reads a slash as a switch.</summary>
     public string PathTo(string relative) => Path.GetFullPath(relative, Root);
 
-    public string Write(string relative, string content)
+    public void Write(string relative, string content)
     {
         var path = PathTo(relative);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, content);
-        return path;
     }
 
     /// <summary>Runs a program in a folder, without the git settings of this PC.</summary>

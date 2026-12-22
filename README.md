@@ -40,13 +40,14 @@ It does **not** stop:
 - a clone that was never built, or a branch from before the hooks: they have no hooks;
 - a change to `.gitignore` or the hooks themselves;
 - a screenshot, a name or an amount in ordinary text, or data that is zipped into text or otherwise disguised;
+- a data row without an IBAN in another form: fewer than 9 fields, tabs between them, or neither quotes nor a date such as `2026-01-31`;
 - a branch name or the message of a tag.
 
 A false alarm: rewrite the line (write the IBAN as `NL00…`, or split the made-up value in code).
 
 ## CI
 
-A run has one of two profiles: **fast** (build only) while the repository is private, **full** (build and tests) when it is public. The repository variable `CI_PROFILE` set to `fast` or `full` overrides this. A draft pull request runs only the data check.
+A run has one of two profiles: **fast** (data check and build) while the repository is private, **full** (data check, build and tests) when it is public. The repository variable `CI_PROFILE` set to `fast` or `full` overrides this. A draft pull request runs only the data check.
 
 ## No network
 

@@ -5,14 +5,17 @@ public sealed class GuardRepository : IDisposable
 {
     private readonly TempFolder _temp = new();
     private readonly string _base;
+    private readonly string _folder;
     private int _pushes;
 
     public GuardRepository()
     {
         CopyGuard(_temp);
-        Folder = _temp.PathTo("work");
+        _folder = _temp.PathTo("work");
         Git("init", "--quiet", "--initial-branch=main");
         Git("config", "core.hooksPath", ".githooks");
+        // A setting of a PC that would hide what a merge commit adds, to see that the check overrides it.
+        Git("config", "log.diffMerges", "off");
         _temp.Run(_temp.Root, "git", "init", "--quiet", "--bare", "remote.git");
         Git("remote", "add", "origin", _temp.PathTo("remote.git"));
         Git("add", "--all");
@@ -20,8 +23,6 @@ public sealed class GuardRepository : IDisposable
         Succeeds(Git("push", "--quiet", "origin", "main"));
         _base = Git("rev-parse", "HEAD").Output.Trim();
     }
-
-    public string Folder { get; }
 
     /// <summary>Puts the list of allowed files and the hooks in the folder "work".</summary>
     public static void CopyGuard(TempFolder temp)
@@ -36,12 +37,14 @@ public sealed class GuardRepository : IDisposable
         }
     }
 
-    public (int ExitCode, string Output) Git(params string[] arguments) => _temp.Run(Folder, "git", arguments);
+    public (int ExitCode, string Output) Git(params string[] arguments) => _temp.Run(_folder, "git", arguments);
+
+    public void Write(string path, string content) => _temp.Write($"work/{path}", content);
 
     /// <summary>Writes a file and adds it with force, as someone who ignores the list would.</summary>
     public void Add(string path, string content)
     {
-        _temp.Write($"work/{path}", content);
+        Write(path, content);
         Succeeds(Git("add", "--force", "--", path));
     }
 
