@@ -37,7 +37,7 @@ dotnet test NetWorth.slnx -c Release --no-build
 
 The tests use made-up data only, in code or in `tests/NetWorth.Tests/TestData/`. Never put a real bank file in this folder.
 
-Every start appends one line to `start-times.txt` in the data folder: the time and the milliseconds from the first line of `Main` to the second drawn frame. `python scripts/report-start-times.py` prints the median and flags the starts over 2 seconds.
+Every start of a Release build appends one line to `start-times.txt` in the data folder: the time and the milliseconds from the first line of `Main` to the second drawn frame. A Debug build (`dotnet run`) records nothing, so its starts do not mix into the log of the published app. `python scripts/report-start-times.py` prints the median and flags the starts over 2 seconds.
 
 ## Data guard
 

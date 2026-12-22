@@ -7,9 +7,9 @@ namespace NetWorth.App;
 /// <summary>
 /// Records how long a start takes, from the first line of <see cref="Program.Main"/> to the second
 /// drawn frame of the first window, so the start-time check has numbers from real use. The target
-/// is the first screen within 2 seconds. One line per start goes into the file start-times.txt in
-/// the data folder, and the script scripts/report-start-times.py reports the median and flags the
-/// starts over 2 seconds. A record that cannot be written never stops a start.
+/// is the first screen within 2 seconds. One line per start of a Release build goes into the file
+/// start-times.txt in the data folder, and the script scripts/report-start-times.py reports the
+/// median and flags the starts over 2 seconds. A record that cannot be written never stops a start.
 /// </summary>
 internal static class StartTime
 {

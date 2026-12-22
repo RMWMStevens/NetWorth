@@ -70,11 +70,14 @@ public class App : Application
                 }
             }
 
+#if !DEBUG
             if (desktop.MainWindow is { } firstWindow)
             {
-                // One line per start, after the second drawn frame of the first window.
+                // One line per start, after the second drawn frame of the first window. Only Release
+                // builds record: a Debug start (dotnet run) would mix into the same log.
                 StartTime.RecordAfterFirstFrames(firstWindow);
             }
+#endif
         }
 
         base.OnFrameworkInitializationCompleted();
