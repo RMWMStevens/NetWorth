@@ -1,3 +1,4 @@
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -64,6 +65,51 @@ public sealed class VaultWindowTests
 
         Assert.Contains("De back-up is teruggezet.", TextsOf(window));
         AssertButtonsKeepTheRules(window);
+    }
+
+    [AvaloniaFact]
+    public void Unlock_KeyFieldHasALabelAndTheErrorIsAnnounced()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        vault.Create(RecoveryKey.Generate());
+        var texts = Texts.For(Language.English);
+        var window = new VaultWindow(vault, texts, VaultMode.Unlock);
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var box = window.FindControl<TextBox>("UnlockKeyBox")!;
+        Assert.Equal(texts.RecoveryKeyLabel, AutomationProperties.GetName(box));
+        var label = window.GetVisualDescendants().OfType<Label>().First();
+        Assert.Same(box, label.Target);
+        Assert.Equal(texts.RecoveryKeyLabel, label.Content);
+
+        var model = (VaultViewModel)window.DataContext!;
+        model.KeyInput = RecoveryKey.Generate().ToString();
+        model.Unlock();
+        Dispatcher.UIThread.RunJobs();
+
+        var error = window.GetVisualDescendants().OfType<TextBlock>()
+            .Single(block => AutomationProperties.GetLiveSetting(block) == AutomationLiveSetting.Polite);
+        Assert.Equal(texts.WrongKey, error.Text);
+    }
+
+    [AvaloniaFact]
+    public void KeyShown_ReadOnlyKeyFieldHasAnAccessibleName()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        var texts = Texts.For(Language.English);
+        var window = new VaultWindow(vault, texts, VaultMode.FirstRun);
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var model = (VaultViewModel)window.DataContext!;
+        model.Create();
+        Dispatcher.UIThread.RunJobs();
+
+        var box = window.GetVisualDescendants().OfType<TextBox>().Single(b => b.IsReadOnly);
+        Assert.Equal(texts.RecoveryKeyTitle, AutomationProperties.GetName(box));
     }
 
     private static void AssertButtonsKeepTheRules(Window window)
