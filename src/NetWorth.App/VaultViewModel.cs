@@ -26,6 +26,7 @@ public sealed class VaultViewModel : INotifyPropertyChanged
     private RecoveryKey? _recoveryKey;
     private string _keyInput = "";
     private string? _error;
+    private string? _errorBeforeRestore;
     private bool _writtenDown;
     private VaultMode _mode;
 
@@ -152,10 +153,11 @@ public sealed class VaultViewModel : INotifyPropertyChanged
         }
     }
 
-    /// <summary>Takes a picked backup file and switches to the restore state.</summary>
+    /// <summary>Takes a picked backup file and switches to the restore state. <see cref="Cancel"/> brings the error back.</summary>
     public void UseBackup(string path)
     {
         _backupPath = path;
+        _errorBeforeRestore = Error;
         Error = null;
         Mode = VaultMode.Restore;
     }
@@ -169,7 +171,8 @@ public sealed class VaultViewModel : INotifyPropertyChanged
         if (Mode == VaultMode.Restore && _startedMode != VaultMode.Restore)
         {
             _backupPath = null;
-            Error = null;
+            Error = _errorBeforeRestore;
+            _errorBeforeRestore = null;
             Mode = _startedMode;
             return false;
         }

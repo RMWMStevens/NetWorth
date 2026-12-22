@@ -161,6 +161,23 @@ public sealed class VaultViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Cancel_FromARestoreThatStartedAtFailed_ShowsTheInitialErrorAgain()
+    {
+        var vault = NewVault();
+        vault.Create(RecoveryKey.Generate());
+        var model = new VaultViewModel(vault, _texts, VaultMode.Failed, initialError: "the cause");
+
+        model.UseBackup(_temp.PathTo("backups/some.bak"));
+        Assert.Null(model.Error);
+
+        var close = model.Cancel();
+
+        Assert.False(close);
+        Assert.Equal(VaultMode.Failed, model.Mode);
+        Assert.Equal("the cause", model.Error);
+    }
+
+    [Fact]
     public void Cancel_InARestoreThatStartedThere_ClosesTheWindow()
     {
         var model = new VaultViewModel(NewVault(), _texts, VaultMode.Restore, _temp.PathTo("backups/some.bak"));
