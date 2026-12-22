@@ -9,6 +9,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using NetWorth.App;
+using NetWorth.DAL;
 using NetWorth.Lib;
 
 namespace NetWorth.Tests;
@@ -119,6 +120,24 @@ public class MainWindowTests
             Assert.Equal(3, presenter.BorderThickness.Left);
             AssertReadable(item.GetVisualDescendants().OfType<TextBlock>().Single(), Over(presenter.Background, Over(popup.Background, Colors.Black)));
         }
+    }
+
+    [AvaloniaFact]
+    public void Closed_WithASession_DisposesItSoTheDatabaseFileIsFree()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        vault.Create(RecoveryKey.Generate());
+        var session = vault.OpenWithWindowsKey();
+        var window = new MainWindow(session, vault, Language.English);
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        window.Close();
+        Dispatcher.UIThread.RunJobs();
+
+        // An undisposed session keeps the file open and blocks this delete on Windows.
+        File.Delete(temp.PathTo("data/networth.db"));
     }
 
     private static void AssertReadable(TextBlock text, Color background)
