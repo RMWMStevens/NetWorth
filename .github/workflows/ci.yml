@@ -1,8 +1,8 @@
 name: CI
 
 # Two profiles, to save Actions minutes on a private repository:
-#   fast  build only (the default while the repository is private)
-#   full  build and tests (the default when it is public)
+#   fast  data check and build (the default while the repository is private)
+#   full  data check, build and tests (the default when it is public)
 # The repository variable CI_PROFILE (fast or full) overrides the pick.
 on:
   pull_request:
@@ -26,27 +26,37 @@ env:
 jobs:
   build:
     name: build
-    # A draft pull request costs no minutes: it runs when marked ready.
-    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
+      # The same check as the hooks, over every commit of the pull request or push. A run by hand
+      # checks what is not on main.
+      - name: Check for data files and bank numbers
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'origin/main' }}
+        run: .githooks/check range "$BASE..HEAD"
+
+      # A draft pull request stops after the check, to save minutes: the rest runs when marked ready.
       - name: Set up .NET
+        if: ${{ !github.event.pull_request.draft }}
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
 
       - name: Restore (locked)
+        if: ${{ !github.event.pull_request.draft }}
         run: dotnet restore NetWorth.slnx --locked-mode
 
       - name: Build
+        if: ${{ !github.event.pull_request.draft }}
         run: dotnet build NetWorth.slnx -c Release --no-restore
 
       - name: Test
-        if: env.PROFILE != 'fast'
+        if: ${{ !github.event.pull_request.draft && env.PROFILE != 'fast' }}
         run: dotnet test NetWorth.slnx -c Release --no-build

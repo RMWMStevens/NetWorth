@@ -1,0 +1,62 @@
+using NetWorth.Lib;
+
+namespace NetWorth.Tests;
+
+public sealed class DataPathTests : IDisposable
+{
+    private readonly TempFolder _temp = new();
+
+    public void Dispose() => _temp.Dispose();
+
+    [Fact]
+    public void OutsideGit_PlainFolder_ReturnsTheFullPath()
+    {
+        Assert.Equal(_temp.PathTo("data/networth.db"), DataPath.OutsideGit(_temp.Root + "/data/../data/networth.db"));
+    }
+
+    [Theory]
+    [InlineData("clone")]
+    [InlineData("clone/networth.db")]
+    [InlineData("clone/backups/2026/networth.bak")]
+    [InlineData("clone/.git/networth.db")]
+    public void OutsideGit_InsideAClone_Throws(string path)
+    {
+        Directory.CreateDirectory(_temp.PathTo("clone/.git"));
+
+        Assert.Throws<InvalidOperationException>(() => DataPath.OutsideGit(_temp.PathTo(path)));
+    }
+
+    [Fact]
+    public void OutsideGit_InsideAWorktree_Throws()
+    {
+        _temp.Write("worktree/.git", "gitdir: elsewhere");
+
+        Assert.Throws<InvalidOperationException>(() => DataPath.OutsideGit(_temp.PathTo("worktree/export.csv")));
+    }
+
+    [Fact]
+    public void OutsideGit_ThroughALinkIntoAClone_Throws()
+    {
+        Directory.CreateDirectory(_temp.PathTo("clone/.git"));
+        Directory.CreateDirectory(_temp.PathTo("clone/data"));
+        Link(_temp.PathTo("link"), _temp.PathTo("clone/data"));
+
+        Assert.Throws<InvalidOperationException>(() => DataPath.OutsideGit(_temp.PathTo("link/networth.db")));
+        // The link goes first: removing the whole folder with a junction in it fails on Windows.
+        Directory.Delete(_temp.PathTo("link"));
+    }
+
+    // A junction on Windows: unlike a symbolic link, it needs no extra right.
+    private void Link(string link, string target)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            var (exitCode, output) = _temp.Run(_temp.Root, "cmd", "/c", "mklink", "/J", link, target);
+            Assert.True(exitCode == 0, output);
+        }
+        else
+        {
+            Directory.CreateSymbolicLink(link, target);
+        }
+    }
+}

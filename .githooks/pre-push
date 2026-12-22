@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Checks each commit the remote does not have yet, not only the last one.
+status=0
+while read -r _ local _ _; do
+  # All zeros: a branch or tag is removed.
+  case $local in
+    *[!0]*) "$(dirname "$0")/check" range "$local" --not "--remotes=$1" || status=1 ;;
+  esac
+done
+exit $status

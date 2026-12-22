@@ -123,7 +123,7 @@ public class OfflineTests
         return (namespaces, libraries);
     }
 
-    private static string RepositoryRoot()
+    internal static string RepositoryRoot()
     {
         var folder = new DirectoryInfo(AppContext.BaseDirectory);
         while (folder is not null && !File.Exists(Path.Combine(folder.FullName, "NetWorth.slnx")))
