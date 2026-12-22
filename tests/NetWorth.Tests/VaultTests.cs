@@ -47,7 +47,7 @@ public sealed class VaultTests : IDisposable
         {
             session.Context.MetaValues.Add(new MetaValue { Key = "mark", Value = Marker });
             session.Context.SaveChanges();
-            // While the connection is open the -wal and -shm side files exist; scan them too.
+            // Scan while the connection is open too: no plaintext may land in the file while it is in use.
             AssertNoReadableText(_temp.PathTo("data"), Marker);
         }
 

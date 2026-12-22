@@ -60,10 +60,6 @@ public sealed class Vault
                 session.Context.Database.EnsureCreated();
                 session.Context.MetaValues.Add(new MetaValue { Key = SchemaVersionKey, Value = SchemaVersion });
                 session.Context.SaveChanges();
-                // WAL lets a reader and a backup copy work next to each other. It persists in the file.
-                using var command = session.Context.Database.GetDbConnection().CreateCommand();
-                command.CommandText = "PRAGMA journal_mode=WAL";
-                command.ExecuteNonQuery();
             }
 
             KeyFile.WriteDpapi(_folder, _protector, databaseKey);
@@ -154,8 +150,6 @@ public sealed class Vault
             // A pooled connection would keep the old file open and stop the move.
             SqliteConnection.ClearAllPools();
             File.Move(verify, DatabasePath, overwrite: true);
-            File.Delete(DatabasePath + "-wal");
-            File.Delete(DatabasePath + "-shm");
             KeyFile.WriteDpapi(_folder, _protector, databaseKey);
             KeyFile.WriteRecovery(_folder, recoveryKey, databaseKey);
         }

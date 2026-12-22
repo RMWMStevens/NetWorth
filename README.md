@@ -14,7 +14,7 @@ dotnet run --project src/NetWorth.App
 
 ## The database
 
-The data lives in `%LOCALAPPDATA%\NetWorth\data`, outside every repo: one encrypted database (`networth.db`) with its side files, and two key files. The encryption is SQLite3MC (chacha20). The database key is 32 random bytes, wrapped twice:
+The data lives in `%LOCALAPPDATA%\NetWorth\data`, outside every repo: one encrypted database (`networth.db`) and two key files. The encryption is SQLite3MC (chacha20). The database key is 32 random bytes, wrapped twice:
 
 - `key.dpapi` is protected with the Windows sign-in of your account (DPAPI), so the app opens without a question.
 - `key.recovery` is protected with a recovery key on paper. The first start shows that key once: write it down and keep it off the PC. It opens the data when Windows cannot (a new PC, a reset), and it opens a backup on its own.
