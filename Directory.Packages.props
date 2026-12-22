@@ -16,7 +16,7 @@
   </ItemGroup>
 
   <ItemGroup Label="Data">
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite.Core" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Data.Sqlite.Core" Version="10.0.16" />
     <PackageVersion Include="SQLite3MC.PCLRaw.bundle" Version="2.8.0" />
     <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="10.0.16" />
   </ItemGroup>

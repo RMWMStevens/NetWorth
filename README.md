@@ -10,11 +10,14 @@ You need the .NET 10 SDK on Windows.
 
 ```powershell
 dotnet run --project src/NetWorth.App
+dotnet publish src/NetWorth.App -c Release -r win-x64
 ```
+
+The publish is native AOT: the app is compiled to machine code, so the result runs without a .NET install.
 
 ## The database
 
-The data lives in `%LOCALAPPDATA%\NetWorth\data`, outside every repo: one encrypted database (`networth.db`) and two key files. The encryption is SQLite3MC (chacha20). The database key is 32 random bytes, wrapped twice:
+The data lives in `%LOCALAPPDATA%\NetWorth\data`, outside every repo: one encrypted database (`networth.db`), two key files and `start-times.txt`, the log of start times (see Check it). The encryption is SQLite3MC (chacha20). The database key is 32 random bytes, wrapped twice:
 
 - `key.dpapi` is protected with the Windows sign-in of your account (DPAPI), so the app opens without a question.
 - `key.recovery` is protected with a recovery key on paper. The first start shows that key once: write it down and keep it off the PC. It opens the data when Windows cannot (a new PC, a reset), and it opens a backup on its own.
@@ -33,6 +36,8 @@ dotnet test NetWorth.slnx -c Release --no-build
 ```
 
 The tests use made-up data only, in code or in `tests/NetWorth.Tests/TestData/`. Never put a real bank file in this folder.
+
+Every start appends one line to `start-times.txt` in the data folder: the time and the milliseconds from the first line of `Main` to the second drawn frame. `python scripts/report-start-times.py` prints the median and flags the starts over 2 seconds.
 
 ## Data guard
 
@@ -67,7 +72,7 @@ A run has one of two profiles: **fast** (data check and build) while the reposit
 
 ## Privacy
 
-Windows is told to send no crash report for the app: a report holds parts of the app's memory. The app remembers your language in `%LOCALAPPDATA%\NetWorth\language.txt`; the database and its key files live in `%LOCALAPPDATA%\NetWorth\data`.
+Windows is told to send no crash report for the app: a report holds parts of the app's memory. The app remembers your language in `%LOCALAPPDATA%\NetWorth\language.txt`; the database, its key files and the start-time log live in `%LOCALAPPDATA%\NetWorth\data`.
 
 ## Decisions
 

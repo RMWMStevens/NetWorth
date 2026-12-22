@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
 using Microsoft.Data.Sqlite;
-using Microsoft.EntityFrameworkCore;
 using NetWorth.Lib;
 
 namespace NetWorth.DAL;
@@ -82,9 +81,9 @@ public sealed class Vault
         var building = Path.Combine(_folder, $"networth-{Guid.NewGuid():N}.building");
         try
         {
-            using (var context = Open(building, databaseKey))
+            using (Open(building, databaseKey))
             {
-                context.Database.EnsureCreated();
+                // Open applies the schema scripts that have not run yet.
             }
 
             KeyFile.WriteDpapi(_folder, _protector, databaseKey);
@@ -98,25 +97,25 @@ public sealed class Vault
     }
 
     /// <summary>Opens the database with the key the Windows sign-in protected. Throws when that fails.</summary>
-    public AppDbContext OpenWithWindowsKey() => Open(DatabasePath, KeyFile.ReadDpapi(_folder, _protector));
+    public VaultSession OpenWithWindowsKey() => Open(DatabasePath, KeyFile.ReadDpapi(_folder, _protector));
 
     /// <summary>
     /// Opens the database with the recovery key on paper and protects the key with Windows again.
     /// Throws <see cref="WrongRecoveryKeyException"/> when the key does not fit.
     /// </summary>
-    public AppDbContext OpenWithRecoveryKey(RecoveryKey recoveryKey)
+    public VaultSession OpenWithRecoveryKey(RecoveryKey recoveryKey)
     {
         var databaseKey = KeyFile.ReadRecovery(_folder, recoveryKey);
-        var context = Open(DatabasePath, databaseKey);
+        var session = Open(DatabasePath, databaseKey);
         try
         {
             KeyFile.WriteDpapi(_folder, _protector, databaseKey);
-            return context;
+            return session;
         }
         catch
         {
-            // An undisposed context keeps the database file open and can block a later restore.
-            context.Dispose();
+            // An undisposed session keeps the database file open and can block a later restore.
+            session.Dispose();
             throw;
         }
     }
@@ -135,9 +134,9 @@ public sealed class Vault
         var temporary = Path.Combine(folder, $"networth-{Guid.NewGuid():N}.tmp");
         try
         {
-            using (var context = OpenWithWindowsKey())
+            using (var session = OpenWithWindowsKey())
             {
-                using var command = context.Database.GetDbConnection().CreateCommand();
+                using var command = session.Connection.CreateCommand();
                 // VACUUM INTO writes a compact copy that stays encrypted with the same key. The path
                 // goes in as a parameter, so a quote in it needs no escaping.
                 command.CommandText = "VACUUM INTO $path";
@@ -180,11 +179,13 @@ public sealed class Vault
         try
         {
             File.WriteAllBytes(verify, databaseBytes);
-            using (var context = Open(verify, databaseKey))
+            using (var session = Open(verify, databaseKey, applySchema: false))
             {
                 // Opening reads the schema page only. The integrity check reads every page, so
-                // damage anywhere in the copy fails here, before anything is replaced.
-                using var command = context.Database.GetDbConnection().CreateCommand();
+                // damage anywhere in the copy fails here, before anything is replaced. The schema
+                // scripts stay out of the copy: it is checked before anything changes, and they
+                // run when the restored database is opened for real.
+                using var command = session.Connection.CreateCommand();
                 command.CommandText = "PRAGMA integrity_check";
                 if ((string?)command.ExecuteScalar() != "ok")
                 {
@@ -243,27 +244,30 @@ public sealed class Vault
         }
     }
 
-    private static AppDbContext Open(string databasePath, byte[] databaseKey)
+    private static VaultSession Open(string databasePath, byte[] databaseKey, bool applySchema = true)
     {
-        var hexKey = Convert.ToHexString(databaseKey);
-        var options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseSqlite(new SqliteConnectionStringBuilder { DataSource = databasePath, Pooling = false }.ToString())
-            .Options;
-        var context = new AppDbContext(options);
+        var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = databasePath, Pooling = false }.ToString());
         try
         {
-            var connection = context.Database.GetDbConnection();
             connection.Open();
-            DatabaseKey.Apply(connection, hexKey);
+            DatabaseKey.Apply(connection, Convert.ToHexString(databaseKey));
             // Reading the schema proves the key now: a wrong key fails here with error 26, not on a later screen.
-            using var command = connection.CreateCommand();
-            command.CommandText = "SELECT count(*) FROM sqlite_master";
-            command.ExecuteScalar();
-            return context;
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "SELECT count(*) FROM sqlite_master";
+                command.ExecuteScalar();
+            }
+
+            if (applySchema)
+            {
+                Schema.Apply(connection);
+            }
+
+            return new VaultSession(connection);
         }
         catch
         {
-            context.Dispose();
+            connection.Dispose();
             throw;
         }
     }

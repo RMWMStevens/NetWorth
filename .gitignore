@@ -26,6 +26,7 @@
 !/tests/**/*.cs
 !/tests/**/*.csproj
 !/tests/**/packages.lock.json
+!/scripts/*.py
 
 # Build output holds .cs files too.
 bin/

@@ -5,6 +5,9 @@
     <AssemblyName>NetWorth</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <!-- Native AOT: the app is compiled to machine code at publish time. A plain
+         dotnet publish -r win-x64 is then an AOT build; build and test are unaffected. -->
+    <PublishAot>true</PublishAot>
   </PropertyGroup>
 
   <ItemGroup>

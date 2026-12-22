@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia;
+using NetWorth.DAL;
 using NetWorth.Lib;
 
 namespace NetWorth.App;
@@ -7,8 +8,11 @@ namespace NetWorth.App;
 internal static class Program
 {
     [STAThread]
-    public static int Main(string[] args) =>
-        OperatingSystem.IsWindows() ? Run(() => Start(args), ErrorBox.Show) : Start(args);
+    public static int Main(string[] args)
+    {
+        StartTime.Begin(Vault.DefaultFolder);
+        return OperatingSystem.IsWindows() ? Run(() => Start(args), ErrorBox.Show) : Start(args);
+    }
 
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UsePlatformDetect();
 
