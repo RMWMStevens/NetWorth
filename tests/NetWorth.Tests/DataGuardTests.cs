@@ -248,6 +248,20 @@ public sealed class DataGuardTests : IClassFixture<GuardRepository>
     }
 
     [Fact]
+    public void Push_CommitHashesInAMergeMessage_Pass()
+    {
+        // GitHub writes "Merge {sha} into {sha}" when it updates a branch. A hash is a word of 40
+        // hexadecimal characters and can hold the pattern of an IBAN with right check digits.
+        var hash = FakeData.CheckedIban("AE", "0000000000000000001").ToLowerInvariant().PadRight(40, 'a');
+        _repository.CommitUnchecked("src/A.cs", "// a", message: $"Merge {hash} into {hash}");
+
+        var (exitCode, output) = _repository.Push();
+
+        Assert.True(exitCode == 0, output);
+        Assert.Equal(0, _repository.CheckRange().ExitCode);
+    }
+
+    [Fact]
     public void Push_DataFileThatComesInThroughAMerge_IsRefused()
     {
         _repository.Git("checkout", "--quiet", "-B", "side");
