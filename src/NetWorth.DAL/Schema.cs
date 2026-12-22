@@ -6,7 +6,8 @@ namespace NetWorth.DAL;
 /// <summary>
 /// The schema of the database as a numbered list of SQL scripts. <c>PRAGMA user_version</c> records
 /// how many have run; the scripts that are still open run in one transaction on every open, so an
-/// older database catches up by itself. Script 1 creates the table the way EF Core mapped it, so EF
+/// older database catches up by itself. A database made by a newer version of the app is refused
+/// with a message. Script 1 creates the table the way EF Core mapped it, so EF
 /// Core can come back later without a data change.
 /// </summary>
 internal static class Schema
@@ -25,9 +26,14 @@ internal static class Schema
     internal static void Apply(SqliteConnection connection, IReadOnlyList<string> scripts)
     {
         var ran = ReadVersion(connection);
-        if (ran >= scripts.Count)
+        if (ran == scripts.Count)
         {
             return;
+        }
+
+        if (ran > scripts.Count)
+        {
+            throw new InvalidOperationException("This database was made by a newer version of NetWorth. Update the app.");
         }
 
         using var transaction = connection.BeginTransaction();

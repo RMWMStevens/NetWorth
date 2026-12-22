@@ -134,4 +134,20 @@ public sealed class SchemaTests : IDisposable
         Assert.True(TableExists(connection, "NewTable"));
         Assert.Equal(2, ReadVersion(connection));
     }
+
+    [Fact]
+    public void Apply_WhenTheDatabaseIsNewer_Throws()
+    {
+        using var connection = OpenNew();
+        using (var set = connection.CreateCommand())
+        {
+            set.CommandText = "PRAGMA user_version = 2";
+            set.ExecuteNonQuery();
+        }
+
+        var error = Assert.Throws<InvalidOperationException>(() => Schema.Apply(connection));
+
+        Assert.Equal("This database was made by a newer version of NetWorth. Update the app.", error.Message);
+        Assert.Equal(2, ReadVersion(connection));
+    }
 }
