@@ -132,10 +132,10 @@ public sealed class Vault
 
     /// <summary>
     /// Replaces the database with a backup, opened with the recovery key on paper. The copy is
-    /// verified before anything changes, so a wrong key or a damaged file leaves the data alone.
-    /// <paramref name="beforeReplace"/> runs after that verification and before the replace, so the
-    /// caller can close its open session only when the copy is proven good. The key files are
-    /// wrapped again for this PC.
+    /// opened and integrity-checked before anything changes, so a wrong key or a damaged file
+    /// leaves the data alone. <paramref name="beforeReplace"/> runs after that verification and
+    /// before the replace, so the caller can close its open session only when the copy is proven
+    /// good. The key files are wrapped again for this PC.
     /// </summary>
     public void Restore(string backupFile, RecoveryKey recoveryKey, Action? beforeReplace = null)
     {
@@ -146,9 +146,16 @@ public sealed class Vault
         try
         {
             File.WriteAllBytes(verify, databaseBytes);
-            // Opening reads the schema: a wrong key or a damaged copy fails here, before anything is replaced.
-            using (Open(verify, databaseKey))
+            using (var context = Open(verify, databaseKey))
             {
+                // Opening reads the schema page only. The integrity check reads every page, so
+                // damage anywhere in the copy fails here, before anything is replaced.
+                using var command = context.Database.GetDbConnection().CreateCommand();
+                command.CommandText = "PRAGMA integrity_check";
+                if ((string?)command.ExecuteScalar() != "ok")
+                {
+                    throw new InvalidDataException("The backup is damaged: the integrity check of the copy fails.");
+                }
             }
 
             beforeReplace?.Invoke();

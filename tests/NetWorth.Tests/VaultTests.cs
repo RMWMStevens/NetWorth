@@ -251,6 +251,40 @@ public sealed class VaultTests : IDisposable
     }
 
     [Fact]
+    public void Restore_DamagedPageInTheMiddle_ChangesNothing()
+    {
+        var vault = NewVault("data");
+        var recoveryKey = vault.Create();
+        using (var context = vault.OpenWithWindowsKey())
+        {
+            for (var number = 0; number < 200; number++)
+            {
+                context.MetaValues.Add(new MetaValue { Key = $"mark{number}", Value = Marker });
+            }
+
+            context.SaveChanges();
+        }
+
+        var backup = vault.Backup(_temp.PathTo("backups"));
+        var before = HashesOf(_temp.PathTo("data"));
+
+        // Damage a page in the middle of the database copy, past the header and past the schema
+        // page: opening alone does not see this, only a check of every page does.
+        var bytes = File.ReadAllBytes(backup);
+        var middle = bytes.Length / 2;
+        for (var index = middle; index < middle + 4096 && index < bytes.Length; index++)
+        {
+            bytes[index] ^= 0xFF;
+        }
+
+        var damaged = _temp.PathTo("backups/damaged.bak");
+        File.WriteAllBytes(damaged, bytes);
+
+        Assert.Throws<InvalidDataException>(() => vault.Restore(damaged, recoveryKey));
+        Assert.Equal(before, HashesOf(_temp.PathTo("data")));
+    }
+
+    [Fact]
     public void Restore_NotABackup_ThrowsAndChangesNothing()
     {
         var vault = NewVault("data");
