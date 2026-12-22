@@ -67,11 +67,10 @@ public sealed class DataGuardTests : IClassFixture<GuardRepository>
     {
         var german = FakeData.CheckedIban("DE", "000000000000000001");
         var grouped = string.Join(' ', Iban.Chunk(4).Select(part => new string(part)));
-        var fields = Enumerable.Range(1, 10).Select(field => $"{field}").ToArray();
-        var row = string.Join(",", fields.Select(field => $"\"{field}\""));
+        var row = Row();
         var semicolonRow = row.Replace(',', ';');
         var codeRow = row.Replace("\"", "\\\"", StringComparison.Ordinal);
-        var datedRow = $"2026-01-31,{string.Join(",", fields)}";
+        var datedRow = $"2026-01-31,{string.Join(",", Enumerable.Range(1, 10))}";
         return new()
         {
             { "tests/export.csv", "made up", "not on the list" },
@@ -145,9 +144,7 @@ public sealed class DataGuardTests : IClassFixture<GuardRepository>
     [Fact]
     public void Commit_NamedTestCsvWithARowAndARealIban_IsRefusedByTheIbanRuleOnly()
     {
-        var fields = Enumerable.Range(1, 10).Select(field => $"\"{field}\"").ToArray();
-        fields[0] = $"\"{Iban}\"";
-        _repository.Add("tests/NetWorth.Tests/TestData/rabobank.csv", string.Join(",", fields));
+        _repository.Add("tests/NetWorth.Tests/TestData/rabobank.csv", Row(Iban));
 
         var (exitCode, output) = _repository.Git("commit", "--quiet", "--message=Add");
 
@@ -175,8 +172,7 @@ public sealed class DataGuardTests : IClassFixture<GuardRepository>
     {
         var list = File.ReadAllText(Path.Combine(OfflineTests.RepositoryRoot(), ".gitignore"));
         _repository.Write(".gitignore", list + "!/tests/**/*.csv\n");
-        var fields = Enumerable.Range(1, 10).Select(field => $"\"{field}\"");
-        _repository.Write("tests/NetWorth.Tests/TestData/export.csv", string.Join(",", fields));
+        _repository.Write("tests/NetWorth.Tests/TestData/export.csv", Row());
         _repository.Git("add", "--all");
 
         var (exitCode, output) = _repository.Git("commit", "--quiet", "--message=Add");
@@ -295,6 +291,8 @@ public sealed class DataGuardTests : IClassFixture<GuardRepository>
         temp.Run(clone, "git", "add", "--force", "export.csv");
         Assert.NotEqual(0, temp.Run(clone, "git", "commit", "--quiet", "--message=Add").ExitCode);
     }
+
+    private static string Row(string first = "1") => string.Join(",", Enumerable.Range(2, 9).Select(field => $"\"{field}\"").Prepend($"\"{first}\""));
 
     private void AssertRefused(string reason)
     {
