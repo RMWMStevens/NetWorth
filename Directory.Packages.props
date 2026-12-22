@@ -1,0 +1,24 @@
+<Project>
+
+  <!--
+    One version per package for the whole solution. The app must not be able to send data, so a
+    new package also goes on the list in tests/NetWorth.Tests/OfflineTests.cs.
+  -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <ItemGroup Label="App">
+    <PackageVersion Include="Avalonia" Version="12.2.2" />
+    <PackageVersion Include="Avalonia.BuildServices" Version="12.0.0" />
+    <PackageVersion Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+  </ItemGroup>
+
+  <ItemGroup Label="Tests">
+    <PackageVersion Include="Avalonia.Headless.XUnit" Version="12.2.2" />
+    <!-- Stays on 3.x while Avalonia.Headless.XUnit asks for xunit below 4.0. -->
+    <PackageVersion Include="xunit.v3.mtp-v2" Version="3.2.2" />
+  </ItemGroup>
+
+</Project>

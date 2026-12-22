@@ -3,6 +3,13 @@
 ##
 ## Get latest from https://github.com/github/gitignore/blob/main/VisualStudio.gitignore
 
+# Bank exports and databases never go in git. Made-up test files are the exception.
+*.csv
+*.db
+*.db-shm
+*.db-wal
+!tests/**/*.csv
+
 # User-specific files
 *.rsuser
 *.suo
