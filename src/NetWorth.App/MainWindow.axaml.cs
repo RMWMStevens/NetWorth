@@ -25,7 +25,7 @@ public partial class MainWindow : Window
         DataContext = new MainViewModel(language, LanguageFile.Write);
         MakeBackupItem.IsEnabled = true;
         RestoreBackupItem.IsEnabled = true;
-        // Recent changes stay in the database file only once the session is disposed.
+        // Dispose releases the lock on the database file.
         Closed += (_, _) => _session?.Dispose();
     }
 
