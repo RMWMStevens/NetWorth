@@ -137,7 +137,7 @@ public sealed class VaultTests : IDisposable
 
         Assert.ThrowsAny<Exception>(() => vault.OpenWithRecoveryKey(recoveryKey));
 
-        // An undisposed context would keep the file open and block this delete on Windows.
+        // An undisposed session would keep the file open and block this delete on Windows.
         File.Delete(_temp.PathTo("data/networth.db"));
     }
 
