@@ -35,3 +35,5 @@ Source: the design of 2026-12-22 and the owner's answers. Only the owner's decis
 - The app warns when slow: a warning only when a start takes over 2 seconds; nothing is recorded.
 
 **Why:** numbers from real use, so every later change can be checked against them. **Undo:** easy, the recording is a few lines.
+
+**Narrowed (2026-12-22, review round 1):** only Release builds record a start; a Debug start (`dotnet run`) writes nothing to `start-times.txt`, so Debug starts do not mix into the log of the published app.

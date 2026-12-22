@@ -2,7 +2,7 @@ using NetWorth.App;
 
 namespace NetWorth.Tests;
 
-/// <summary>The start-time record: one line per start in the data folder.</summary>
+/// <summary>The start-time record: one line per start of a Release build in the data folder.</summary>
 public sealed class StartTimeTests : IDisposable
 {
     private readonly TempFolder _temp = new();
