@@ -14,8 +14,6 @@ namespace NetWorth.DAL;
 public sealed class Vault
 {
     private const string DatabaseName = "networth.db";
-    private const string SchemaVersionKey = "SchemaVersion";
-    private const string SchemaVersion = "1";
 
     private readonly string _folder;
     private readonly IKeyProtector _protector;
@@ -58,8 +56,6 @@ public sealed class Vault
             using (var session = Open(building, databaseKey))
             {
                 session.Context.Database.EnsureCreated();
-                session.Context.MetaValues.Add(new MetaValue { Key = SchemaVersionKey, Value = SchemaVersion });
-                session.Context.SaveChanges();
             }
 
             KeyFile.WriteDpapi(_folder, _protector, databaseKey);
