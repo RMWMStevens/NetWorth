@@ -346,6 +346,24 @@ public sealed class VaultTests : IDisposable
     }
 
     [Fact]
+    public void Backup_IntoAStackFolder_IsRefused()
+    {
+        var stackFolders = DataPath.StackSyncFolders().ToList();
+        if (stackFolders.Count == 0)
+        {
+            Assert.Skip("No STACK client config on this PC.");
+            return;
+        }
+
+        var vault = NewVault("data");
+        vault.Create(RecoveryKey.Generate());
+
+        // Refused before anything is written into the synced folder.
+        var error = Assert.Throws<KnownErrorException>(() => vault.Backup(stackFolders[0]));
+        Assert.Equal(ErrorKind.InsideStackFolder, error.Kind);
+    }
+
+    [Fact]
     public void DpapiKeyProtector_ProtectThenUnprotect_RoundTrips()
     {
         if (!OperatingSystem.IsWindows())

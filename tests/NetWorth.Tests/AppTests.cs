@@ -81,6 +81,7 @@ public sealed class AppTests : IDisposable
         Assert.Equal(dutch.NotABackup, ErrorText.For(dutch, new KnownErrorException(ErrorKind.NotABackup, "raw")));
         Assert.Equal(dutch.DatabaseExists, ErrorText.For(dutch, new KnownErrorException(ErrorKind.DatabaseExists, "raw")));
         Assert.Equal(dutch.InsideGitFolder, ErrorText.For(dutch, new KnownErrorException(ErrorKind.InsideGitFolder, "raw")));
+        Assert.Equal(dutch.InsideStackFolder, ErrorText.For(dutch, new KnownErrorException(ErrorKind.InsideStackFolder, "raw")));
         Assert.Equal(dutch.WrongKey, ErrorText.For(dutch, new WrongRecoveryKeyException("raw")));
     }
 

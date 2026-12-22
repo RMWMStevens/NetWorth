@@ -6,4 +6,5 @@ public enum ErrorKind
     NotABackup,
     DatabaseExists,
     InsideGitFolder,
+    InsideStackFolder,
 }

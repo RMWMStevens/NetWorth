@@ -42,6 +42,7 @@ public sealed record Texts(
     string NotABackup,
     string DatabaseExists,
     string InsideGitFolder,
+    string InsideStackFolder,
     string ErrorUnexpected,
     string BackupFileFilter,
     string OK)
@@ -82,6 +83,7 @@ public sealed record Texts(
         NotABackup: "That file is not a NetWorth backup.",
         DatabaseExists: "A database file is already in the data folder. Move the folder away first, or restore a backup.",
         InsideGitFolder: "Data files stay out of git. Choose a folder outside the git folder.",
+        InsideStackFolder: "This folder is synced to the cloud by STACK. Choose a folder outside it.",
         ErrorUnexpected: "NetWorth cannot do that. The error says:",
         BackupFileFilter: "NetWorth backup",
         OK: "OK");
@@ -122,6 +124,7 @@ public sealed record Texts(
         NotABackup: "Dat bestand is geen NetWorth-back-up.",
         DatabaseExists: "Er staat al een databasebestand in de gegevensmap. Verplaats de map eerst, of zet een back-up terug.",
         InsideGitFolder: "Gegevensbestanden blijven buiten git. Kies een map buiten de git-map.",
+        InsideStackFolder: "Deze map wordt door STACK met de cloud gesynchroniseerd. Kies een map daarbuiten.",
         ErrorUnexpected: "NetWorth kan dat niet. De foutmelding zegt:",
         BackupFileFilter: "NetWorth-back-up",
         OK: "OK");

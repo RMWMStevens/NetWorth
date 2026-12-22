@@ -1,8 +1,8 @@
 namespace NetWorth.Lib;
 
 /// <summary>
-/// Keeps data files away from git. Call it for every database, backup and import path before that is
-/// read or written.
+/// Keeps data files away from git and out of the folders STACK syncs to the cloud. Call it for every
+/// database, backup and import path before that is read or written.
 /// </summary>
 public static class DataPath
 {
@@ -16,6 +16,53 @@ public static class DataPath
         }
 
         return full;
+    }
+
+    /// <summary>Returns the full path. Throws when it lies inside a folder the STACK client syncs.</summary>
+    public static string OutsideStack(string path) => OutsideStack(path, StackSyncFolders());
+
+    internal static string OutsideStack(string path, IEnumerable<string> stackFolders)
+    {
+        var full = Path.GetFullPath(path);
+        foreach (var folder in stackFolders)
+        {
+            if (IsInside(full, folder))
+            {
+                throw new KnownErrorException(ErrorKind.InsideStackFolder, $"{full} is inside the STACK folder {folder}. Data files stay out of STACK: choose a folder outside it.");
+            }
+        }
+
+        return full;
+    }
+
+    private static bool IsInside(string path, string folder) =>
+        path.StartsWith(folder, StringComparison.OrdinalIgnoreCase)
+        && (path.Length == folder.Length || path[folder.Length] is '\\' or '/');
+
+    // The STACK client (ownCloud) lists its sync pairs in %APPDATA%/STACK/stack.cfg, one localPath= per pair.
+    internal static IEnumerable<string> StackSyncFolders()
+    {
+        var config = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "STACK", "stack.cfg");
+        return File.Exists(config) ? StackFoldersFromConfig(File.ReadLines(config)) : [];
+    }
+
+    internal static IEnumerable<string> StackFoldersFromConfig(IEnumerable<string> lines)
+    {
+        const string key = "localPath=";
+        foreach (var line in lines)
+        {
+            var index = line.IndexOf(key, StringComparison.OrdinalIgnoreCase);
+            if (index < 0)
+            {
+                continue;
+            }
+
+            var folder = line[(index + key.Length)..].Trim().TrimEnd('\\', '/');
+            if (folder.Length > 0)
+            {
+                yield return Path.GetFullPath(folder);
+            }
+        }
     }
 
     private static string? GitTreeOf(string path)

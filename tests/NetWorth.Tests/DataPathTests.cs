@@ -47,6 +47,34 @@ public sealed class DataPathTests : IDisposable
         Directory.Delete(_temp.PathTo("link"));
     }
 
+    [Fact]
+    public void OutsideStack_InsideASyncedFolder_Throws()
+    {
+        var folders = new[] { _temp.PathTo("stack-sync") };
+
+        var error = Assert.Throws<KnownErrorException>(() => DataPath.OutsideStack(_temp.PathTo("stack-sync/backups"), folders));
+        Assert.Equal(ErrorKind.InsideStackFolder, error.Kind);
+    }
+
+    [Fact]
+    public void OutsideStack_BesideASyncedFolder_AllowsIt()
+    {
+        var folders = new[] { _temp.PathTo("stack-sync") };
+
+        Assert.Equal(_temp.PathTo("stack-sync2/backups"), DataPath.OutsideStack(_temp.PathTo("stack-sync2/backups"), folders));
+    }
+
+    [Fact]
+    public void StackFoldersFromConfig_ReadsTheLocalPaths()
+    {
+        var folders = DataPath.StackFoldersFromConfig(
+            ["0\\Folders\\abc\\localPath=C:/[ STACK ]/one/", "1\\Folders\\def\\localPath=D:/two", "paused=false"]).ToList();
+
+        Assert.Equal(2, folders.Count);
+        Assert.EndsWith("one", folders[0]);
+        Assert.EndsWith("two", folders[1]);
+    }
+
     // A junction on Windows: unlike a symbolic link, it needs no extra right.
     private void Link(string link, string target)
     {

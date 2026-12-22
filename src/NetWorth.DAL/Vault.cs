@@ -7,8 +7,9 @@ namespace NetWorth.DAL;
 
 /// <summary>
 /// The data folder: creates it, opens the database with the Windows sign-in or the recovery key,
-/// and makes and restores backups. Every path goes through <see cref="DataPath.OutsideGit"/>, so no
-/// data file can land inside a git folder.
+/// and makes and restores backups. Every path goes through <see cref="DataPath.OutsideGit"/>, and a
+/// backup target through <see cref="DataPath.OutsideStack"/> too, so no data file can land inside a
+/// git folder or a folder STACK syncs.
 /// </summary>
 public sealed class Vault
 {
@@ -99,7 +100,7 @@ public sealed class Vault
     /// </summary>
     public string Backup(string targetFolder)
     {
-        var folder = DataPath.OutsideGit(targetFolder);
+        var folder = DataPath.OutsideStack(DataPath.OutsideGit(targetFolder));
         Directory.CreateDirectory(folder);
         var path = FreeName(folder);
         var copy = Path.Combine(folder, $"networth-{Guid.NewGuid():N}.copy");
