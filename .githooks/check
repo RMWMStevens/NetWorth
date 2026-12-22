@@ -132,6 +132,6 @@ found=$(printf '%s\n' "$unlisted" "$binary" "$content" |
     echo 'If CI says this, the data is on GitHub already: make the repository private, remove the commit, and ask'
     echo 'GitHub Support to purge it (a pull request keeps the old commit).'
   fi
-  echo 'Tests make their own data; made-up accounts start with NL00. A new kind of code file needs a line in .gitignore.'
+  echo 'Tests use made-up data only; made-up accounts start with NL00. A new kind of code file or a new test CSV needs a line in .gitignore.'
 } >&2
 exit 1
