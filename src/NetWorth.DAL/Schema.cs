@@ -7,8 +7,8 @@ namespace NetWorth.DAL;
 /// The schema of the database as a numbered list of SQL scripts. <c>PRAGMA user_version</c> records
 /// how many have run; the scripts that are still open run in one transaction on every open, so an
 /// older database catches up by itself. A database made by a newer version of the app is refused
-/// with a message. Script 1 creates the table the way EF Core mapped it, so EF
-/// Core can come back later without a data change.
+/// with a message. Script 1 creates the table the way EF Core mapped it, so EF Core can come back
+/// later without a data change.
 /// </summary>
 internal static class Schema
 {
