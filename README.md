@@ -61,3 +61,7 @@ Windows is told to send no crash report for the app: a report holds parts of the
 ## Decisions
 
 Why the app is built this way: [`docs/decisions/`](docs/decisions/README.md).
+
+## Licence
+
+All rights reserved: see [`LICENSE`](LICENSE). Code from others is not merged.
