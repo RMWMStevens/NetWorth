@@ -17,3 +17,13 @@ Source: the first design of the app. Only the owner's decisions are here.
 **Alternatives:** not recorded.
 
 **Why:** the repository will be public, the data is very sensitive, and a pushed file cannot be taken back. **Undo:** easy, the hooks and the list of allowed files can be changed.
+
+## 3. May made-up test CSVs be committed for the import tests?
+
+**Decision:** yes. One made-up CSV per bank format lives in `tests/NetWorth.Tests/TestData/`, allowed by its exact name in `.gitignore`, one line per file. Any other CSV is still refused, also in that folder. The named files skip the data-row rule of the hooks; the IBAN rule still applies to them, so their accounts have wrong check digits and start with `NL00` (the owner, 2026-12-22).
+
+**Alternatives:**
+- **Made-up CSVs in the repository, as chosen.**
+- Test data made by code only, no CSV committed: the rule until this decision.
+
+**Why:** not recorded. **Undo:** easy, the lines in `.gitignore` and the exemption in the hook come out.

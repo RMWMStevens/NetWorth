@@ -1,0 +1,6 @@
+"datetime","date","account_type","category","type","asset_class","name","symbol","shares","price","amount","fee","tax","currency","original_amount","original_currency","fx_rate","description","transaction_id","counterparty_name","counterparty_iban","payment_reference","mcc_code"
+"2026-01-05T12:34:56.123456Z","2026-01-05","DEFAULT","CASH","CARD_TRANSACTION","","Supermarkt Voorbeeld","","","","-23.450000","","","EUR","","","","","0194a3b2-1c4d-7e5f-8a6b-7c8d9e0f1a2b","","","","5411"
+"2026-01-10T23:15:00Z","2026-01-11","DEFAULT","CASH","TRANSFER_INBOUND","","","","","","+500.000000","","","EUR","","","","","0194b7c9-2d3e-7f4a-8b5c-6d7e8f9a0b1c","Janneke Voorbeeld","NL00TEST0000000004","Test overboeking",""
+"2026-01-15T09:00:00.123Z","2026-01-15","DEFAULT","TRADING","BUY","STOCK","Voorbeeld Wereldfonds","XX0000000000","10.0000000000","25.1234567890","-251.23","-1.00","","EUR","","","","Order voorbeeld","0194c5d1-3e4f-7a5b-8c6d-5e6f7a8b9c0d","","","",""
+"2026-01-20T00:00:00Z","2026-01-20","DEFAULT","CASH","DIVIDEND","STOCK","Voorbeeld Wereldfonds","XX0000000000","","","+10.000000","","-1.500000","EUR","","","","","0194d9e3-4f5a-7b6c-8d7e-4f5a6b7c8d9e","","","",""
+"2026-01-31T23:59:59Z","2026-01-31","DEFAULT","CASH","INTEREST_PAYMENT","","","","","","+0.123456","","","EUR","","","","","0194e7f5-5a6b-7c8d-8e9f-5a6b7c8d9e0f","","","",""

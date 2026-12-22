@@ -30,6 +30,7 @@ public sealed class DataGuardTests : IClassFixture<GuardRepository>
     [InlineData("statement.xml")]
     [InlineData("statement.sta")]
     [InlineData("tests/export.json")]
+    [InlineData("tests/NetWorth.Tests/TestData/export.csv")]
     [InlineData("notes.txt")]
     [InlineData("screenshot.png")]
     public void GitIgnore_DataFile_CannotBeAddedWithoutForce(string path)
@@ -74,6 +75,7 @@ public sealed class DataGuardTests : IClassFixture<GuardRepository>
         return new()
         {
             { "tests/export.csv", "made up", "not on the list" },
+            { "tests/NetWorth.Tests/TestData/export.csv", "made up", "not on the list" },
             { "statement.pdf", "made up", "not on the list" },
             { "accounts.xlsx", "made up", "not on the list" },
             { "export.zip", "made up", "not on the list" },
@@ -138,6 +140,50 @@ public sealed class DataGuardTests : IClassFixture<GuardRepository>
 
         Assert.NotEqual(0, exitCode);
         Assert.Contains("tests/export.csv: not on the list", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Commit_NamedTestCsvWithARowAndARealIban_IsRefusedByTheIbanRuleOnly()
+    {
+        var fields = Enumerable.Range(1, 10).Select(field => $"\"{field}\"").ToArray();
+        fields[0] = $"\"{Iban}\"";
+        _repository.Add("tests/NetWorth.Tests/TestData/rabobank.csv", string.Join(",", fields));
+
+        var (exitCode, output) = _repository.Git("commit", "--quiet", "--message=Add");
+
+        Assert.NotEqual(0, exitCode);
+        Assert.Contains("a real IBAN", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("a row of a data file", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Commit_NamedTestCsvsWithMadeUpRows_Pass()
+    {
+        foreach (var name in new[] { "rabobank.csv", "trade-republic.csv" })
+        {
+            var path = Path.Combine(OfflineTests.RepositoryRoot(), "tests", "NetWorth.Tests", "TestData", name);
+            _repository.Add($"tests/NetWorth.Tests/TestData/{name}", File.ReadAllText(path));
+        }
+
+        var (exitCode, output) = _repository.Git("commit", "--quiet", "--message=Add");
+
+        Assert.True(exitCode == 0, output);
+    }
+
+    [Fact]
+    public void Commit_CsvThatAGlobLineAllows_IsStillRefusedAsARow()
+    {
+        var list = File.ReadAllText(Path.Combine(OfflineTests.RepositoryRoot(), ".gitignore"));
+        _repository.Write(".gitignore", list + "!/tests/**/*.csv\n");
+        var fields = Enumerable.Range(1, 10).Select(field => $"\"{field}\"");
+        _repository.Write("tests/NetWorth.Tests/TestData/export.csv", string.Join(",", fields));
+        _repository.Git("add", "--all");
+
+        var (exitCode, output) = _repository.Git("commit", "--quiet", "--message=Add");
+
+        Assert.NotEqual(0, exitCode);
+        Assert.Contains("a row of a data file", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("not on the list", output, StringComparison.Ordinal);
     }
 
     public static TheoryData<string, string> Allowed()

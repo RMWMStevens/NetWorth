@@ -1,0 +1,6 @@
+"IBAN/BBAN","Munt","BIC","Volgnr","Datum","Rentedatum","Bedrag","Saldo na trn","Tegenrekening IBAN/BBAN","Naam tegenpartij","Naam uiteindelijke partij","Naam initiërende partij","BIC tegenpartij","Code","Batch ID","Transactiereferentie","Machtigingskenmerk","Incassant ID","Betalingskenmerk","Omschrijving-1","Omschrijving-2","Omschrijving-3","Reden retour","Oorspr bedrag","Oorspr munt","Koers"
+"NL00TEST0000000001","EUR","RABONL2U","1","2026-01-02","","+1000,00","+1000,00","NL00TEST0000000002","Werkgever Voorbeeld BV","","","","","","","","","","Salaris januari","","","","","",""
+"NL00TEST0000000001","EUR","RABONL2U","2","2026-01-05","","-42,17","+957,83","NL00TEST0000000003","Supermarkt Voorbeeld","","","","","","","","","","Boodschappen","","","","","",""
+"NL00TEST0000000001","EUR","RABONL2U","3","2026-01-10","","-125,50","+832,33","NL00TEST0000000004","Energie Voorbeeld NV","","","","","","","","","","Voorschot januari","","","","","",""
+"NL00TEST0000000001","EUR","RABONL2U","4","2026-01-15","","-8,99","+823,34","NL00TEST0000000005","Streaming Voorbeeld","","","","","","","","","","Abonnement januari","","","","","",""
+"NL00TEST0000000001","EUR","RABONL2U","5","2026-01-31","2026-01-31","+2,41","+825,75","","","","","","","","","","","","Rente over januari","","","","","",""

@@ -21,14 +21,14 @@ dotnet build NetWorth.slnx -c Release --no-restore
 dotnet test NetWorth.slnx -c Release --no-build
 ```
 
-The tests use made-up data only. Never put a real bank file in this folder.
+The tests use made-up data only, in code or in `tests/NetWorth.Tests/TestData/`. Never put a real bank file in this folder.
 
 ## Data guard
 
 No bank data goes into this repository:
 
 - `.gitignore` is a list of what is allowed. A new kind of file needs its own line.
-- The hooks in `.githooks` refuse a commit or push with a file that is not on that list (also after `git add -f`), a binary file, a line that looks like a data row, or an IBAN with right check digits. Made-up accounts start with `NL00`, which never passes that check.
+- The hooks in `.githooks` refuse a commit or push with a file that is not on that list (also after `git add -f`), a binary file, a line that looks like a data row, or an IBAN with right check digits. Made-up accounts start with `NL00`, which never passes that check. The made-up test CSVs in `tests/NetWorth.Tests/TestData/` are on the list by exact name, one line per file: they skip the data-row rule, and the IBAN rule still applies to them.
 - A build turns the hooks on (`git config core.hooksPath .githooks`).
 - CI runs the same check over every commit of a pull request or push.
 - The app's `DataPath` refuses a path inside a git folder, for the database, backups and imports to come.
@@ -41,6 +41,7 @@ It does **not** stop:
 - a change to `.gitignore` or the hooks themselves;
 - a screenshot, a name or an amount in ordinary text, or data that is zipped into text or otherwise disguised;
 - a data row without an IBAN, other than one of 9 or more fields split by `,` or `;` with no space after them, all in quotes or with a date written as `2026-01-31`;
+- a data row in one of the named test CSVs in `tests/NetWorth.Tests/TestData/`: they skip that rule on purpose;
 - a branch name or the message of a tag.
 
 A false alarm: rewrite the line (write the IBAN as `NL00…`, or split the made-up value in code).
