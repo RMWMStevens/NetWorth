@@ -130,4 +130,41 @@ public sealed class VaultViewModelTests : IDisposable
         Assert.Equal(Marker, model.Session.MetaValues.Single(value => value.Key == "mark").Value);
         model.Session.Dispose();
     }
+
+    [Fact]
+    public void UseBackup_AfterAnError_ClearsTheErrorAndSwitchesToRestore()
+    {
+        var vault = NewVault();
+        vault.Create(RecoveryKey.Generate());
+        var model = new VaultViewModel(vault, _texts, VaultMode.Unlock);
+        model.KeyInput = RecoveryKey.Generate().ToString();
+        model.Unlock();
+        Assert.NotNull(model.Error);
+
+        model.UseBackup(_temp.PathTo("backups/some.bak"));
+
+        Assert.Null(model.Error);
+        Assert.Equal(VaultMode.Restore, model.Mode);
+    }
+
+    [Fact]
+    public void Cancel_InARestoreThatStartedAtFirstRun_GoesBackInsteadOfClosing()
+    {
+        var model = new VaultViewModel(NewVault(), _texts, VaultMode.FirstRun);
+        model.UseBackup(_temp.PathTo("backups/some.bak"));
+
+        var close = model.Cancel();
+
+        Assert.False(close);
+        Assert.Equal(VaultMode.FirstRun, model.Mode);
+        Assert.Null(model.Error);
+    }
+
+    [Fact]
+    public void Cancel_InARestoreThatStartedThere_ClosesTheWindow()
+    {
+        var model = new VaultViewModel(NewVault(), _texts, VaultMode.Restore, _temp.PathTo("backups/some.bak"));
+
+        Assert.True(model.Cancel());
+    }
 }

@@ -36,7 +36,13 @@ public partial class VaultWindow : Window
 
     private void RestoreClick(object? sender, RoutedEventArgs e) => Model.Restore();
 
-    private void CancelClick(object? sender, RoutedEventArgs e) => Close();
+    private void CancelClick(object? sender, RoutedEventArgs e)
+    {
+        if (Model.Cancel())
+        {
+            Close();
+        }
+    }
 
     private async void RestoreBackupClick(object? sender, RoutedEventArgs e)
     {

@@ -21,6 +21,7 @@ public sealed class VaultViewModel : INotifyPropertyChanged
     private readonly Vault _vault;
     private readonly Texts _texts;
     private readonly Action? _beforeReplace;
+    private readonly VaultMode _startedMode;
     private string? _backupPath;
     private RecoveryKey? _recoveryKey;
     private string _keyInput = "";
@@ -33,6 +34,7 @@ public sealed class VaultViewModel : INotifyPropertyChanged
         _vault = vault;
         _texts = texts;
         _mode = mode;
+        _startedMode = mode;
         _backupPath = backupPath;
         _beforeReplace = beforeReplace;
         _error = initialError;
@@ -154,7 +156,25 @@ public sealed class VaultViewModel : INotifyPropertyChanged
     public void UseBackup(string path)
     {
         _backupPath = path;
+        Error = null;
         Mode = VaultMode.Restore;
+    }
+
+    /// <summary>
+    /// Returns true when the window closes. A restore that started from another state goes back to
+    /// that state instead, so a wrong pick costs nothing.
+    /// </summary>
+    public bool Cancel()
+    {
+        if (Mode == VaultMode.Restore && _startedMode != VaultMode.Restore)
+        {
+            _backupPath = null;
+            Error = null;
+            Mode = _startedMode;
+            return false;
+        }
+
+        return true;
     }
 
     /// <summary>Replaces the database with the backup, after the key on paper opens it.</summary>
