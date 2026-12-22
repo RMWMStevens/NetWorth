@@ -1,6 +1,6 @@
 # Repository and CI
 
-Source: the first design of the app. Only the owner's decisions are here.
+Source: the first design of the app, and for record 3 the choice to make the repository public. Only the owner's decisions are here.
 
 ## 1. What does CI run when the repository may become public?
 
@@ -26,4 +26,4 @@ Source: the first design of the app. Only the owner's decisions are here.
 - No open licence, as chosen.
 - An open licence such as MIT: others could reuse the code.
 
-**Why:** the owner wants the repository public for the free GitHub Actions minutes, but no reuse of its code. **Undo:** easy, replace the `LICENSE` text; what is already published stays visible either way.
+**Why:** the owner wants the repository public for the free GitHub Actions minutes, but no reuse of its code. **Undo:** easy, an open licence can be added later. That step cannot be undone for copies people already have.
