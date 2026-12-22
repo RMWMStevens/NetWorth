@@ -95,8 +95,8 @@ public sealed class VaultViewModelTests : IDisposable
         var key = vault.Create();
         using (var session = vault.OpenWithWindowsKey())
         {
-            session.Context.MetaValues.Add(new MetaValue { Key = "mark", Value = Marker });
-            session.Context.SaveChanges();
+            session.MetaValues.Add(new MetaValue { Key = "mark", Value = Marker });
+            session.SaveChanges();
         }
 
         var backup = vault.Backup(_temp.PathTo("backups"));
@@ -107,9 +107,8 @@ public sealed class VaultViewModelTests : IDisposable
         model.Restore();
 
         Assert.True(closed);
-        Assert.True(model.Restored);
         Assert.NotNull(model.Session);
-        Assert.Equal(Marker, model.Session.Context.MetaValues.Single(value => value.Key == "mark").Value);
+        Assert.Equal(Marker, model.Session.MetaValues.Single(value => value.Key == "mark").Value);
         model.Session.Dispose();
     }
 }

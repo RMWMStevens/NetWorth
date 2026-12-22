@@ -52,9 +52,9 @@ public sealed class Vault
         var building = Path.Combine(_folder, $"networth-{Guid.NewGuid():N}.building");
         try
         {
-            using (var session = Open(building, databaseKey))
+            using (var context = Open(building, databaseKey))
             {
-                session.Context.Database.EnsureCreated();
+                context.Database.EnsureCreated();
             }
 
             KeyFile.WriteDpapi(_folder, _protector, databaseKey);
@@ -69,18 +69,18 @@ public sealed class Vault
     }
 
     /// <summary>Opens the database with the key the Windows sign-in protected. Throws when that fails.</summary>
-    public VaultSession OpenWithWindowsKey() => Open(DatabasePath, KeyFile.ReadDpapi(_folder, _protector));
+    public AppDbContext OpenWithWindowsKey() => Open(DatabasePath, KeyFile.ReadDpapi(_folder, _protector));
 
     /// <summary>
     /// Opens the database with the recovery key on paper and protects the key with Windows again.
     /// Throws <see cref="WrongRecoveryKeyException"/> when the key does not fit.
     /// </summary>
-    public VaultSession OpenWithRecoveryKey(RecoveryKey recoveryKey)
+    public AppDbContext OpenWithRecoveryKey(RecoveryKey recoveryKey)
     {
         var databaseKey = KeyFile.ReadRecovery(_folder, recoveryKey);
-        var session = Open(DatabasePath, databaseKey);
+        var context = Open(DatabasePath, databaseKey);
         KeyFile.WriteDpapi(_folder, _protector, databaseKey);
-        return session;
+        return context;
     }
 
     /// <summary>
@@ -97,9 +97,9 @@ public sealed class Vault
         var temporary = Path.Combine(folder, $"networth-{Guid.NewGuid():N}.tmp");
         try
         {
-            using (var session = OpenWithWindowsKey())
+            using (var context = OpenWithWindowsKey())
             {
-                using var command = session.Context.Database.GetDbConnection().CreateCommand();
+                using var command = context.Database.GetDbConnection().CreateCommand();
                 // VACUUM INTO writes a compact copy that stays encrypted with the same key. The path
                 // goes in as a parameter, so a quote in it needs no escaping.
                 command.CommandText = "VACUUM INTO $path";
@@ -144,8 +144,6 @@ public sealed class Vault
 
             beforeReplace?.Invoke();
 
-            // A pooled connection would keep the old file open and stop the move.
-            SqliteConnection.ClearAllPools();
             File.Move(verify, DatabasePath, overwrite: true);
             KeyFile.WriteDpapi(_folder, _protector, databaseKey);
             KeyFile.WriteRecovery(_folder, recoveryKey, databaseKey);
@@ -156,7 +154,7 @@ public sealed class Vault
         }
     }
 
-    private static VaultSession Open(string databasePath, byte[] databaseKey)
+    private static AppDbContext Open(string databasePath, byte[] databaseKey)
     {
         var hexKey = Convert.ToHexString(databaseKey);
         var options = new DbContextOptionsBuilder<AppDbContext>()
@@ -172,7 +170,7 @@ public sealed class Vault
             using var command = connection.CreateCommand();
             command.CommandText = "SELECT count(*) FROM sqlite_master";
             command.ExecuteScalar();
-            return new VaultSession(context);
+            return context;
         }
         catch
         {

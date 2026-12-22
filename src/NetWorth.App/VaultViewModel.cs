@@ -96,9 +96,7 @@ public sealed class VaultViewModel : INotifyPropertyChanged
     public bool HasError => Error is not null;
 
     /// <summary>Set when the database is open; the window then closes.</summary>
-    public VaultSession? Session { get; private set; }
-
-    public bool Restored { get; private set; }
+    public AppDbContext? Session { get; private set; }
 
     /// <summary>Creates the database and shows the recovery key. <see cref="Continue"/> opens it.</summary>
     public void Create()
@@ -134,7 +132,22 @@ public sealed class VaultViewModel : INotifyPropertyChanged
     }
 
     /// <summary>Opens the database with the key on paper.</summary>
-    public void Unlock() => OpenWithKey(_vault.OpenWithRecoveryKey);
+    public void Unlock()
+    {
+        try
+        {
+            Session = _vault.OpenWithRecoveryKey(RecoveryKey.Parse(KeyInput));
+            Changed(nameof(Session));
+        }
+        catch (WrongRecoveryKeyException)
+        {
+            Error = _texts.WrongKey;
+        }
+        catch (Exception error)
+        {
+            Error = error.Message;
+        }
+    }
 
     /// <summary>Takes a picked backup file and switches to the restore state.</summary>
     public void UseBackup(string path)
@@ -153,25 +166,6 @@ public sealed class VaultViewModel : INotifyPropertyChanged
         {
             _vault.Restore(_backupPath, RecoveryKey.Parse(KeyInput), _beforeReplace);
             Session = _vault.OpenWithWindowsKey();
-            Restored = true;
-            Changed(nameof(Session));
-            Changed(nameof(Restored));
-        }
-        catch (WrongRecoveryKeyException)
-        {
-            Error = _texts.WrongKey;
-        }
-        catch (Exception error)
-        {
-            Error = error.Message;
-        }
-    }
-
-    private void OpenWithKey(Func<RecoveryKey, VaultSession> open)
-    {
-        try
-        {
-            Session = open(RecoveryKey.Parse(KeyInput));
             Changed(nameof(Session));
         }
         catch (WrongRecoveryKeyException)

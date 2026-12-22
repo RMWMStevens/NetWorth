@@ -56,7 +56,7 @@ public class App : Application
     }
 
     /// <summary>Returns null when the Windows sign-in cannot open the key: then the paper key is asked.</summary>
-    private static VaultSession? OpenWithWindowsKey(Vault vault)
+    private static AppDbContext? OpenWithWindowsKey(Vault vault)
     {
         if (!vault.Exists)
             return null;

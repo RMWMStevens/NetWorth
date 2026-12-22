@@ -29,12 +29,12 @@ public sealed class VaultTests : IDisposable
 
         using (var session = vault.OpenWithWindowsKey())
         {
-            session.Context.MetaValues.Add(new MetaValue { Key = "mark", Value = Marker });
-            session.Context.SaveChanges();
+            session.MetaValues.Add(new MetaValue { Key = "mark", Value = Marker });
+            session.SaveChanges();
         }
 
         using var reopened = vault.OpenWithWindowsKey();
-        Assert.Equal(Marker, reopened.Context.MetaValues.Single(value => value.Key == "mark").Value);
+        Assert.Equal(Marker, reopened.MetaValues.Single(value => value.Key == "mark").Value);
     }
 
     [Fact]
@@ -45,8 +45,8 @@ public sealed class VaultTests : IDisposable
 
         using (var session = vault.OpenWithWindowsKey())
         {
-            session.Context.MetaValues.Add(new MetaValue { Key = "mark", Value = Marker });
-            session.Context.SaveChanges();
+            session.MetaValues.Add(new MetaValue { Key = "mark", Value = Marker });
+            session.SaveChanges();
             // Scan while the connection is open too: no plaintext may land in the file while it is in use.
             AssertNoReadableText(_temp.PathTo("data"), Marker);
         }
@@ -72,8 +72,8 @@ public sealed class VaultTests : IDisposable
         var recoveryKey = vault.Create();
         using (var session = vault.OpenWithWindowsKey())
         {
-            session.Context.MetaValues.Add(new MetaValue { Key = "mark", Value = Marker });
-            session.Context.SaveChanges();
+            session.MetaValues.Add(new MetaValue { Key = "mark", Value = Marker });
+            session.SaveChanges();
         }
 
         // A new PC: the database and the paper-key file come along, the Windows key file does not.
@@ -83,7 +83,7 @@ public sealed class VaultTests : IDisposable
         File.Copy(_temp.PathTo("data/key.recovery"), Path.Combine(newPc, "key.recovery"));
 
         using var opened = NewVault("newpc").OpenWithRecoveryKey(recoveryKey);
-        Assert.Equal(Marker, opened.Context.MetaValues.Single(value => value.Key == "mark").Value);
+        Assert.Equal(Marker, opened.MetaValues.Single(value => value.Key == "mark").Value);
         // The Windows key file is written again for this PC.
         Assert.True(File.Exists(Path.Combine(newPc, "key.dpapi")));
     }
@@ -114,8 +114,8 @@ public sealed class VaultTests : IDisposable
         vault.Create();
         using (var session = vault.OpenWithWindowsKey())
         {
-            session.Context.MetaValues.Add(new MetaValue { Key = "mark", Value = Marker });
-            session.Context.SaveChanges();
+            session.MetaValues.Add(new MetaValue { Key = "mark", Value = Marker });
+            session.SaveChanges();
         }
 
         // No key at all: error 26 proves the file is encrypted, not only kept behind a key check.
@@ -142,8 +142,8 @@ public sealed class VaultTests : IDisposable
         var vault = NewVault("data");
         var recoveryKey = vault.Create();
         using var session = vault.OpenWithWindowsKey();
-        session.Context.MetaValues.Add(new MetaValue { Key = "mark", Value = Marker });
-        session.Context.SaveChanges();
+        session.MetaValues.Add(new MetaValue { Key = "mark", Value = Marker });
+        session.SaveChanges();
 
         var path = vault.Backup(_temp.PathTo("backups"));
 
@@ -185,8 +185,8 @@ public sealed class VaultTests : IDisposable
         var recoveryKey = vault.Create();
         using (var session = vault.OpenWithWindowsKey())
         {
-            session.Context.MetaValues.Add(new MetaValue { Key = "mark", Value = Marker });
-            session.Context.SaveChanges();
+            session.MetaValues.Add(new MetaValue { Key = "mark", Value = Marker });
+            session.SaveChanges();
         }
 
         var backup = vault.Backup(_temp.PathTo("backups"));
@@ -197,7 +197,7 @@ public sealed class VaultTests : IDisposable
         newPc.Restore(backup, recoveryKey);
 
         using var opened = newPc.OpenWithWindowsKey();
-        Assert.Equal(Marker, opened.Context.MetaValues.Single(value => value.Key == "mark").Value);
+        Assert.Equal(Marker, opened.MetaValues.Single(value => value.Key == "mark").Value);
     }
 
     [Fact]
@@ -207,8 +207,8 @@ public sealed class VaultTests : IDisposable
         var recoveryKey = vault.Create();
         using (var session = vault.OpenWithWindowsKey())
         {
-            session.Context.MetaValues.Add(new MetaValue { Key = "mark", Value = Marker });
-            session.Context.SaveChanges();
+            session.MetaValues.Add(new MetaValue { Key = "mark", Value = Marker });
+            session.SaveChanges();
         }
 
         var backup = vault.Backup(_temp.PathTo("backups"));

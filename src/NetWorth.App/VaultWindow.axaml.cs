@@ -26,9 +26,7 @@ public partial class VaultWindow : Window
 
     private VaultViewModel Model => (VaultViewModel)DataContext!;
 
-    public VaultSession? Session => Model.Session;
-
-    public bool Restored => Model.Restored;
+    public AppDbContext? Session => Model.Session;
 
     private void CreateClick(object? sender, RoutedEventArgs e) => Model.Create();
 

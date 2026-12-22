@@ -27,11 +27,6 @@ internal static class KeyWrap
 
     internal static byte[] Unwrap(RecoveryKey recoveryKey, byte[] blob)
     {
-        if (blob.Length != BlobBytes)
-        {
-            throw new WrongRecoveryKeyException("The wrapped key has an unknown size.");
-        }
-
         var salt = blob[..16];
         var nonce = blob[16..28];
         var tag = blob[28..44];
