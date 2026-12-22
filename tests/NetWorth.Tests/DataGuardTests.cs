@@ -66,6 +66,9 @@ public sealed class DataGuardTests : IClassFixture<GuardRepository>
     public static TheoryData<string, string, string> Refused()
     {
         var german = FakeData.CheckedIban("DE", "000000000000000001");
+        // The lowercase AE value of the merge-message test, at the edges of the 40-character hash
+        // exemption: too long, or with a letter or underscore inside the word, so it stays in the check.
+        var ae = FakeData.CheckedIban("AE", "0000000000000000001").ToLowerInvariant();
         var grouped = string.Join(' ', Iban.Chunk(4).Select(part => new string(part)));
         var row = Row();
         var semicolonRow = row.Replace(',', ';');
@@ -84,6 +87,9 @@ public sealed class DataGuardTests : IClassFixture<GuardRepository>
             { "tests/A.cs", $"// paid to {grouped} yesterday", "a real IBAN" },
             { "tests/A.cs", $"// {Iban.ToLowerInvariant()}", "a real IBAN" },
             { "tests/A.cs", $"// {german}", "a real IBAN" },
+            { "tests/A.cs", $"// {ae.PadRight(41, 'a')}", "a real IBAN" },
+            { "tests/A.cs", $"// g{ae.PadRight(39, 'a')}", "a real IBAN" },
+            { "tests/A.cs", $"// {ae.PadRight(39, 'a')}_", "a real IBAN" },
             { "tests/A.cs", $"++ {Iban}", "a real IBAN" },
             // No-break spaces, then narrow ones, as text copied from a page or a PDF holds.
             { "tests/A.cs", $"// {grouped.Replace(' ', '\u00a0')}", "a real IBAN" },
