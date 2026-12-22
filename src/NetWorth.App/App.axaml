@@ -1,0 +1,64 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="NetWorth.App.App"
+             RequestedThemeVariant="Dark">
+
+  <!-- The app's colours. ColorTests checks their contrast, MainWindowTests what the language list draws. -->
+  <Application.Resources>
+    <SolidColorBrush x:Key="Bg" Color="#0e151a" />
+    <SolidColorBrush x:Key="Surface" Color="#172028" />
+    <SolidColorBrush x:Key="Raised" Color="#1f2b34" />
+    <SolidColorBrush x:Key="Ink" Color="#e8eef2" />
+    <SolidColorBrush x:Key="Muted" Color="#a7b4bf" />
+    <SolidColorBrush x:Key="Line" Color="#2a3741" />
+    <SolidColorBrush x:Key="Edge" Color="#7d8c97" />
+    <SolidColorBrush x:Key="Accent" Color="#74c9dc" />
+    <SolidColorBrush x:Key="Soft" Color="#1c3540" />
+
+    <StaticResource x:Key="ComboBoxBackground" ResourceKey="Raised" />
+    <StaticResource x:Key="ComboBoxBorderBrush" ResourceKey="Edge" />
+    <StaticResource x:Key="ComboBoxBorderBrushPointerOver" ResourceKey="Edge" />
+    <StaticResource x:Key="ComboBoxDropDownBackground" ResourceKey="Surface" />
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Dark" Accent="#74c9dc" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
+
+    <!--
+      The navigation and the language list look the same. The chosen item has a bar and heavier
+      text, not only other colours.
+    -->
+    <Style Selector="ListBoxItem, ComboBoxItem">
+      <Setter Property="MinHeight" Value="44" />
+      <Setter Property="Padding" Value="12,0" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="BorderThickness" Value="3,0,0,0" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="Foreground" Value="{StaticResource Ink}" />
+    </Style>
+    <Style Selector="ListBoxItem:selected, ComboBoxItem:selected">
+      <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter, ComboBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource Raised}" />
+      <Setter Property="Foreground" Value="{StaticResource Ink}" />
+    </Style>
+    <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ComboBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource Soft}" />
+      <Setter Property="Foreground" Value="{StaticResource Accent}" />
+    </Style>
+
+    <!-- The theme puts its accent behind the text of a box with keyboard focus: too little contrast. -->
+    <Style Selector="ComboBox:focus-visible /template/ Border#HighlightBackground">
+      <Setter Property="Background" Value="{StaticResource Soft}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
+  </Application.Styles>
+</Application>

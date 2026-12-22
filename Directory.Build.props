@@ -1,0 +1,31 @@
+<Project>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <!-- Warnings are errors, and the security analyzers run at their strictest level. -->
+  <PropertyGroup>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisModeSecurity>All</AnalysisModeSecurity>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+  </PropertyGroup>
+
+  <!-- Every dependency version is locked, and a known vulnerability breaks the build. -->
+  <PropertyGroup>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+
+  <!--
+    Avalonia sends data about each build (a machine id among it) from this package's build target.
+    Excluding its assets keeps the target out of every build, with no setting on any PC or in CI.
+    Not a documented switch: the documented one is the variable AVALONIA_TELEMETRY_OPTOUT=1, open
+    to a build without an Avalonia licence. OfflineTests fails when the target comes back.
+  -->
+  <ItemGroup>
+    <PackageReference Include="Avalonia.BuildServices" ExcludeAssets="all" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>
