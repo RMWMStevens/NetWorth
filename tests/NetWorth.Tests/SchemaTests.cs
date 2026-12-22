@@ -5,15 +5,11 @@ using NetWorth.Lib;
 namespace NetWorth.Tests;
 
 /// <summary>The schema scripts and the version that records how many of them have run.</summary>
-public sealed class SchemaTests : IDisposable
+public sealed class SchemaTests
 {
-    private readonly TempFolder _temp = new();
-
-    public void Dispose() => _temp.Dispose();
-
-    private SqliteConnection OpenNew()
+    private static SqliteConnection OpenNew()
     {
-        var connection = new SqliteConnection($"Data Source={_temp.PathTo("test.db")};Pooling=False");
+        var connection = new SqliteConnection("Data Source=:memory:;Pooling=False");
         connection.Open();
         return connection;
     }
