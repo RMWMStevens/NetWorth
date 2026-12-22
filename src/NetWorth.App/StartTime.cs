@@ -32,7 +32,7 @@ internal static class StartTime
             Directory.CreateDirectory(folder);
             File.AppendAllText(Path.Combine(folder, FileName), $"{DateTime.UtcNow:yyyy-MM-ddTHH:mm:ssZ} {elapsedMilliseconds}\n");
         }
-        catch (Exception)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             // Best-effort: the app must start even when the folder cannot be written.
         }
