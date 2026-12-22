@@ -12,39 +12,40 @@ public class OfflineTests
     private static readonly string[] NetworkNamespaces = ["System.Net", "Windows.Networking", "Windows.Web"];
 
     // Native libraries the app's own code may call. None of these reaches the network.
-    private static readonly string[] NativeLibraries = ["wer.dll"];
+    private static readonly string[] NativeLibraries = ["user32.dll", "wer.dll"];
 
-    // Every package the shipped app holds. Check a new one for network code before adding it here.
+    // Every package the shipped app holds, with its version. Check a new package or version for
+    // network code before adding it here.
     // Socket code sits in Avalonia (the designer preview), Avalonia.Remote.Protocol (the same),
     // Avalonia.FreeDesktop.AtSpi and Tmds.DBus.Protocol (local Linux services). The app uses none
     // of it on Windows. No package refers to System.Net.Http.
     private static readonly HashSet<string> Packages = new(StringComparer.OrdinalIgnoreCase)
     {
-        "Avalonia",
-        "Avalonia.Angle.Windows.Natives",
-        "Avalonia.BuildServices",
-        "Avalonia.Desktop",
-        "Avalonia.FreeDesktop",
-        "Avalonia.FreeDesktop.AtSpi",
-        "Avalonia.HarfBuzz",
-        "Avalonia.Native",
-        "Avalonia.Remote.Protocol",
-        "Avalonia.Skia",
-        "Avalonia.Themes.Fluent",
-        "Avalonia.Win32",
-        "Avalonia.X11",
-        "HarfBuzzSharp",
-        "HarfBuzzSharp.NativeAssets.Linux",
-        "HarfBuzzSharp.NativeAssets.macOS",
-        "HarfBuzzSharp.NativeAssets.WebAssembly",
-        "HarfBuzzSharp.NativeAssets.Win32",
-        "MicroCom.Runtime",
-        "SkiaSharp",
-        "SkiaSharp.NativeAssets.Linux",
-        "SkiaSharp.NativeAssets.macOS",
-        "SkiaSharp.NativeAssets.WebAssembly",
-        "SkiaSharp.NativeAssets.Win32",
-        "Tmds.DBus.Protocol",
+        "Avalonia 12.2.2",
+        "Avalonia.Angle.Windows.Natives 2.1.27548.20260419",
+        "Avalonia.BuildServices 12.0.0",
+        "Avalonia.Desktop 12.2.2",
+        "Avalonia.FreeDesktop 12.2.2",
+        "Avalonia.FreeDesktop.AtSpi 12.2.2",
+        "Avalonia.HarfBuzz 12.2.2",
+        "Avalonia.Native 12.2.2",
+        "Avalonia.Remote.Protocol 12.2.2",
+        "Avalonia.Skia 12.2.2",
+        "Avalonia.Themes.Fluent 12.2.2",
+        "Avalonia.Win32 12.2.2",
+        "Avalonia.X11 12.2.2",
+        "HarfBuzzSharp 8.3.1.3",
+        "HarfBuzzSharp.NativeAssets.Linux 8.3.1.3",
+        "HarfBuzzSharp.NativeAssets.macOS 8.3.1.3",
+        "HarfBuzzSharp.NativeAssets.WebAssembly 8.3.1.3",
+        "HarfBuzzSharp.NativeAssets.Win32 8.3.1.3",
+        "MicroCom.Runtime 0.11.7",
+        "SkiaSharp 3.119.4",
+        "SkiaSharp.NativeAssets.Linux 3.119.4",
+        "SkiaSharp.NativeAssets.macOS 3.119.4",
+        "SkiaSharp.NativeAssets.WebAssembly 3.119.4",
+        "SkiaSharp.NativeAssets.Win32 3.119.4",
+        "Tmds.DBus.Protocol 0.94.1",
     };
 
     public static TheoryData<string> AppAssemblies() => [typeof(App.App).Assembly.Location, typeof(Language).Assembly.Location];
@@ -82,7 +83,7 @@ public class OfflineTests
             {
                 foreach (var package in framework.Value.EnumerateObject().Where(p => p.Value.GetProperty("type").GetString() != "Project"))
                 {
-                    used.Add(package.Name);
+                    used.Add($"{package.Name} {package.Value.GetProperty("resolved").GetString()}");
                 }
             }
         }

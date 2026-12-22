@@ -11,7 +11,7 @@ internal static class CrashReports
     /// </summary>
     [SupportedOSPlatform("windows")]
     public static void TurnOff() =>
-        Marshal.ThrowExceptionForHR(WerAddExcludedApplication(Path.GetFileName(Environment.ProcessPath!), allUsers: false));
+        Marshal.ThrowExceptionForHR(WerAddExcludedApplication("NetWorth.exe", allUsers: false));
 
     [DllImport("wer.dll", CharSet = CharSet.Unicode)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

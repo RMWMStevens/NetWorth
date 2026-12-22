@@ -20,19 +20,26 @@ public class ColorTests
     [InlineData("Edge", "Raised", 3)]
     public void Colours_TextAndEdges_HaveEnoughContrast(string front, string back, double minimum)
     {
-        var (first, second) = (Luminance(front), Luminance(back));
-
-        var ratio = (Math.Max(first, second) + 0.05) / (Math.Min(first, second) + 0.05);
+        var ratio = Ratio(ColorOf(front), ColorOf(back));
 
         Assert.True(ratio >= minimum, $"{front} on {back} is {ratio:0.00}:1, needs {minimum}:1");
     }
 
-    private static double Luminance(string key)
+    /// <summary>Returns the WCAG contrast ratio of two opaque colours.</summary>
+    internal static double Ratio(Color front, Color back)
+    {
+        var (first, second) = (Luminance(front), Luminance(back));
+        return (Math.Max(first, second) + 0.05) / (Math.Min(first, second) + 0.05);
+    }
+
+    private static Color ColorOf(string key)
     {
         Assert.True(Application.Current!.TryGetResource(key, ThemeVariant.Dark, out var resource), $"No colour {key}");
-        var color = ((ISolidColorBrush)resource!).Color;
-        return (0.2126 * Linear(color.R)) + (0.7152 * Linear(color.G)) + (0.0722 * Linear(color.B));
+        return ((ISolidColorBrush)resource!).Color;
     }
+
+    private static double Luminance(Color color) =>
+        (0.2126 * Linear(color.R)) + (0.7152 * Linear(color.G)) + (0.0722 * Linear(color.B));
 
     private static double Linear(byte channel)
     {

@@ -1,6 +1,7 @@
 using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -74,6 +75,68 @@ public class MainWindowTests
         Assert.NotEmpty(items);
         Assert.All(items, item => Assert.True(item.Bounds.Height >= 44, $"{item} is {item.Bounds.Height} high"));
         Assert.True(window.FindControl<ComboBox>("LanguageBox")!.Bounds.Height >= 44);
+    }
+
+    [AvaloniaFact]
+    public void LanguageBox_WithKeyboardFocus_HasReadableText()
+    {
+        var box = Show(Language.English).FindControl<ComboBox>("LanguageBox")!;
+
+        box.Focus(NavigationMethod.Tab);
+        Dispatcher.UIThread.RunJobs();
+
+        var layers = box.GetVisualDescendants().OfType<Border>().ToList();
+        var background = Over(layers.Single(layer => layer.Name == "Background").Background, Colors.Black);
+        var highlight = layers.Single(layer => layer.Name == "HighlightBackground");
+        Assert.True(highlight.IsVisible);
+        AssertReadable(box.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == "English"), Over(highlight.Background, background));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(null)]
+    [InlineData(":pointerover")]
+    [InlineData(":pressed")]
+    public void LanguageList_Items_AreReadableAndAtLeast44PixelsHigh(string? state)
+    {
+        var box = Show(Language.English).FindControl<ComboBox>("LanguageBox")!;
+        box.IsDropDownOpen = true;
+        Dispatcher.UIThread.RunJobs();
+
+        foreach (var index in new[] { 0, 1 })
+        {
+            var item = (ComboBoxItem)box.ContainerFromIndex(index)!;
+            if (state is not null)
+            {
+                ((IPseudoClasses)item.Classes).Set(state, true);
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            var presenter = item.GetVisualDescendants().OfType<ContentPresenter>().First(part => part.Name == "PART_ContentPresenter");
+            var popup = item.GetVisualAncestors().OfType<Border>().First(border => border.Background is ISolidColorBrush { Color.A: 255 });
+
+            Assert.True(item.Bounds.Height >= 44, $"Item {index} is {item.Bounds.Height} high");
+            Assert.Equal(3, presenter.BorderThickness.Left);
+            AssertReadable(item.GetVisualDescendants().OfType<TextBlock>().Single(), Over(presenter.Background, Over(popup.Background, Colors.Black)));
+        }
+    }
+
+    private static void AssertReadable(TextBlock text, Color background)
+    {
+        var ratio = ColorTests.Ratio(Over(text.Foreground, background), background);
+        Assert.True(ratio >= 4.5, $"'{text.Text}' on {background} is {ratio:0.00}:1");
+    }
+
+    // The colour that shows when a brush, maybe see-through, is drawn over another colour.
+    private static Color Over(IBrush? brush, Color below)
+    {
+        if (brush is not ISolidColorBrush solid)
+        {
+            return below;
+        }
+
+        var alpha = solid.Color.A / 255.0 * solid.Opacity;
+        byte Mix(byte top, byte bottom) => (byte)Math.Round((top * alpha) + (bottom * (1 - alpha)));
+        return Color.FromRgb(Mix(solid.Color.R, below.R), Mix(solid.Color.G, below.G), Mix(solid.Color.B, below.B));
     }
 
     private static MainWindow Show(Language language, Action<Language>? save = null)

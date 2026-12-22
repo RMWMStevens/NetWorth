@@ -29,7 +29,7 @@ A run has one of two profiles: **fast** (build only) while the repository is pri
 
 ## No network
 
-`tests/NetWorth.Tests/OfflineTests.cs` fails when the app's own code refers to a network API, or when a package appears that is not on its list. A new or updated package is checked for network code before it goes on the list.
+`tests/NetWorth.Tests/OfflineTests.cs` fails when the app's own code refers to a network API, or when a package or a new version of one appears that is not on its list. Check it for network code before it goes on the list.
 
 ## Privacy
 
