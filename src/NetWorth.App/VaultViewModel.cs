@@ -130,7 +130,7 @@ public sealed class VaultViewModel : INotifyPropertyChanged
         }
         catch (Exception error)
         {
-            Error = error.Message;
+            Error = ErrorText.For(_texts, error);
         }
     }
 
@@ -148,7 +148,7 @@ public sealed class VaultViewModel : INotifyPropertyChanged
         }
         catch (Exception error)
         {
-            Error = error.Message;
+            Error = ErrorText.For(_texts, error);
         }
     }
 
@@ -195,7 +195,7 @@ public sealed class VaultViewModel : INotifyPropertyChanged
         }
         catch (Exception error)
         {
-            Error = error.Message;
+            Error = ErrorText.For(_texts, error);
         }
     }
 

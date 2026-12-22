@@ -45,7 +45,7 @@ public class App : Application
             else
             {
                 var vault = new Vault(Vault.DefaultFolder, new DpapiKeyProtector());
-                var choice = ChooseStart(vault);
+                var choice = ChooseStart(vault, texts);
                 if (choice.Window == StartWindow.Main)
                 {
                     ShowMain(desktop, new MainWindow(choice.Session!, vault, language));
@@ -80,7 +80,7 @@ public class App : Application
     /// the unlock window, which asks the paper key. Any other failure: the failed window, which
     /// shows the cause.
     /// </summary>
-    internal static StartChoice ChooseStart(Vault vault)
+    internal static StartChoice ChooseStart(Vault vault, Texts texts)
     {
         if (!vault.Exists)
             return new StartChoice(StartWindow.FirstRun, null, null);
@@ -96,7 +96,7 @@ public class App : Application
         catch (Exception error)
         {
             // A locked file, a disk error, a damaged database: show the cause, not a key question.
-            return new StartChoice(StartWindow.Failed, null, error.Message);
+            return new StartChoice(StartWindow.Failed, null, ErrorText.For(texts, error));
         }
     }
 

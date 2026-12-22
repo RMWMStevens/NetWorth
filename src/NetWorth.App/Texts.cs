@@ -39,6 +39,11 @@ public sealed record Texts(
     string Restore,
     string Cancel,
     string OpenFailed,
+    string NotABackup,
+    string DatabaseExists,
+    string InsideGitFolder,
+    string ErrorUnexpected,
+    string BackupFileFilter,
     string OK)
 {
     private static readonly Texts English = new(
@@ -74,6 +79,11 @@ public sealed record Texts(
         Restore: "Restore",
         Cancel: "Cancel",
         OpenFailed: "NetWorth cannot open the database. The message below says why. A backup can be restored here.",
+        NotABackup: "That file is not a NetWorth backup.",
+        DatabaseExists: "A database file is already in the data folder. Move the folder away first, or restore a backup.",
+        InsideGitFolder: "Data files stay out of git. Choose a folder outside the git folder.",
+        ErrorUnexpected: "NetWorth cannot do that. The error says:",
+        BackupFileFilter: "NetWorth backup",
         OK: "OK");
 
     private static readonly Texts Dutch = new(
@@ -109,6 +119,11 @@ public sealed record Texts(
         Restore: "Terugzetten",
         Cancel: "Annuleren",
         OpenFailed: "NetWorth kan de database niet openen. Het bericht hieronder zegt waarom. Hier kunt u een back-up terugzetten.",
+        NotABackup: "Dat bestand is geen NetWorth-back-up.",
+        DatabaseExists: "Er staat al een databasebestand in de gegevensmap. Verplaats de map eerst, of zet een back-up terug.",
+        InsideGitFolder: "Gegevensbestanden blijven buiten git. Kies een map buiten de git-map.",
+        ErrorUnexpected: "NetWorth kan dat niet. De foutmelding zegt:",
+        BackupFileFilter: "NetWorth-back-up",
         OK: "OK");
 
     public static Texts For(Language language) => language == Lib.Language.Dutch ? Dutch : English;

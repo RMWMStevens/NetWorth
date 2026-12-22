@@ -1,12 +1,15 @@
+using NetWorth.App;
 using NetWorth.DAL;
+using NetWorth.Lib;
 using AppClass = NetWorth.App.App;
 
 namespace NetWorth.Tests;
 
-/// <summary>The choice of start window: first run, main, or unlock with the paper key.</summary>
+/// <summary>The choice of start window, and the text an error gets.</summary>
 public sealed class AppTests : IDisposable
 {
     private readonly TempFolder _temp = new();
+    private readonly Texts _texts = Texts.For(Language.English);
 
     public void Dispose() => _temp.Dispose();
 
@@ -15,7 +18,7 @@ public sealed class AppTests : IDisposable
     [Fact]
     public void ChooseStart_WithoutADatabase_PicksTheFirstRunWindow()
     {
-        var choice = AppClass.ChooseStart(NewVault());
+        var choice = AppClass.ChooseStart(NewVault(), _texts);
 
         Assert.Equal(AppClass.StartWindow.FirstRun, choice.Window);
         Assert.Null(choice.Session);
@@ -27,7 +30,7 @@ public sealed class AppTests : IDisposable
         var vault = NewVault();
         vault.Create(RecoveryKey.Generate());
 
-        var choice = AppClass.ChooseStart(vault);
+        var choice = AppClass.ChooseStart(vault, _texts);
 
         Assert.Equal(AppClass.StartWindow.Main, choice.Window);
         Assert.NotNull(choice.Session);
@@ -42,7 +45,7 @@ public sealed class AppTests : IDisposable
         // A new PC: the database and key.recovery come along, key.dpapi does not.
         File.Delete(_temp.PathTo("data/key.dpapi"));
 
-        var choice = AppClass.ChooseStart(vault);
+        var choice = AppClass.ChooseStart(vault, _texts);
 
         Assert.Equal(AppClass.StartWindow.Unlock, choice.Window);
         Assert.Null(choice.Session);
@@ -63,10 +66,32 @@ public sealed class AppTests : IDisposable
 
         File.WriteAllBytes(path, bytes);
 
-        var choice = AppClass.ChooseStart(vault);
+        var choice = AppClass.ChooseStart(vault, _texts);
 
         Assert.Equal(AppClass.StartWindow.Failed, choice.Window);
         Assert.Null(choice.Session);
         Assert.NotNull(choice.Error);
+    }
+
+    [Fact]
+    public void ErrorText_KnownCases_AreTranslated()
+    {
+        var dutch = Texts.For(Language.Dutch);
+
+        Assert.Equal(dutch.NotABackup, ErrorText.For(dutch, new KnownErrorException(ErrorKind.NotABackup, "raw")));
+        Assert.Equal(dutch.DatabaseExists, ErrorText.For(dutch, new KnownErrorException(ErrorKind.DatabaseExists, "raw")));
+        Assert.Equal(dutch.InsideGitFolder, ErrorText.For(dutch, new KnownErrorException(ErrorKind.InsideGitFolder, "raw")));
+        Assert.Equal(dutch.WrongKey, ErrorText.For(dutch, new WrongRecoveryKeyException("raw")));
+    }
+
+    [Fact]
+    public void ErrorText_UnknownCase_PutsTheRawMessageUnderATranslatedFirstLine()
+    {
+        var dutch = Texts.For(Language.Dutch);
+
+        var text = ErrorText.For(dutch, new IOException("disk full"));
+
+        Assert.StartsWith(dutch.ErrorUnexpected, text);
+        Assert.Contains("disk full", text);
     }
 }

@@ -12,7 +12,7 @@ public static class DataPath
         var full = Path.GetFullPath(path);
         if (GitTreeOf(full) is { } tree)
         {
-            throw new InvalidOperationException($"{full} is inside the git folder {tree}. Data files stay out of git: choose a folder outside it.");
+            throw new KnownErrorException(ErrorKind.InsideGitFolder, $"{full} is inside the git folder {tree}. Data files stay out of git: choose a folder outside it.");
         }
 
         return full;

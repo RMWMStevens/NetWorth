@@ -47,7 +47,7 @@ public partial class MainWindow : Window
         }
         catch (Exception error)
         {
-            await new MessageWindow(Texts, error.Message).ShowDialog(this);
+            await new MessageWindow(Texts, ErrorText.For(Texts, error)).ShowDialog(this);
         }
     }
 
@@ -56,7 +56,7 @@ public partial class MainWindow : Window
         if (_vault is null)
             return;
 
-        var path = await Pickers.BackupFile(this, Texts.RestoreBackup);
+        var path = await Pickers.BackupFile(this, Texts.RestoreBackup, Texts.BackupFileFilter);
         if (path is null)
             return;
 
@@ -82,7 +82,7 @@ public partial class MainWindow : Window
             }
             catch (Exception error)
             {
-                await new MessageWindow(Texts, error.Message).ShowDialog(this);
+                await new MessageWindow(Texts, ErrorText.For(Texts, error)).ShowDialog(this);
             }
         }
     }

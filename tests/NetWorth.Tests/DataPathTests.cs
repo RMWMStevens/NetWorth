@@ -23,7 +23,8 @@ public sealed class DataPathTests : IDisposable
     {
         Directory.CreateDirectory(_temp.PathTo("clone/.git"));
 
-        Assert.Throws<InvalidOperationException>(() => DataPath.OutsideGit(_temp.PathTo(path)));
+        var error = Assert.Throws<KnownErrorException>(() => DataPath.OutsideGit(_temp.PathTo(path)));
+        Assert.Equal(ErrorKind.InsideGitFolder, error.Kind);
     }
 
     [Fact]
@@ -31,7 +32,7 @@ public sealed class DataPathTests : IDisposable
     {
         _temp.Write("worktree/.git", "gitdir: elsewhere");
 
-        Assert.Throws<InvalidOperationException>(() => DataPath.OutsideGit(_temp.PathTo("worktree/export.csv")));
+        Assert.Throws<KnownErrorException>(() => DataPath.OutsideGit(_temp.PathTo("worktree/export.csv")));
     }
 
     [Fact]
@@ -41,7 +42,7 @@ public sealed class DataPathTests : IDisposable
         Directory.CreateDirectory(_temp.PathTo("clone/data"));
         Link(_temp.PathTo("link"), _temp.PathTo("clone/data"));
 
-        Assert.Throws<InvalidOperationException>(() => DataPath.OutsideGit(_temp.PathTo("link/networth.db")));
+        Assert.Throws<KnownErrorException>(() => DataPath.OutsideGit(_temp.PathTo("link/networth.db")));
         // The link goes first: removing the whole folder with a junction in it fails on Windows.
         Directory.Delete(_temp.PathTo("link"));
     }

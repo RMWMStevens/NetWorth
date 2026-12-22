@@ -46,7 +46,7 @@ public partial class VaultWindow : Window
 
     private async void RestoreBackupClick(object? sender, RoutedEventArgs e)
     {
-        var path = await Pickers.BackupFile(this, Model.Texts.RestoreBackup);
+        var path = await Pickers.BackupFile(this, Model.Texts.RestoreBackup, Model.Texts.BackupFileFilter);
         if (path is not null)
             Model.UseBackup(path);
     }

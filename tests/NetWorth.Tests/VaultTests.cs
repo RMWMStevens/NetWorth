@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Data.Sqlite;
 using NetWorth.DAL;
+using NetWorth.Lib;
 
 namespace NetWorth.Tests;
 
@@ -150,7 +151,8 @@ public sealed class VaultTests : IDisposable
         var vault = NewVault("data");
         vault.Create(RecoveryKey.Generate());
 
-        Assert.Throws<InvalidOperationException>(() => vault.Create(RecoveryKey.Generate()));
+        var error = Assert.Throws<KnownErrorException>(() => vault.Create(RecoveryKey.Generate()));
+        Assert.Equal(ErrorKind.DatabaseExists, error.Kind);
     }
 
     [Fact]
@@ -302,7 +304,8 @@ public sealed class VaultTests : IDisposable
         var text = _temp.PathTo("notes.bak");
         File.WriteAllText(text, "this is not a backup");
 
-        Assert.Throws<InvalidDataException>(() => vault.Restore(text, recoveryKey));
+        var error = Assert.Throws<KnownErrorException>(() => vault.Restore(text, recoveryKey));
+        Assert.Equal(ErrorKind.NotABackup, error.Kind);
         Assert.Equal(before, HashesOf(_temp.PathTo("data")));
     }
 
@@ -334,10 +337,12 @@ public sealed class VaultTests : IDisposable
     {
         Directory.CreateDirectory(_temp.PathTo("clone/.git"));
 
-        Assert.Throws<InvalidOperationException>(() => NewVault("clone/data"));
+        var vaultError = Assert.Throws<KnownErrorException>(() => NewVault("clone/data"));
+        Assert.Equal(ErrorKind.InsideGitFolder, vaultError.Kind);
         var vault = NewVault("data");
         vault.Create(RecoveryKey.Generate());
-        Assert.Throws<InvalidOperationException>(() => vault.Backup(_temp.PathTo("clone")));
+        var backupError = Assert.Throws<KnownErrorException>(() => vault.Backup(_temp.PathTo("clone")));
+        Assert.Equal(ErrorKind.InsideGitFolder, backupError.Kind);
     }
 
     [Fact]

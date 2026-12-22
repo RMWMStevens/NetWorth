@@ -45,7 +45,7 @@ public sealed class Vault
     {
         if (File.Exists(DatabasePath))
         {
-            throw new InvalidOperationException("A database file is already in the data folder. Move the folder away first, or restore a backup.");
+            throw new KnownErrorException(ErrorKind.DatabaseExists, "A database file is already in the data folder. Move the folder away first, or restore a backup.");
         }
 
         Directory.CreateDirectory(_folder);

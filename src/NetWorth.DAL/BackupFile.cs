@@ -1,3 +1,5 @@
+using NetWorth.Lib;
+
 namespace NetWorth.DAL;
 
 /// <summary>
@@ -28,7 +30,7 @@ internal static class BackupFile
             || !bytes.AsSpan(0, Magic.Length).SequenceEqual(Magic)
             || bytes[Magic.Length] != Version)
         {
-            throw new InvalidDataException("That file is not a NetWorth backup.");
+            throw new KnownErrorException(ErrorKind.NotABackup, "That file is not a NetWorth backup.");
         }
 
         var databaseKey = KeyFile.UnwrapBlob(recoveryKey, bytes[(Magic.Length + 1)..headerBytes]);
