@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# Refuses data files and bank numbers in what is about to be committed or pushed.
+# Prints the file and the reason, never a value.
+# Use: check staged | check range <git log arguments>
+set -uo pipefail
+
+fail() {
+  echo "STOPPED: the data check could not run ($1). Nothing was committed or pushed." >&2
+  exit 1
+}
+
+mode=${1:-}
+shift
+cd "$(git rev-parse --show-toplevel)" || fail "no git working tree"
+
+case $mode in
+  staged)
+    files() { git -c core.quotePath=false diff --cached --no-renames --diff-filter=d "$@" --; }
+    ;;
+  range)
+    range=("$@")
+    files() { git -c core.quotePath=false log --format= -m --no-renames --diff-filter=d "$@" "${range[@]}" --; }
+    ;;
+  *) fail "unknown mode '$mode'" ;;
+esac
+
+# The added lines of each file and, for a range, the commit messages, all in the form of a diff.
+added() {
+  if [ "$mode" = range ]; then
+    printf 'diff --git\n+++ b/(commit message)\n@@\n'
+    git log --format=%B "${range[@]}" -- | sed 's/^/+/' || return
+  fi
+  files -p -U0 --text --no-color --no-ext-diff --no-textconv --src-prefix=a/ --dst-prefix=b/
+}
+
+# 1. Only paths that .gitignore allows, also after "git add -f". check-ignore ends with 1 for "none".
+unlisted=$(files --name-only -z | { git check-ignore --no-index -z --stdin; [ $? -le 1 ]; } | tr '\0' '\n' |
+  sed '/^$/d; s/$/: not on the list of allowed files (.gitignore)/') || fail "the list of files"
+
+# 2. No binary file.
+binary=$(files --numstat | awk -F '\t' '$1 == "-" { print $3 ": binary file" }') || fail "binary files"
+
+# 3. No bank number or data row in an added line, a file name or a commit message.
+content=$(added | awk '
+  # The mod 97 check of an IBAN. The check digits 00, 01 and 99 are never given out.
+  function valid(s,   t, i, c, r, digits) {
+    digits = substr(s, 3, 2)
+    if (digits == "00" || digits == "01" || digits == "99") return 0
+    t = substr(s, 5) substr(s, 1, 4); r = 0
+    for (i = 1; i <= length(t); i++) {
+      c = index("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ", substr(t, i, 1)) - 1
+      if (c < 0) return 0
+      r = (c < 10 ? r * 10 + c : r * 100 + c) % 97
+    }
+    return r == 1
+  }
+  # Country and check digits are written together; the rest may be grouped.
+  function iban(s,   len, rest) {
+    s = toupper(s)
+    while (match(s, /[A-Z][A-Z][0-9][0-9]/)) {
+      len = size[substr(s, RSTART, 2)]
+      if (len) {
+        rest = substr(s, RSTART, 2 * len)
+        gsub(/[ \t._-]/, "", rest)
+        if (length(rest) >= len && valid(substr(rest, 1, len))) return 1
+      }
+      s = substr(s, RSTART + 1)
+    }
+    return 0
+  }
+  # IBAN length per country, the 89 countries of the IBAN registry.
+  BEGIN {
+    n = split("AD=24 AE=23 AL=28 AT=20 AZ=28 BA=20 BE=16 BG=22 BH=22 BI=27 BR=29 BY=28 CH=21 CR=22 CY=28 " \
+      "CZ=24 DE=22 DJ=27 DK=18 DO=28 EE=20 EG=29 ES=24 FI=18 FK=18 FO=18 FR=27 GB=22 GE=22 GI=23 GL=18 " \
+      "GR=27 GT=28 HN=28 HR=21 HU=28 IE=22 IL=23 IQ=23 IS=26 IT=27 JO=30 KW=30 KZ=20 LB=28 LC=32 LI=21 " \
+      "LT=20 LU=20 LV=21 LY=25 MC=27 MD=24 ME=22 MK=19 MN=20 MR=27 MT=31 MU=30 NI=28 NL=18 NO=15 OM=23 " \
+      "PK=24 PL=28 PS=29 PT=25 QA=29 RO=24 RS=22 RU=33 SA=24 SC=31 SD=18 SE=24 SI=19 SK=24 SM=27 SO=23 " \
+      "ST=25 SV=28 TL=23 TN=24 TR=26 UA=29 VA=22 VG=24 XK=20 YE=30", list, " ")
+    for (i = 1; i <= n; i++) size[substr(list[i], 1, 2)] = substr(list[i], 4) + 0
+  }
+  /^diff --git/ { header = 1; if (iban($0)) print "(a file name): holds a real IBAN"; next }
+  header && /^\+\+\+ / { file = substr($0, 7); sub(/\t$/, "", file); next }
+  /^@@/ { header = 0; next }
+  header || !/^\+/ { next }
+  # A package hash is random text that can look like an IBAN.
+  file ~ /packages\.lock\.json$/ && /^\+ *"contentHash": "[A-Za-z0-9+\/=]*",?$/ { next }
+  {
+    line = substr($0, 2)
+    # A pinned action ends in a commit hash of 40 characters, which can look like an IBAN.
+    if (match(line, /@[0-9a-f]+/) && RLENGTH == 41) line = substr(line, 1, RSTART) substr(line, RSTART + RLENGTH)
+    if(gsub(/","/, "&", line) >= 8) print file ": a row of a data file"
+    if (iban(line)) print file ": a real IBAN (its check digits are right)"
+  }') || fail "the content"
+
+# A long number in a file name is masked, so no account number is printed.
+found=$(printf '%s\n' "$unlisted" "$binary" "$content" | sed '/^$/d; s/[0-9]\{9,\}/#########/g' | sort -u) || fail "the report"
+[ -z "$found" ] && exit 0
+{
+  echo 'STOPPED: this looks like bank data. Nothing was committed or pushed.'
+  echo "$found"
+  if [ "$mode" = staged ]; then
+    echo 'Take the file or the number out. To unstage a file: git restore --staged {file}'
+  else
+    echo 'It is in a commit: take it out of that commit. A later commit that removes it is not enough.'
+  fi
+  echo 'Tests make their own data; made-up accounts start with NL00. A new kind of code file needs a line in .gitignore.'
+} >&2
+exit 1

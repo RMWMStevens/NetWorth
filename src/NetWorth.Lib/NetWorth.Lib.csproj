@@ -1,1 +1,14 @@
-<Project Sdk="Microsoft.NET.Sdk" />
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    A build turns on the hooks in .githooks for this clone: they refuse data files and bank numbers.
+    The target is here because every other project needs this one, so it runs once and early.
+  -->
+  <Target Name="UseGitHooks" BeforeTargets="BeforeBuild" Condition="Exists('$(MSBuildThisFileDirectory)../../.git')">
+    <Exec Command="git config --get core.hooksPath" ConsoleToMSBuild="true" IgnoreExitCode="true" StandardOutputImportance="low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="GitHooksPath" />
+    </Exec>
+    <Exec Command="git config core.hooksPath .githooks" Condition="'$(GitHooksPath)' != '.githooks'" />
+  </Target>
+
+</Project>
