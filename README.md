@@ -13,7 +13,7 @@ dotnet run --project src/NetWorth.App
 dotnet publish src/NetWorth.App -c Release -r win-x64
 ```
 
-The publish is native AOT: the app is compiled to machine code, so the result runs without a .NET install.
+The publish is native AOT: the app is compiled to machine code, so the result runs without a .NET install. Publishing also needs the Visual Studio C++ build tools for the linker: install the "Desktop development with C++" workload, and put `C:/Program Files (x86)/Microsoft Visual Studio/Installer` on `PATH`, so the build finds `vswhere.exe`.
 
 ## The database
 
