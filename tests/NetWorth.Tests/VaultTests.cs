@@ -168,6 +168,17 @@ public sealed class VaultTests : IDisposable
     }
 
     [Fact]
+    public void Backup_IntoAFolderWithAQuote_WritesTheFile()
+    {
+        var vault = NewVault("data");
+        vault.Create();
+
+        var path = vault.Backup(_temp.PathTo("backups with ' quote"));
+
+        Assert.True(File.Exists(path));
+    }
+
+    [Fact]
     public void Restore_OnANewPc_WithOnlyThePaperKey_BringsTheDataBack()
     {
         var vault = NewVault("data");

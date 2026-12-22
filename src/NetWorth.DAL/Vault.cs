@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -89,8 +88,6 @@ public sealed class Vault
     /// with the database key; the header carries that key wrapped for the recovery key on paper, so
     /// making a backup needs no typing. A failed backup leaves earlier backups untouched.
     /// </summary>
-    // The path is a name this app made (a GUID) in a folder that passed OutsideGit, with quotes escaped.
-    [SuppressMessage("Security", "CA2100:Review SQL queries for security vulnerabilities", Justification = "The path is app-made and quote-escaped, never user input.")]
     public string Backup(string targetFolder)
     {
         var folder = DataPath.OutsideGit(targetFolder);
@@ -103,9 +100,13 @@ public sealed class Vault
             using (var session = OpenWithWindowsKey())
             {
                 using var command = session.Context.Database.GetDbConnection().CreateCommand();
-                // VACUUM INTO writes a compact copy that stays encrypted with the same key (proven 2026-12-22).
-                // The path is escaped; it comes from this PC, not from a user.
-                command.CommandText = $"VACUUM INTO '{copy.Replace("'", "''")}'";
+                // VACUUM INTO writes a compact copy that stays encrypted with the same key. The path
+                // goes in as a parameter, so a quote in it needs no escaping.
+                command.CommandText = "VACUUM INTO $path";
+                var parameter = command.CreateParameter();
+                parameter.ParameterName = "$path";
+                parameter.Value = copy;
+                command.Parameters.Add(parameter);
                 command.ExecuteNonQuery();
             }
 
