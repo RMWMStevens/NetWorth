@@ -352,6 +352,25 @@ public sealed class VaultTests : IDisposable
     }
 
     [Fact]
+    public void Restore_WhenTheKeyWriteFails_OnAnEmptyFolder_LeavesNothing()
+    {
+        var protector = new FakeKeyProtector();
+        var vault = new Vault(_temp.PathTo("data"), protector);
+        var recoveryKey = RecoveryKey.Generate();
+        vault.Create(recoveryKey);
+        var backup = vault.Backup(_temp.PathTo("backups"));
+
+        // A new PC: an empty data folder, and the first key write fails after the database moved in.
+        var newPc = new Vault(_temp.PathTo("newpc"), protector);
+        protector.ThrowOnProtect = true;
+
+        Assert.ThrowsAny<Exception>(() => newPc.Restore(backup, recoveryKey));
+
+        Assert.False(newPc.Exists);
+        Assert.Empty(Directory.GetFiles(_temp.PathTo("newpc")));
+    }
+
+    [Fact]
     public void Vault_AndBackup_InsideAGitFolder_AreRefused()
     {
         Directory.CreateDirectory(_temp.PathTo("clone/.git"));

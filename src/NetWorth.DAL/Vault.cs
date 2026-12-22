@@ -137,7 +137,8 @@ public sealed class Vault
     /// leaves the data alone. <paramref name="beforeReplace"/> runs after that verification and
     /// before the replace, so the caller can close its open session only when the copy is proven
     /// good. The old database and key files stay under a temp name until the new set is written
-    /// and opens, and go back when a write fails. The key files are wrapped again for this PC.
+    /// and opens, and go back when a write fails; a file that did not exist before the restore is
+    /// deleted again. The key files are wrapped again for this PC.
     /// </summary>
     public void Restore(string backupFile, RecoveryKey recoveryKey, Action? beforeReplace = null)
     {
@@ -145,6 +146,8 @@ public sealed class Vault
         var (databaseKey, databaseBytes) = BackupFile.Read(path, recoveryKey);
         Directory.CreateDirectory(_folder);
         var verify = Path.Combine(_folder, $"networth-{Guid.NewGuid():N}.verify");
+        var setFiles = new[] { DatabasePath, DpapiPath, RecoveryPath };
+        var existedBefore = setFiles.Where(File.Exists).ToHashSet();
         var movedAside = new List<(string Aside, string Original)>();
         try
         {
@@ -183,6 +186,16 @@ public sealed class Vault
         }
         catch
         {
+            // A file that was not there before may not stay: on an empty folder (a new PC) nothing
+            // puts it back, and the next start would see a half-written set.
+            foreach (var file in setFiles)
+            {
+                if (!existedBefore.Contains(file) && File.Exists(file))
+                {
+                    File.Delete(file);
+                }
+            }
+
             foreach (var (aside, original) in movedAside)
             {
                 File.Delete(original);
