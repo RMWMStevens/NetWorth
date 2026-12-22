@@ -52,6 +52,26 @@ public sealed class AppTests : IDisposable
     }
 
     [Fact]
+    public void ChooseStart_WithAStrandedAside_PutsTheSetBack()
+    {
+        var vault = NewVault();
+        vault.Create(RecoveryKey.Generate());
+        // A crash during a restore, after the old set moved aside: only the aside files are there.
+        File.Move(_temp.PathTo("data/networth.db"), _temp.PathTo("data/networth.db.old-abc123"));
+        File.Move(_temp.PathTo("data/key.dpapi"), _temp.PathTo("data/key.dpapi.old-abc123"));
+        File.Move(_temp.PathTo("data/key.recovery"), _temp.PathTo("data/key.recovery.old-abc123"));
+
+        var choice = AppClass.ChooseStart(vault, _texts);
+
+        Assert.Equal(AppClass.StartWindow.Main, choice.Window);
+        Assert.NotNull(choice.Session);
+        choice.Session.Dispose();
+        Assert.True(File.Exists(_temp.PathTo("data/networth.db")));
+        Assert.True(File.Exists(_temp.PathTo("data/key.dpapi")));
+        Assert.True(File.Exists(_temp.PathTo("data/key.recovery")));
+    }
+
+    [Fact]
     public void ChooseStart_WithADamagedDatabase_PicksTheFailedWindowWithTheMessage()
     {
         var vault = NewVault();

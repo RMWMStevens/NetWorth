@@ -75,13 +75,14 @@ public class App : Application
     }
 
     /// <summary>
-    /// Picks the start window. No database: the first-run window. A database that opens with the
-    /// Windows sign-in: the main window. When Windows cannot open the key, or key.dpapi is missing:
-    /// the unlock window, which asks the paper key. Any other failure: the failed window, which
-    /// shows the cause.
+    /// Picks the start window. A restore that stopped halfway is put back first. No database: the
+    /// first-run window. A database that opens with the Windows sign-in: the main window. When
+    /// Windows cannot open the key, or key.dpapi is missing: the unlock window, which asks the
+    /// paper key. Any other failure: the failed window, which shows the cause.
     /// </summary>
     internal static StartChoice ChooseStart(Vault vault, Texts texts)
     {
+        vault.PutBackAsideFiles();
         if (!vault.Exists)
             return new StartChoice(StartWindow.FirstRun, null, null);
 

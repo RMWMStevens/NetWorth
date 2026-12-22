@@ -38,6 +38,34 @@ public sealed class Vault
     public bool Exists => File.Exists(DatabasePath);
 
     /// <summary>
+    /// Puts back the set of a restore that stopped after moving the old files aside (a crash, a
+    /// killed process). An aside file is the original name plus ".old-" and goes back when the
+    /// original is missing; an aside next to an existing original is left alone. Runs at start,
+    /// before the start window is chosen.
+    /// </summary>
+    public void PutBackAsideFiles()
+    {
+        if (!Directory.Exists(_folder))
+        {
+            return;
+        }
+
+        foreach (var original in new[] { DatabasePath, DpapiPath, RecoveryPath })
+        {
+            if (File.Exists(original))
+            {
+                continue;
+            }
+
+            var aside = Directory.GetFiles(_folder, $"{Path.GetFileName(original)}.old-*").FirstOrDefault();
+            if (aside is not null)
+            {
+                File.Move(aside, original);
+            }
+        }
+    }
+
+    /// <summary>
     /// Creates the data folder, both wrapped keys and the database, with the recovery key the caller
     /// generated and showed. Refuses to touch an existing database file. The database is built under
     /// a temp name and moved into place, so a failure halfway leaves nothing that looks like a database.

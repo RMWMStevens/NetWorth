@@ -371,6 +371,21 @@ public sealed class VaultTests : IDisposable
     }
 
     [Fact]
+    public void PutBackAsideFiles_WhenTheOriginalExists_LeavesTheAsideAlone()
+    {
+        var vault = NewVault("data");
+        vault.Create(RecoveryKey.Generate());
+        // A crash after the new set opened, before the asides were deleted: both are there.
+        var aside = _temp.PathTo("data/networth.db.old-abc123");
+        File.Copy(_temp.PathTo("data/networth.db"), aside);
+
+        vault.PutBackAsideFiles();
+
+        Assert.True(File.Exists(aside));
+        Assert.True(File.Exists(_temp.PathTo("data/networth.db")));
+    }
+
+    [Fact]
     public void Vault_AndBackup_InsideAGitFolder_AreRefused()
     {
         Directory.CreateDirectory(_temp.PathTo("clone/.git"));
