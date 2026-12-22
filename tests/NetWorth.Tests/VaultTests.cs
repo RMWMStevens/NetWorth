@@ -305,6 +305,35 @@ public sealed class VaultTests : IDisposable
     }
 
     [Fact]
+    public void Restore_BackupFromANewerApp_ChangesNothing()
+    {
+        var vault = NewVault("data");
+        var recoveryKey = RecoveryKey.Generate();
+        vault.Create(recoveryKey);
+        using (var session = vault.OpenWithWindowsKey())
+        {
+            session.AddMetaValue(new MetaValue { Key = "mark", Value = Marker });
+            // One schema script more than this app knows: what a backup from a newer app looks like.
+            using var command = session.Connection.CreateCommand();
+            command.CommandText = "PRAGMA user_version = 2";
+            command.ExecuteNonQuery();
+        }
+
+        // Wrap the database file as a backup, the way Backup does after VACUUM INTO.
+        var backup = _temp.PathTo("backups/newer.bak");
+        Directory.CreateDirectory(_temp.PathTo("backups"));
+        BackupFile.Write(backup, KeyFile.ReadRecoveryBlob(_temp.PathTo("data")), File.ReadAllBytes(_temp.PathTo("data/networth.db")));
+        var before = HashesOf(_temp.PathTo("data"));
+        var replaceStarted = false;
+
+        var error = Assert.Throws<KnownErrorException>(() => vault.Restore(backup, recoveryKey, () => replaceStarted = true));
+
+        Assert.Equal(ErrorKind.DatabaseNewerThanApp, error.Kind);
+        Assert.False(replaceStarted, "beforeReplace ran before the copy was proven good");
+        Assert.Equal(before, HashesOf(_temp.PathTo("data")));
+    }
+
+    [Fact]
     public void Restore_NotABackup_ThrowsAndChangesNothing()
     {
         var vault = NewVault("data");

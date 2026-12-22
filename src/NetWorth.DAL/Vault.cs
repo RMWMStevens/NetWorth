@@ -179,12 +179,11 @@ public sealed class Vault
         try
         {
             File.WriteAllBytes(verify, databaseBytes);
-            using (var session = Open(verify, databaseKey, applySchema: false))
+            using (var session = Open(verify, databaseKey))
             {
-                // Opening reads the schema page only. The integrity check reads every page, so
-                // damage anywhere in the copy fails here, before anything is replaced. The schema
-                // scripts stay out of the copy: it is checked before anything changes, and they
-                // run when the restored database is opened for real.
+                // The schema scripts run on this temp copy too, so a backup from a newer app fails
+                // before anything changes. The integrity check reads every page, so damage anywhere
+                // in the copy fails here as well.
                 using var command = session.Connection.CreateCommand();
                 command.CommandText = "PRAGMA integrity_check";
                 if ((string?)command.ExecuteScalar() != "ok")
@@ -244,7 +243,7 @@ public sealed class Vault
         }
     }
 
-    private static VaultSession Open(string databasePath, byte[] databaseKey, bool applySchema = true)
+    private static VaultSession Open(string databasePath, byte[] databaseKey)
     {
         var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = databasePath, Pooling = false }.ToString());
         try
@@ -258,10 +257,7 @@ public sealed class Vault
                 command.ExecuteScalar();
             }
 
-            if (applySchema)
-            {
-                Schema.Apply(connection);
-            }
+            Schema.Apply(connection);
 
             return new VaultSession(connection);
         }
