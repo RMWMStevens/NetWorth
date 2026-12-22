@@ -6,7 +6,7 @@ The window with its navigation and the language switch is there; the screens are
 
 ## Run it
 
-You need the .NET 10 SDK on Windows.
+You need the .NET 10 SDK, exactly 10.0.405 (`global.json` pins it), on Windows.
 
 ```powershell
 dotnet run --project src/NetWorth.App
