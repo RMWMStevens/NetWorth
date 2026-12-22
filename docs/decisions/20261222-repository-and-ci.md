@@ -30,10 +30,10 @@ Source: the first design of the app, for record 3 the choice to make the reposit
 
 ## 4. May made-up test CSVs be committed for the import tests?
 
-**Decision:** yes. One made-up CSV per bank format lives in `tests/NetWorth.Tests/TestData/`, allowed by its exact name in `.gitignore`, one line per file. Any other CSV is still refused, also in that folder. The named files skip the data-row rule of the hooks; the IBAN rule still applies to them, so their accounts have wrong check digits and start with `NL00` (the owner, 2026-12-22).
+**Decision:** yes, one made-up file per bank format, each allowed by its exact name. Any other CSV is still refused. The named files may hold data rows, but never a real account number (the owner, 2026-12-22).
 
 **Alternatives:**
-- **Made-up CSVs in the repository, as chosen.**
-- Test data made by code only, no CSV committed: the rule until this decision.
+- **Made-up files in the repository (chosen):** the tests read a whole file as the bank writes it; the guard no longer checks these files for data rows.
+- Made by code only: the guard needs no exception, but no whole file is tested.
 
 **Why:** not recorded. **Undo:** easy, the lines in `.gitignore` and the exemption in the hook come out.
