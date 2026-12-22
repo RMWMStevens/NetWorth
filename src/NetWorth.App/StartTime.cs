@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Avalonia.Controls;
+using NetWorth.DAL;
 
 namespace NetWorth.App;
 
@@ -15,27 +16,17 @@ internal static class StartTime
     private const string FileName = "start-times.txt";
 
     private static readonly Stopwatch Clock = new();
-    private static string? _folder;
 
-    /// <summary>Starts the clock and names the data folder. Runs as the first line of Main.</summary>
-    public static void Begin(string dataFolder)
-    {
-        _folder = dataFolder;
-        Clock.Restart();
-    }
+    /// <summary>Starts the clock. Runs as the first line of Main.</summary>
+    public static void Begin() => Clock.Restart();
 
     /// <summary>Appends one line once the second frame of the first window is drawn.</summary>
     public static void RecordAfterFirstFrames(TopLevel window) =>
-        window.RequestAnimationFrame(_ => window.RequestAnimationFrame(_ => Append(_folder, Clock.ElapsedMilliseconds)));
+        window.RequestAnimationFrame(_ => window.RequestAnimationFrame(_ => Append(Vault.DefaultFolder, Clock.ElapsedMilliseconds)));
 
     // Internal so a test can check the file without a window.
-    internal static void Append(string? folder, long elapsedMilliseconds)
+    internal static void Append(string folder, long elapsedMilliseconds)
     {
-        if (folder is null)
-        {
-            return;
-        }
-
         try
         {
             Directory.CreateDirectory(folder);

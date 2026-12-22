@@ -20,12 +20,4 @@ public sealed class StartTimeTests : IDisposable
         Assert.Matches(@"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z 183", lines[0]);
         Assert.Matches(@"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z 2400", lines[1]);
     }
-
-    [Fact]
-    public void Append_WithoutAFolder_WritesNothing()
-    {
-        StartTime.Append(null, 183);
-
-        Assert.False(Directory.Exists(_temp.PathTo("data")));
-    }
 }
