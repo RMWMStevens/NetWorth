@@ -92,6 +92,7 @@ public sealed class DataGuardTests : IClassFixture<GuardRepository>
             { "docs/decisions/a.md", datedRow, "a row of a data file" },
             { "tests/A.cs", $"var line = \"{codeRow}\";", "a row of a data file" },
             { $"docs/decisions/{Iban}.md", "made up", "a file name): holds a real IBAN" },
+            { $"docs/decisions/{grouped.Replace(' ', '\u00a0')}.md", "made up", "a file name): holds a real IBAN" },
             { "tests/A.cs", "a\0b", "binary file" },
         };
     }
@@ -112,6 +113,7 @@ public sealed class DataGuardTests : IClassFixture<GuardRepository>
     [Theory]
     [InlineData("")]
     [InlineData(" ")]
+    [InlineData("\u00a0")]
     public void Commit_DataFileWithANumberInItsName_PrintsNoNumber(string separator)
     {
         var name = string.Join(separator, Iban.Chunk(4).Select(part => new string(part)));

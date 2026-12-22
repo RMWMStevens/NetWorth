@@ -4,7 +4,7 @@ Source: the first design of the app. Only the owner's decisions are here.
 
 ## 1. What does CI run when the repository may become public?
 
-**Decision:** two profiles, picked by whether the repository is public, with a repository variable that overrides the pick: fast (build only) and full (build and tests) (the owner, 2026-12-22).
+**Decision:** two profiles, picked by whether the repository is public, with a repository variable that overrides the pick: fast (build, no tests) and full (build and tests) (the owner, 2026-12-22).
 
 **Alternatives:** not recorded.
 

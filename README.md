@@ -40,7 +40,7 @@ It does **not** stop:
 - a clone that was never built, or a branch from before the hooks: they have no hooks;
 - a change to `.gitignore` or the hooks themselves;
 - a screenshot, a name or an amount in ordinary text, or data that is zipped into text or otherwise disguised;
-- a data row without an IBAN in another form: fewer than 9 fields, tabs between them, or neither quotes nor a date such as `2026-01-31`;
+- a data row without an IBAN that has tabs between its fields, fewer than 9 fields, or neither all fields in quotes nor a date written as `2026-01-31`;
 - a branch name or the message of a tag.
 
 A false alarm: rewrite the line (write the IBAN as `NL00…`, or split the made-up value in code).
