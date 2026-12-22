@@ -82,6 +82,16 @@ content=$(added | LC_ALL=C awk '
       "PK=24 PL=28 PS=29 PT=25 QA=29 RO=24 RS=22 RU=33 SA=24 SC=31 SD=18 SE=24 SI=19 SK=24 SM=27 SO=23 " \
       "ST=25 SV=28 TL=23 TN=24 TR=26 UA=29 VA=22 VG=24 XK=20 YE=30", list, " ")
     for (i = 1; i <= n; i++) size[substr(list[i], 1, 2)] = substr(list[i], 4) + 0
+    # The made-up test CSVs that the root .gitignore allows by exact name skip the data-row rule
+    # below. A line with a glob character names a type of file, not one file, and exempts nothing.
+    while ((getline listLine < ".gitignore") > 0) {
+      sub(/\r$/, "", listLine)
+      if (listLine ~ /^!\/?tests\/.*\.csv$/ && index(listLine, "*") == 0 && index(listLine, "?") == 0 && index(listLine, "[") == 0) {
+        sub(/^!\/?/, "", listLine)
+        testCsv[listLine] = 1
+      }
+    }
+    close(".gitignore")
   }
   # U+00A0 and U+2000 to U+202F count as a space: the no-break and other wide spaces that text copied
   # from a page or a PDF holds, and the dashes and other marks in the same block.
@@ -98,12 +108,12 @@ content=$(added | LC_ALL=C awk '
     if (match(line, /@[0-9a-f]+/) && RLENGTH == 41) line = substr(line, 1, RSTART) substr(line, RSTART + RLENGTH)
     if (iban(line)) print file ": a real IBAN (its check digits are right)"
     # A data row: 9 or more quoted fields, also as a C# string, or a date and 8 or more separators
-    # without a space after them.
+    # without a space after them. The named test CSVs skip this rule; the IBAN rule above still holds.
     gsub(/\\"/, "\"", line)
     quoted = gsub(/"[,;]"/, "&", line)
     gsub(/[,;] /, "", line)
     dated = line ~ /[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/
-    if (quoted >= 8 || (dated && gsub(/[,;]/, "&", line) >= 8)) print file ": a row of a data file"
+    if (!testCsv[file] && (quoted >= 8 || (dated && gsub(/[,;]/, "&", line) >= 8))) print file ": a row of a data file"
   }') || fail "the content"
 
 # A long number in a file name is masked, also when grouped, so no account number is printed. The
@@ -122,6 +132,6 @@ found=$(printf '%s\n' "$unlisted" "$binary" "$content" |
     echo 'If CI says this, the data is on GitHub already: make the repository private, remove the commit, and ask'
     echo 'GitHub Support to purge it (a pull request keeps the old commit).'
   fi
-  echo 'Tests make their own data; made-up accounts start with NL00. A new kind of code file needs a line in .gitignore.'
+  echo 'Tests use made-up data only; made-up accounts start with NL00. A new kind of code file or a new test CSV needs a line in .gitignore.'
 } >&2
 exit 1

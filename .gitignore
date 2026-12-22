@@ -30,3 +30,8 @@
 # Build output holds .cs files too.
 bin/
 obj/
+
+# Made-up test CSVs for the import tests, one line per file. A line that names one .csv file under
+# tests/ also skips the data-row rule of the hooks for that file; the IBAN rule still applies.
+!/tests/NetWorth.Tests/TestData/rabobank.csv
+!/tests/NetWorth.Tests/TestData/trade-republic.csv

@@ -1,6 +1,6 @@
 namespace NetWorth.Tests;
 
-/// <summary>Made-up values for tests. Test data is made here, never taken from a real file.</summary>
+/// <summary>Made-up values for tests, never taken from a real file.</summary>
 internal static class FakeData
 {
     /// <summary>A made-up account that is recognisably fake: no real IBAN has check digits 00.</summary>

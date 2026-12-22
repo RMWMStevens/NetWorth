@@ -1,6 +1,6 @@
 # Repository and CI
 
-Source: the first design of the app, and for record 3 the choice to make the repository public. Only the owner's decisions are here.
+Source: the first design of the app, for record 3 the choice to make the repository public, and for record 4 the owner's request for test CSVs. Only the owner's decisions are here.
 
 ## 1. What does CI run when the repository may become public?
 
@@ -27,3 +27,13 @@ Source: the first design of the app, and for record 3 the choice to make the rep
 - An open licence such as MIT: others could reuse the code.
 
 **Why:** the owner wants the repository public for the free GitHub Actions minutes, but no reuse of its code. **Undo:** easy, an open licence can be added later. That step cannot be undone for copies people already have.
+
+## 4. May made-up test CSVs be committed for the import tests?
+
+**Decision:** yes, one made-up file per bank format, each allowed by its exact name. Any other CSV is still refused. The named files may hold data rows, but never a real account number (the owner, 2026-12-22).
+
+**Alternatives:**
+- **Made-up files in the repository (chosen):** the tests read a whole file as the bank writes it; the guard no longer checks these files for data rows.
+- Made by code only: the guard needs no exception, but no whole file is tested.
+
+**Why:** not recorded. **Undo:** easy, the lines in `.gitignore` and the exemption in the hook come out.
