@@ -3,8 +3,8 @@ using Microsoft.EntityFrameworkCore;
 namespace NetWorth.DAL;
 
 /// <summary>
-/// The encrypted database. The key is applied to every connection by <see cref="DatabaseKeyInterceptor"/>,
-/// so no connection string holds it.
+/// The encrypted database. <see cref="Vault"/> opens the connection and applies the key to it, so no
+/// connection string holds it.
 /// </summary>
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {

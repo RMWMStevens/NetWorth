@@ -161,14 +161,12 @@ public sealed class Vault
         var hexKey = Convert.ToHexString(databaseKey);
         var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseSqlite(new SqliteConnectionStringBuilder { DataSource = databasePath, Pooling = false }.ToString())
-            .AddInterceptors(new DatabaseKeyInterceptor(hexKey))
             .Options;
         var context = new AppDbContext(options);
         try
         {
             var connection = context.Database.GetDbConnection();
             connection.Open();
-            // A manual open raises no interceptor, so the key is applied here as well.
             DatabaseKey.Apply(connection, hexKey);
             // Reading the schema proves the key now: a wrong key fails here with error 26, not on a later screen.
             using var command = connection.CreateCommand();
