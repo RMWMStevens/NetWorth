@@ -123,6 +123,24 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void DataMenu_AndItsItems_AreAtLeast44PixelsHigh()
+    {
+        var window = Show(Language.English);
+        var data = window.GetVisualDescendants().OfType<MenuItem>().Single(item => Equals(item.Header, "Data"));
+        Assert.True(data.Bounds.Height >= 44, $"Data is {data.Bounds.Height} high");
+
+        data.IsSubMenuOpen = true;
+        Dispatcher.UIThread.RunJobs();
+
+        var items = Enumerable.Range(0, data.ItemCount).Select(data.ContainerFromIndex).OfType<MenuItem>().ToList();
+        Assert.Equal(2, items.Count);
+        foreach (var item in items)
+        {
+            Assert.True(item.Bounds.Height >= 44, $"'{item.Header}' is {item.Bounds.Height} high");
+        }
+    }
+
+    [AvaloniaFact]
     public void Closed_WithASession_DisposesItSoTheDatabaseFileIsFree()
     {
         using var temp = new TempFolder();
