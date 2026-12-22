@@ -65,6 +65,21 @@ public sealed class DataPathTests : IDisposable
     }
 
     [Fact]
+    public void OutsideStack_ThroughALinkIntoASyncedFolder_Throws()
+    {
+        Directory.CreateDirectory(_temp.PathTo("stack-sync"));
+        Link(_temp.PathTo("link"), _temp.PathTo("stack-sync"));
+
+        var error = Assert.Throws<KnownErrorException>(() => DataPath.OutsideStack(_temp.PathTo("link/backups"), new[] { _temp.PathTo("stack-sync") }));
+        Assert.Equal(ErrorKind.InsideStackFolder, error.Kind);
+        // The configured folder reached through a link is resolved too.
+        var throughLink = Assert.Throws<KnownErrorException>(() => DataPath.OutsideStack(_temp.PathTo("stack-sync/backups"), new[] { _temp.PathTo("link") }));
+        Assert.Equal(ErrorKind.InsideStackFolder, throughLink.Kind);
+        // The link goes first: removing the whole folder with a junction in it fails on Windows.
+        Directory.Delete(_temp.PathTo("link"));
+    }
+
+    [Fact]
     public void StackFoldersFromConfig_ReadsTheLocalPaths()
     {
         var folders = DataPath.StackFoldersFromConfig(

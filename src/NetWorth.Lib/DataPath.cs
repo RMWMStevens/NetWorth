@@ -24,9 +24,10 @@ public static class DataPath
     internal static string OutsideStack(string path, IEnumerable<string> stackFolders)
     {
         var full = Path.GetFullPath(path);
+        var resolved = ResolveLinks(full);
         foreach (var folder in stackFolders)
         {
-            if (IsInside(full, folder))
+            if (IsInside(resolved, ResolveLinks(folder)))
             {
                 throw new KnownErrorException(ErrorKind.InsideStackFolder, $"{full} is inside the STACK folder {folder}. Data files stay out of STACK: choose a folder outside it.");
             }
@@ -38,6 +39,23 @@ public static class DataPath
     private static bool IsInside(string path, string folder) =>
         path.StartsWith(folder, StringComparison.OrdinalIgnoreCase)
         && (path.Length == folder.Length || path[folder.Length] is '\\' or '/');
+
+    // The path with every link resolved to its final target, so a junction into a synced folder
+    // cannot pass the compare. Walks up like GitTreeOf does.
+    private static string ResolveLinks(string path)
+    {
+        var full = Path.GetFullPath(path);
+        for (var current = full; current is not null; current = Path.GetDirectoryName(current))
+        {
+            var target = new FileInfo(current).LinkTarget is null ? null : File.ResolveLinkTarget(current, returnFinalTarget: true);
+            if (target is not null)
+            {
+                return ResolveLinks(Path.Combine(target.FullName, Path.GetRelativePath(current, full)));
+            }
+        }
+
+        return full;
+    }
 
     // The STACK client (ownCloud) lists its sync pairs in %APPDATA%/STACK/stack.cfg, one localPath= per pair.
     internal static IEnumerable<string> StackSyncFolders()
