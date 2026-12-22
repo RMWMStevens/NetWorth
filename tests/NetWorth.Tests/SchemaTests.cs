@@ -24,6 +24,14 @@ public sealed class SchemaTests : IDisposable
         return Convert.ToInt32(command.ExecuteScalar());
     }
 
+    private static bool TableExists(SqliteConnection connection, string name)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = $name";
+        command.Parameters.AddWithValue("$name", name);
+        return Convert.ToInt64(command.ExecuteScalar()) == 1;
+    }
+
     [Fact]
     public void Apply_OnANewDatabase_CreatesTheTableAndRecordsTheVersion()
     {
@@ -80,7 +88,7 @@ public sealed class SchemaTests : IDisposable
     }
 
     [Fact]
-    public void Apply_WhenAScriptFails_RollsBackAndRecordsNothing()
+    public void Apply_WhenTheTableExistsWithoutAVersion_FailsAndRecordsNothing()
     {
         using var connection = OpenNew();
         // The table without a version: what a database built by EF Core looked like. The script
@@ -94,5 +102,36 @@ public sealed class SchemaTests : IDisposable
         Assert.Throws<SqliteException>(() => Schema.Apply(connection));
 
         Assert.Equal(0, ReadVersion(connection));
+    }
+
+    [Fact]
+    public void Apply_WhenAScriptFailsAfterAnotherRan_RollsBackAndRecordsNothing()
+    {
+        using var connection = OpenNew();
+
+        Assert.Throws<SqliteException>(() => Schema.Apply(connection,
+            ["CREATE TABLE Good (Id INTEGER NOT NULL PRIMARY KEY)", "THIS IS NOT SQL"]));
+
+        // The first script ran inside the transaction, so the rollback must undo it too.
+        Assert.False(TableExists(connection, "Good"));
+        Assert.Equal(0, ReadVersion(connection));
+    }
+
+    [Fact]
+    public void Apply_WhenTheDatabaseIsOlder_RunsOnlyTheOpenScripts()
+    {
+        using var connection = OpenNew();
+        using (var set = connection.CreateCommand())
+        {
+            set.CommandText = "PRAGMA user_version = 1";
+            set.ExecuteNonQuery();
+        }
+
+        Schema.Apply(connection,
+            ["CREATE TABLE AlreadyRan (Id INTEGER NOT NULL PRIMARY KEY)", "CREATE TABLE NewTable (Id INTEGER NOT NULL PRIMARY KEY)"]);
+
+        Assert.False(TableExists(connection, "AlreadyRan"));
+        Assert.True(TableExists(connection, "NewTable"));
+        Assert.Equal(2, ReadVersion(connection));
     }
 }

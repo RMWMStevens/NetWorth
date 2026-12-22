@@ -18,28 +18,31 @@ internal static class Schema
     ];
 
     /// <summary>Runs the scripts that <c>PRAGMA user_version</c> says have not run yet, in one transaction.</summary>
-    [SuppressMessage("Security", "CA2100:Review SQL queries for security vulnerabilities", Justification = "The scripts are constants of this class, never user input.")]
-    internal static void Apply(SqliteConnection connection)
+    internal static void Apply(SqliteConnection connection) => Apply(connection, Scripts);
+
+    /// <summary>Runs the given scripts that <c>PRAGMA user_version</c> says have not run yet, in one transaction.</summary>
+    [SuppressMessage("Security", "CA2100:Review SQL queries for security vulnerabilities", Justification = "The scripts are constants of this class or made-up SQL in a test, never user input.")]
+    internal static void Apply(SqliteConnection connection, IReadOnlyList<string> scripts)
     {
         var ran = ReadVersion(connection);
-        if (ran >= Scripts.Length)
+        if (ran >= scripts.Count)
         {
             return;
         }
 
         using var transaction = connection.BeginTransaction();
-        for (var index = ran; index < Scripts.Length; index++)
+        for (var index = ran; index < scripts.Count; index++)
         {
             using var command = connection.CreateCommand();
             command.Transaction = transaction;
-            command.CommandText = Scripts[index];
+            command.CommandText = scripts[index];
             command.ExecuteNonQuery();
         }
 
         using (var command = connection.CreateCommand())
         {
             command.Transaction = transaction;
-            command.CommandText = $"PRAGMA user_version = {Scripts.Length}";
+            command.CommandText = $"PRAGMA user_version = {scripts.Count}";
             command.ExecuteNonQuery();
         }
 
