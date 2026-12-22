@@ -58,13 +58,32 @@ public sealed class VaultTests : IDisposable
     [Fact]
     public void Files_HoldNeitherTheDatabaseKeyNorTheRecoveryKey()
     {
-        var vault = NewVault("data");
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("DPAPI exists on Windows only.");
+            return;
+        }
+
+        // Real DPAPI, not the reversing fake: with the fake, key.dpapi holds the reversed key and a
+        // scan for the raw bytes still passes. Search the data folder and the backup for the raw
+        // bytes of both keys and for their text forms.
+        var protector = new DpapiKeyProtector();
+        var vault = new Vault(_temp.PathTo("data"), protector);
         var recoveryKey = RecoveryKey.Generate();
         vault.Create(recoveryKey);
-        var databaseKey = KeyFile.ReadDpapi(_temp.PathTo("data"), _protector);
+        var databaseKey = KeyFile.ReadDpapi(_temp.PathTo("data"), protector);
+        var backup = vault.Backup(_temp.PathTo("backups"));
+        var recoveryBytes = Convert.FromHexString(recoveryKey.ToString().Replace("-", ""));
 
-        AssertNoReadableBytes(_temp.PathTo("data"), databaseKey);
-        AssertNoReadableText(_temp.PathTo("data"), recoveryKey.ToString(), Convert.ToHexString(databaseKey));
+        foreach (var file in Directory.GetFiles(_temp.PathTo("data")).Append(backup))
+        {
+            var bytes = ReadShared(file);
+            var name = Path.GetFileName(file);
+            Assert.False(Contains(bytes, databaseKey), $"{name} holds the database key");
+            Assert.False(Contains(bytes, recoveryBytes), $"{name} holds the recovery key");
+            Assert.False(Contains(bytes, Encoding.UTF8.GetBytes(recoveryKey.ToString())), $"{name} holds the recovery key as text");
+            Assert.False(Contains(bytes, Encoding.UTF8.GetBytes(Convert.ToHexString(databaseKey))), $"{name} holds the database key as hex");
+        }
     }
 
     [Fact]
@@ -390,14 +409,6 @@ public sealed class VaultTests : IDisposable
                 Assert.False(Contains(bytes, Encoding.UTF8.GetBytes(text)), $"{Path.GetFileName(file)} holds a text in UTF-8");
                 Assert.False(Contains(bytes, Encoding.Unicode.GetBytes(text)), $"{Path.GetFileName(file)} holds a text in UTF-16");
             }
-        }
-    }
-
-    private static void AssertNoReadableBytes(string folder, byte[] sought)
-    {
-        foreach (var file in Directory.GetFiles(folder))
-        {
-            Assert.False(Contains(ReadShared(file), sought), $"{Path.GetFileName(file)} holds the database key");
         }
     }
 
