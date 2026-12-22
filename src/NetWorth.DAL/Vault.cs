@@ -33,10 +33,8 @@ public sealed class Vault
 
     private string RecoveryPath => Path.Combine(_folder, KeyFile.RecoveryName);
 
-    /// <summary>The database and both wrapped keys are there.</summary>
-    public bool Exists => File.Exists(DatabasePath)
-        && File.Exists(Path.Combine(_folder, KeyFile.DpapiName))
-        && File.Exists(Path.Combine(_folder, KeyFile.RecoveryName));
+    /// <summary>The database file is there. A missing key file leads to the unlock window, not to a new database.</summary>
+    public bool Exists => File.Exists(DatabasePath);
 
     /// <summary>
     /// Creates the data folder, both wrapped keys and the database, with the recovery key the caller

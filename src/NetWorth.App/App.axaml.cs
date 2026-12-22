@@ -10,6 +10,17 @@ namespace NetWorth.App;
 
 public class App : Application
 {
+    /// <summary>The window the app starts with.</summary>
+    internal enum StartWindow
+    {
+        Main,
+        FirstRun,
+        Unlock,
+    }
+
+    /// <summary>The choice of start window, with the open session for Main.</summary>
+    internal readonly record struct StartChoice(StartWindow Window, AppDbContext? Session);
+
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
     public override void OnFrameworkInitializationCompleted()
@@ -32,14 +43,15 @@ public class App : Application
             else
             {
                 var vault = new Vault(Vault.DefaultFolder, new DpapiKeyProtector());
-                var session = OpenWithWindowsKey(vault);
-                if (session is not null)
+                var choice = ChooseStart(vault);
+                if (choice.Window == StartWindow.Main)
                 {
-                    ShowMain(desktop, new MainWindow(session, vault, language));
+                    ShowMain(desktop, new MainWindow(choice.Session!, vault, language));
                 }
                 else
                 {
-                    var window = new VaultWindow(vault, texts, vault.Exists ? VaultMode.Unlock : VaultMode.FirstRun);
+                    var mode = choice.Window == StartWindow.FirstRun ? VaultMode.FirstRun : VaultMode.Unlock;
+                    var window = new VaultWindow(vault, texts, mode);
                     window.Closed += (_, _) =>
                     {
                         if (window.Session is { } opened)
@@ -55,19 +67,22 @@ public class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    /// <summary>Returns null when the Windows sign-in cannot open the key: then the paper key is asked.</summary>
-    private static AppDbContext? OpenWithWindowsKey(Vault vault)
+    /// <summary>
+    /// Picks the start window. No database: the first-run window. A database that opens with the
+    /// Windows sign-in: the main window. Anything else: the unlock window, which asks the paper key.
+    /// </summary>
+    internal static StartChoice ChooseStart(Vault vault)
     {
         if (!vault.Exists)
-            return null;
+            return new StartChoice(StartWindow.FirstRun, null);
 
         try
         {
-            return vault.OpenWithWindowsKey();
+            return new StartChoice(StartWindow.Main, vault.OpenWithWindowsKey());
         }
         catch (Exception)
         {
-            return null;
+            return new StartChoice(StartWindow.Unlock, null);
         }
     }
 
