@@ -47,4 +47,26 @@ public sealed class AppTests : IDisposable
         Assert.Equal(AppClass.StartWindow.Unlock, choice.Window);
         Assert.Null(choice.Session);
     }
+
+    [Fact]
+    public void ChooseStart_WithADamagedDatabase_PicksTheFailedWindowWithTheMessage()
+    {
+        var vault = NewVault();
+        vault.Create(RecoveryKey.Generate());
+        // Damage the schema page: opening fails with a database error, not a key error.
+        var path = _temp.PathTo("data/networth.db");
+        var bytes = File.ReadAllBytes(path);
+        for (var index = 200; index < 4096 && index < bytes.Length; index++)
+        {
+            bytes[index] ^= 0xFF;
+        }
+
+        File.WriteAllBytes(path, bytes);
+
+        var choice = AppClass.ChooseStart(vault);
+
+        Assert.Equal(AppClass.StartWindow.Failed, choice.Window);
+        Assert.Null(choice.Session);
+        Assert.NotNull(choice.Error);
+    }
 }

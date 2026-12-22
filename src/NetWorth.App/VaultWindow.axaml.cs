@@ -13,9 +13,9 @@ public partial class VaultWindow : Window
     // For the XAML loader. The app always passes a vault, which sets the data context.
     public VaultWindow() => InitializeComponent();
 
-    public VaultWindow(Vault vault, Texts texts, VaultMode mode, string? backupPath = null, Action? beforeReplace = null) : this()
+    public VaultWindow(Vault vault, Texts texts, VaultMode mode, string? backupPath = null, Action? beforeReplace = null, string? initialError = null) : this()
     {
-        var model = new VaultViewModel(vault, texts, mode, backupPath, beforeReplace);
+        var model = new VaultViewModel(vault, texts, mode, backupPath, beforeReplace, initialError);
         DataContext = model;
         model.PropertyChanged += (_, args) =>
         {

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Cryptography;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -16,10 +17,11 @@ public class App : Application
         Main,
         FirstRun,
         Unlock,
+        Failed,
     }
 
-    /// <summary>The choice of start window, with the open session for Main.</summary>
-    internal readonly record struct StartChoice(StartWindow Window, AppDbContext? Session);
+    /// <summary>The choice of start window, with the open session for Main and the message for Failed.</summary>
+    internal readonly record struct StartChoice(StartWindow Window, AppDbContext? Session, string? Error);
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
@@ -50,8 +52,13 @@ public class App : Application
                 }
                 else
                 {
-                    var mode = choice.Window == StartWindow.FirstRun ? VaultMode.FirstRun : VaultMode.Unlock;
-                    var window = new VaultWindow(vault, texts, mode);
+                    var mode = choice.Window switch
+                    {
+                        StartWindow.FirstRun => VaultMode.FirstRun,
+                        StartWindow.Unlock => VaultMode.Unlock,
+                        _ => VaultMode.Failed,
+                    };
+                    var window = new VaultWindow(vault, texts, mode, initialError: choice.Error);
                     window.Closed += (_, _) =>
                     {
                         if (window.Session is { } opened)
@@ -69,20 +76,27 @@ public class App : Application
 
     /// <summary>
     /// Picks the start window. No database: the first-run window. A database that opens with the
-    /// Windows sign-in: the main window. Anything else: the unlock window, which asks the paper key.
+    /// Windows sign-in: the main window. When Windows cannot open the key, or key.dpapi is missing:
+    /// the unlock window, which asks the paper key. Any other failure: the failed window, which
+    /// shows the cause.
     /// </summary>
     internal static StartChoice ChooseStart(Vault vault)
     {
         if (!vault.Exists)
-            return new StartChoice(StartWindow.FirstRun, null);
+            return new StartChoice(StartWindow.FirstRun, null, null);
 
         try
         {
-            return new StartChoice(StartWindow.Main, vault.OpenWithWindowsKey());
+            return new StartChoice(StartWindow.Main, vault.OpenWithWindowsKey(), null);
         }
-        catch (Exception)
+        catch (Exception error) when (error is CryptographicException or FileNotFoundException)
         {
-            return new StartChoice(StartWindow.Unlock, null);
+            return new StartChoice(StartWindow.Unlock, null, null);
+        }
+        catch (Exception error)
+        {
+            // A locked file, a disk error, a damaged database: show the cause, not a key question.
+            return new StartChoice(StartWindow.Failed, null, error.Message);
         }
     }
 

@@ -9,6 +9,7 @@ public enum VaultMode
     FirstRun,
     Unlock,
     Restore,
+    Failed,
 }
 
 /// <summary>
@@ -27,13 +28,14 @@ public sealed class VaultViewModel : INotifyPropertyChanged
     private bool _writtenDown;
     private VaultMode _mode;
 
-    public VaultViewModel(Vault vault, Texts texts, VaultMode mode, string? backupPath = null, Action? beforeReplace = null)
+    public VaultViewModel(Vault vault, Texts texts, VaultMode mode, string? backupPath = null, Action? beforeReplace = null, string? initialError = null)
     {
         _vault = vault;
         _texts = texts;
         _mode = mode;
         _backupPath = backupPath;
         _beforeReplace = beforeReplace;
+        _error = initialError;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -50,6 +52,7 @@ public sealed class VaultViewModel : INotifyPropertyChanged
             Changed(nameof(IsFirstRun));
             Changed(nameof(IsUnlock));
             Changed(nameof(IsRestore));
+            Changed(nameof(IsFailed));
         }
     }
 
@@ -60,6 +63,8 @@ public sealed class VaultViewModel : INotifyPropertyChanged
     public bool IsUnlock => Mode == VaultMode.Unlock;
 
     public bool IsRestore => Mode == VaultMode.Restore;
+
+    public bool IsFailed => Mode == VaultMode.Failed;
 
     public string? RecoveryKeyText { get; private set; }
 

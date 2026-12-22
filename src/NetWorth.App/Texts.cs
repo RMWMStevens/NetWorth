@@ -38,6 +38,7 @@ public sealed record Texts(
     string RestoreWarning,
     string Restore,
     string Cancel,
+    string OpenFailed,
     string OK)
 {
     private static readonly Texts English = new(
@@ -72,6 +73,7 @@ public sealed record Texts(
         RestoreWarning: "This replaces the current database with the backup. The current data is lost.",
         Restore: "Restore",
         Cancel: "Cancel",
+        OpenFailed: "NetWorth cannot open the database. The message below says why. A backup can be restored here.",
         OK: "OK");
 
     private static readonly Texts Dutch = new(
@@ -106,6 +108,7 @@ public sealed record Texts(
         RestoreWarning: "Dit vervangt de huidige database door de back-up. De huidige gegevens gaan verloren.",
         Restore: "Terugzetten",
         Cancel: "Annuleren",
+        OpenFailed: "NetWorth kan de database niet openen. Het bericht hieronder zegt waarom. Hier kunt u een back-up terugzetten.",
         OK: "OK");
 
     public static Texts For(Language language) => language == Lib.Language.Dutch ? Dutch : English;
