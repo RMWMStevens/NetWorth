@@ -1,5 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- The AOT analyzers run here too, not only in the App project that publishes. -->
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
   <!--
     A build turns on the hooks in .githooks for this clone: they refuse data files and bank numbers.
     The target is here because every other project needs this one, so it runs once and early.
