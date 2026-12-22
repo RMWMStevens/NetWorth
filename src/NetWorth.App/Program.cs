@@ -24,6 +24,8 @@ internal static class Program
         }
         catch (Exception error)
         {
+            // Windows' display language, or the chosen one once the window is open. The saved file
+            // is not read: it may be what failed.
             var texts = Texts.For(CultureInfo.CurrentUICulture.ToLanguage(saved: null));
             show($"{texts.Stopped}\n\n{error.Message}");
             return 1;
