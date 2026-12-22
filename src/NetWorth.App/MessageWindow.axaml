@@ -1,0 +1,15 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="NetWorth.App.MessageWindow"
+        Title="NetWorth"
+        Width="480"
+        SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource Bg}"
+        Foreground="{StaticResource Ink}">
+
+  <StackPanel Margin="24" Spacing="16">
+    <TextBlock x:Name="MessageText" TextWrapping="Wrap" />
+    <Button x:Name="OkButton" Click="OkClick" HorizontalAlignment="Right" />
+  </StackPanel>
+</Window>

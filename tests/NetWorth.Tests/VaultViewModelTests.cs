@@ -1,0 +1,115 @@
+using NetWorth.App;
+using NetWorth.DAL;
+using NetWorth.Lib;
+
+namespace NetWorth.Tests;
+
+public sealed class VaultViewModelTests : IDisposable
+{
+    private const string Marker = "Jane Example payday marker";
+
+    private readonly TempFolder _temp = new();
+    private readonly FakeKeyProtector _protector = new();
+    private readonly Texts _texts = Texts.For(Language.English);
+
+    public void Dispose() => _temp.Dispose();
+
+    private Vault NewVault() => new(_temp.PathTo("data"), _protector);
+
+    [Fact]
+    public void Continue_WithoutConfirmation_DoesNotOpen()
+    {
+        var model = new VaultViewModel(NewVault(), _texts, VaultMode.FirstRun);
+        model.Create();
+
+        model.Continue();
+
+        Assert.Null(model.Session);
+    }
+
+    [Fact]
+    public void Create_ThenConfirm_ThenContinue_ShowsTheKeyAndOpens()
+    {
+        var model = new VaultViewModel(NewVault(), _texts, VaultMode.FirstRun);
+        Assert.True(model.IsFirstRun);
+
+        model.Create();
+
+        Assert.True(model.IsKeyShown);
+        Assert.NotNull(model.RecoveryKeyText);
+        model.WrittenDown = true;
+        model.Continue();
+        Assert.NotNull(model.Session);
+        model.Session.Dispose();
+    }
+
+    [Fact]
+    public void Unlock_WrongKey_ShowsTheErrorAndOpensNothing()
+    {
+        var vault = NewVault();
+        vault.Create();
+        var model = new VaultViewModel(vault, _texts, VaultMode.Unlock);
+        model.KeyInput = RecoveryKey.Generate().ToString();
+
+        model.Unlock();
+
+        Assert.Null(model.Session);
+        Assert.Equal(_texts.WrongKey, model.Error);
+    }
+
+    [Fact]
+    public void Unlock_CorrectKey_Opens()
+    {
+        var vault = NewVault();
+        var key = vault.Create();
+        var model = new VaultViewModel(vault, _texts, VaultMode.Unlock);
+        model.KeyInput = key.ToString();
+
+        model.Unlock();
+
+        Assert.NotNull(model.Session);
+        model.Session.Dispose();
+    }
+
+    [Fact]
+    public void Restore_WrongKey_DoesNotCloseTheSessionAndShowsTheError()
+    {
+        var vault = NewVault();
+        vault.Create();
+        var backup = vault.Backup(_temp.PathTo("backups"));
+        var closed = false;
+        var model = new VaultViewModel(vault, _texts, VaultMode.Restore, backup, () => closed = true);
+        model.KeyInput = RecoveryKey.Generate().ToString();
+
+        model.Restore();
+
+        Assert.False(closed);
+        Assert.Null(model.Session);
+        Assert.Equal(_texts.WrongKey, model.Error);
+    }
+
+    [Fact]
+    public void Restore_CorrectKey_ClosesTheSessionReplacesAndOpens()
+    {
+        var vault = NewVault();
+        var key = vault.Create();
+        using (var session = vault.OpenWithWindowsKey())
+        {
+            session.Context.MetaValues.Add(new MetaValue { Key = "mark", Value = Marker });
+            session.Context.SaveChanges();
+        }
+
+        var backup = vault.Backup(_temp.PathTo("backups"));
+        var closed = false;
+        var model = new VaultViewModel(vault, _texts, VaultMode.Restore, backup, () => closed = true);
+        model.KeyInput = key.ToString();
+
+        model.Restore();
+
+        Assert.True(closed);
+        Assert.True(model.Restored);
+        Assert.NotNull(model.Session);
+        Assert.Equal(Marker, model.Session.Context.MetaValues.Single(value => value.Key == "mark").Value);
+        model.Session.Dispose();
+    }
+}

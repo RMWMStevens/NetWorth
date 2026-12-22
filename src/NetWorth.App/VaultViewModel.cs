@@ -1,0 +1,188 @@
+using System.ComponentModel;
+using NetWorth.DAL;
+
+namespace NetWorth.App;
+
+/// <summary>The states of <see cref="VaultWindow"/>.</summary>
+public enum VaultMode
+{
+    FirstRun,
+    Unlock,
+    Restore,
+}
+
+/// <summary>
+/// The logic of the setup window: create the database and show the recovery key once, unlock with
+/// the key on paper, or restore a backup. The window only draws what this says.
+/// </summary>
+public sealed class VaultViewModel : INotifyPropertyChanged
+{
+    private readonly Vault _vault;
+    private readonly Texts _texts;
+    private readonly Action? _beforeReplace;
+    private string? _backupPath;
+    private string _keyInput = "";
+    private string? _error;
+    private bool _writtenDown;
+    private VaultMode _mode;
+
+    public VaultViewModel(Vault vault, Texts texts, VaultMode mode, string? backupPath = null, Action? beforeReplace = null)
+    {
+        _vault = vault;
+        _texts = texts;
+        _mode = mode;
+        _backupPath = backupPath;
+        _beforeReplace = beforeReplace;
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public Texts Texts => _texts;
+
+    public VaultMode Mode
+    {
+        get => _mode;
+        private set
+        {
+            _mode = value;
+            Changed(nameof(Mode));
+            Changed(nameof(IsFirstRun));
+            Changed(nameof(IsUnlock));
+            Changed(nameof(IsRestore));
+        }
+    }
+
+    public bool IsFirstRun => Mode == VaultMode.FirstRun && RecoveryKeyText is null;
+
+    public bool IsKeyShown => Mode == VaultMode.FirstRun && RecoveryKeyText is not null;
+
+    public bool IsUnlock => Mode == VaultMode.Unlock;
+
+    public bool IsRestore => Mode == VaultMode.Restore;
+
+    public string? RecoveryKeyText { get; private set; }
+
+    public string KeyInput
+    {
+        get => _keyInput;
+        set
+        {
+            _keyInput = value;
+            Changed(nameof(KeyInput));
+        }
+    }
+
+    public bool WrittenDown
+    {
+        get => _writtenDown;
+        set
+        {
+            _writtenDown = value;
+            Changed(nameof(WrittenDown));
+        }
+    }
+
+    public string? Error
+    {
+        get => _error;
+        private set
+        {
+            _error = value;
+            Changed(nameof(Error));
+            Changed(nameof(HasError));
+        }
+    }
+
+    public bool HasError => Error is not null;
+
+    /// <summary>Set when the database is open; the window then closes.</summary>
+    public VaultSession? Session { get; private set; }
+
+    public bool Restored { get; private set; }
+
+    /// <summary>Creates the database and shows the recovery key. <see cref="Continue"/> opens it.</summary>
+    public void Create()
+    {
+        try
+        {
+            RecoveryKeyText = _vault.Create().ToString();
+            Changed(nameof(RecoveryKeyText));
+            Changed(nameof(IsFirstRun));
+            Changed(nameof(IsKeyShown));
+        }
+        catch (Exception error)
+        {
+            Error = error.Message;
+        }
+    }
+
+    /// <summary>Opens the new database, but only after the key is confirmed written down.</summary>
+    public void Continue()
+    {
+        if (!WrittenDown)
+            return;
+
+        try
+        {
+            Session = _vault.OpenWithWindowsKey();
+            Changed(nameof(Session));
+        }
+        catch (Exception error)
+        {
+            Error = error.Message;
+        }
+    }
+
+    /// <summary>Opens the database with the key on paper.</summary>
+    public void Unlock() => OpenWithKey(_vault.OpenWithRecoveryKey);
+
+    /// <summary>Takes a picked backup file and switches to the restore state.</summary>
+    public void UseBackup(string path)
+    {
+        _backupPath = path;
+        Mode = VaultMode.Restore;
+    }
+
+    /// <summary>Replaces the database with the backup, after the key on paper opens it.</summary>
+    public void Restore()
+    {
+        if (_backupPath is null)
+            return;
+
+        try
+        {
+            _vault.Restore(_backupPath, RecoveryKey.Parse(KeyInput), _beforeReplace);
+            Session = _vault.OpenWithWindowsKey();
+            Restored = true;
+            Changed(nameof(Session));
+            Changed(nameof(Restored));
+        }
+        catch (WrongRecoveryKeyException)
+        {
+            Error = _texts.WrongKey;
+        }
+        catch (Exception error)
+        {
+            Error = error.Message;
+        }
+    }
+
+    private void OpenWithKey(Func<RecoveryKey, VaultSession> open)
+    {
+        try
+        {
+            Session = open(RecoveryKey.Parse(KeyInput));
+            Changed(nameof(Session));
+        }
+        catch (WrongRecoveryKeyException)
+        {
+            Error = _texts.WrongKey;
+        }
+        catch (Exception error)
+        {
+            Error = error.Message;
+        }
+    }
+
+    private void Changed(string property) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
+}

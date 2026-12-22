@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/NetWorth.App/NetWorth.App.csproj" />
+    <Project Path="src/NetWorth.DAL/NetWorth.DAL.csproj" />
     <Project Path="src/NetWorth.Lib/NetWorth.Lib.csproj" />
   </Folder>
   <Folder Name="/tests/">

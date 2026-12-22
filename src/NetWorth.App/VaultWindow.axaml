@@ -1,0 +1,59 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:NetWorth.App"
+        x:Class="NetWorth.App.VaultWindow"
+        x:DataType="local:VaultViewModel"
+        Title="NetWorth"
+        Width="640"
+        SizeToContent="Height"
+        MinWidth="480"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource Bg}"
+        Foreground="{StaticResource Ink}">
+
+  <StackPanel Margin="24" Spacing="12">
+
+    <StackPanel IsVisible="{Binding IsFirstRun}" Spacing="12">
+      <TextBlock Text="{Binding Texts.FirstRunExplanation}" TextWrapping="Wrap" />
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Content="{Binding Texts.CreateDatabase}" Click="CreateClick" />
+        <Button Content="{Binding Texts.RestoreBackup}" Click="RestoreBackupClick" />
+      </StackPanel>
+    </StackPanel>
+
+    <StackPanel IsVisible="{Binding IsKeyShown}" Spacing="12">
+      <TextBlock Text="{Binding Texts.RecoveryKeyTitle}" FontSize="16" FontWeight="SemiBold" />
+      <TextBox Text="{Binding RecoveryKeyText}" IsReadOnly="True" FontSize="18" TextWrapping="Wrap" />
+      <TextBlock Text="{Binding Texts.RecoveryKeyWarning}"
+                 TextWrapping="Wrap"
+                 Foreground="{StaticResource Muted}" />
+      <CheckBox IsChecked="{Binding WrittenDown}" Content="{Binding Texts.WrittenDown}" />
+      <Button Content="{Binding Texts.Continue}"
+              Click="ContinueClick"
+              IsEnabled="{Binding WrittenDown}"
+              HorizontalAlignment="Right" />
+    </StackPanel>
+
+    <StackPanel IsVisible="{Binding IsUnlock}" Spacing="12">
+      <TextBlock Text="{Binding Texts.UnlockExplanation}" TextWrapping="Wrap" />
+      <TextBlock Text="{Binding Texts.RecoveryKeyLabel}" Foreground="{StaticResource Muted}" />
+      <TextBox Text="{Binding KeyInput}" />
+      <Button Content="{Binding Texts.Unlock}" Click="UnlockClick" HorizontalAlignment="Right" />
+    </StackPanel>
+
+    <StackPanel IsVisible="{Binding IsRestore}" Spacing="12">
+      <TextBlock Text="{Binding Texts.RestoreWarning}" TextWrapping="Wrap" />
+      <TextBlock Text="{Binding Texts.RecoveryKeyLabel}" Foreground="{StaticResource Muted}" />
+      <TextBox Text="{Binding KeyInput}" />
+      <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+        <Button Content="{Binding Texts.Cancel}" Click="CancelClick" />
+        <Button Content="{Binding Texts.Restore}" Click="RestoreClick" />
+      </StackPanel>
+    </StackPanel>
+
+    <TextBlock Text="{Binding Error}"
+               IsVisible="{Binding HasError}"
+               TextWrapping="Wrap"
+               Foreground="{StaticResource Muted}" />
+  </StackPanel>
+</Window>

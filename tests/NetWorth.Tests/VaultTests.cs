@@ -1,0 +1,321 @@
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.Data.Sqlite;
+using NetWorth.DAL;
+
+namespace NetWorth.Tests;
+
+/// <summary>
+/// R7 and R14: the database, its side files, the key files and the backups hold no readable data,
+/// the paper key alone opens the data, and a restore brings a backup back.
+/// </summary>
+public sealed class VaultTests : IDisposable
+{
+    // Made-up text, recognisable in a file scan. No real data ever reaches a test.
+    private const string Marker = "Jane Example payday marker";
+
+    private readonly TempFolder _temp = new();
+    private readonly FakeKeyProtector _protector = new();
+
+    public void Dispose() => _temp.Dispose();
+
+    private Vault NewVault(string folder) => new(_temp.PathTo(folder), _protector);
+
+    [Fact]
+    public void Create_ThenOpenWithWindowsKey_ReadsBackWhatWasWritten()
+    {
+        var vault = NewVault("data");
+        vault.Create();
+
+        using (var session = vault.OpenWithWindowsKey())
+        {
+            session.Context.MetaValues.Add(new MetaValue { Key = "mark", Value = Marker });
+            session.Context.SaveChanges();
+        }
+
+        using var reopened = vault.OpenWithWindowsKey();
+        Assert.Equal(Marker, reopened.Context.MetaValues.Single(value => value.Key == "mark").Value);
+    }
+
+    [Fact]
+    public void Files_WhileOpenAndAfterClose_HoldNoReadableText()
+    {
+        var vault = NewVault("data");
+        vault.Create();
+
+        using (var session = vault.OpenWithWindowsKey())
+        {
+            session.Context.MetaValues.Add(new MetaValue { Key = "mark", Value = Marker });
+            session.Context.SaveChanges();
+            // While the connection is open the -wal and -shm side files exist; scan them too.
+            AssertNoReadableText(_temp.PathTo("data"), Marker);
+        }
+
+        AssertNoReadableText(_temp.PathTo("data"), Marker);
+    }
+
+    [Fact]
+    public void Files_HoldNeitherTheDatabaseKeyNorTheRecoveryKey()
+    {
+        var vault = NewVault("data");
+        var recoveryKey = vault.Create();
+        var databaseKey = KeyFile.ReadDpapi(_temp.PathTo("data"), _protector);
+
+        AssertNoReadableBytes(_temp.PathTo("data"), databaseKey);
+        AssertNoReadableText(_temp.PathTo("data"), recoveryKey.ToString(), Convert.ToHexString(databaseKey));
+    }
+
+    [Fact]
+    public void OpenWithRecoveryKey_WithoutTheWindowsKeyFile_OpensTheData()
+    {
+        var vault = NewVault("data");
+        var recoveryKey = vault.Create();
+        using (var session = vault.OpenWithWindowsKey())
+        {
+            session.Context.MetaValues.Add(new MetaValue { Key = "mark", Value = Marker });
+            session.Context.SaveChanges();
+        }
+
+        // A new PC: the database and the paper-key file come along, the Windows key file does not.
+        var newPc = _temp.PathTo("newpc");
+        Directory.CreateDirectory(newPc);
+        File.Copy(_temp.PathTo("data/networth.db"), Path.Combine(newPc, "networth.db"));
+        File.Copy(_temp.PathTo("data/key.recovery"), Path.Combine(newPc, "key.recovery"));
+
+        using var opened = NewVault("newpc").OpenWithRecoveryKey(recoveryKey);
+        Assert.Equal(Marker, opened.Context.MetaValues.Single(value => value.Key == "mark").Value);
+        // The Windows key file is written again for this PC.
+        Assert.True(File.Exists(Path.Combine(newPc, "key.dpapi")));
+    }
+
+    [Fact]
+    public void OpenWithRecoveryKey_WrongKey_Throws()
+    {
+        var vault = NewVault("data");
+        vault.Create();
+
+        Assert.Throws<WrongRecoveryKeyException>(() => vault.OpenWithRecoveryKey(RecoveryKey.Generate()));
+    }
+
+    [Fact]
+    public void OpenWithWindowsKey_KeyFileTampered_Throws()
+    {
+        var vault = NewVault("data");
+        vault.Create();
+        File.WriteAllBytes(_temp.PathTo("data/key.dpapi"), RandomNumberGenerator.GetBytes(64));
+
+        Assert.ThrowsAny<Exception>(() => vault.OpenWithWindowsKey());
+    }
+
+    [Fact]
+    public void Database_WithoutAnyKey_RefusesToRead()
+    {
+        var vault = NewVault("data");
+        vault.Create();
+        using (var session = vault.OpenWithWindowsKey())
+        {
+            session.Context.MetaValues.Add(new MetaValue { Key = "mark", Value = Marker });
+            session.Context.SaveChanges();
+        }
+
+        // No key at all: error 26 proves the file is encrypted, not only kept behind a key check.
+        using var connection = new SqliteConnection($"Data Source={_temp.PathTo("data/networth.db")};Pooling=False");
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT count(*) FROM sqlite_master";
+        var error = Assert.Throws<SqliteException>(() => command.ExecuteScalar());
+        Assert.Equal(26, error.SqliteErrorCode);
+    }
+
+    [Fact]
+    public void Create_WithAnExistingDatabase_Refuses()
+    {
+        var vault = NewVault("data");
+        vault.Create();
+
+        Assert.Throws<InvalidOperationException>(() => vault.Create());
+    }
+
+    [Fact]
+    public void Backup_WhileAnotherSessionIsOpen_WritesOneEncryptedFile()
+    {
+        var vault = NewVault("data");
+        var recoveryKey = vault.Create();
+        using var session = vault.OpenWithWindowsKey();
+        session.Context.MetaValues.Add(new MetaValue { Key = "mark", Value = Marker });
+        session.Context.SaveChanges();
+
+        var path = vault.Backup(_temp.PathTo("backups"));
+
+        Assert.Equal("backups", Path.GetFileName(Path.GetDirectoryName(path)));
+        Assert.StartsWith("networth-", Path.GetFileName(path));
+        Assert.EndsWith(".bak", path);
+        AssertNoReadableText(Path.GetDirectoryName(path)!, Marker, recoveryKey.ToString());
+    }
+
+    [Fact]
+    public void Backup_Twice_KeepsBothFiles()
+    {
+        var vault = NewVault("data");
+        vault.Create();
+
+        var first = vault.Backup(_temp.PathTo("backups"));
+        var second = vault.Backup(_temp.PathTo("backups"));
+
+        Assert.NotEqual(first, second);
+        Assert.True(File.Exists(first));
+        Assert.True(File.Exists(second));
+    }
+
+    [Fact]
+    public void Restore_OnANewPc_WithOnlyThePaperKey_BringsTheDataBack()
+    {
+        var vault = NewVault("data");
+        var recoveryKey = vault.Create();
+        using (var session = vault.OpenWithWindowsKey())
+        {
+            session.Context.MetaValues.Add(new MetaValue { Key = "mark", Value = Marker });
+            session.Context.SaveChanges();
+        }
+
+        var backup = vault.Backup(_temp.PathTo("backups"));
+
+        // A new PC: an empty data folder, the backup file and the key on paper.
+        var newPc = NewVault("newpc");
+        Assert.False(newPc.Exists);
+        newPc.Restore(backup, recoveryKey);
+
+        using var opened = newPc.OpenWithWindowsKey();
+        Assert.Equal(Marker, opened.Context.MetaValues.Single(value => value.Key == "mark").Value);
+    }
+
+    [Fact]
+    public void Restore_WrongKey_ChangesNothing()
+    {
+        var vault = NewVault("data");
+        var recoveryKey = vault.Create();
+        using (var session = vault.OpenWithWindowsKey())
+        {
+            session.Context.MetaValues.Add(new MetaValue { Key = "mark", Value = Marker });
+            session.Context.SaveChanges();
+        }
+
+        var backup = vault.Backup(_temp.PathTo("backups"));
+        var before = HashesOf(_temp.PathTo("data"));
+
+        Assert.Throws<WrongRecoveryKeyException>(() => vault.Restore(backup, RecoveryKey.Generate()));
+
+        Assert.Equal(before, HashesOf(_temp.PathTo("data")));
+    }
+
+    [Fact]
+    public void Restore_DamagedBackup_ChangesNothing()
+    {
+        var vault = NewVault("data");
+        var recoveryKey = vault.Create();
+        var backup = vault.Backup(_temp.PathTo("backups"));
+        var before = HashesOf(_temp.PathTo("data"));
+
+        var bytes = File.ReadAllBytes(backup);
+        bytes[10] ^= 0xFF; // Inside the wrapped key, so the paper key does not fit it.
+        var damaged = _temp.PathTo("backups/damaged.bak");
+        File.WriteAllBytes(damaged, bytes);
+
+        Assert.Throws<WrongRecoveryKeyException>(() => vault.Restore(damaged, recoveryKey));
+        Assert.Equal(before, HashesOf(_temp.PathTo("data")));
+    }
+
+    [Fact]
+    public void Restore_NotABackup_ThrowsAndChangesNothing()
+    {
+        var vault = NewVault("data");
+        var recoveryKey = vault.Create();
+        var before = HashesOf(_temp.PathTo("data"));
+        var text = _temp.PathTo("notes.bak");
+        File.WriteAllText(text, "this is not a backup");
+
+        Assert.Throws<InvalidDataException>(() => vault.Restore(text, recoveryKey));
+        Assert.Equal(before, HashesOf(_temp.PathTo("data")));
+    }
+
+    [Fact]
+    public void Vault_AndBackup_InsideAGitFolder_AreRefused()
+    {
+        Directory.CreateDirectory(_temp.PathTo("clone/.git"));
+
+        Assert.Throws<InvalidOperationException>(() => NewVault("clone/data"));
+        var vault = NewVault("data");
+        vault.Create();
+        Assert.Throws<InvalidOperationException>(() => vault.Backup(_temp.PathTo("clone")));
+    }
+
+    [Fact]
+    public void DpapiKeyProtector_ProtectThenUnprotect_RoundTrips()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("DPAPI exists on Windows only.");
+            return;
+        }
+
+        var protector = new DpapiKeyProtector();
+        var data = RandomNumberGenerator.GetBytes(32);
+
+        Assert.Equal(data, protector.Unprotect(protector.Protect(data)));
+    }
+
+    // Scans every file in the folder for the texts, as UTF-8 and as UTF-16, also while a
+    // connection holds the files open.
+    private static void AssertNoReadableText(string folder, params string[] texts)
+    {
+        foreach (var file in Directory.GetFiles(folder))
+        {
+            var bytes = ReadShared(file);
+            foreach (var text in texts)
+            {
+                Assert.False(Contains(bytes, Encoding.UTF8.GetBytes(text)), $"{Path.GetFileName(file)} holds a text in UTF-8");
+                Assert.False(Contains(bytes, Encoding.Unicode.GetBytes(text)), $"{Path.GetFileName(file)} holds a text in UTF-16");
+            }
+        }
+    }
+
+    private static void AssertNoReadableBytes(string folder, byte[] sought)
+    {
+        foreach (var file in Directory.GetFiles(folder))
+        {
+            Assert.False(Contains(ReadShared(file), sought), $"{Path.GetFileName(file)} holds the database key");
+        }
+    }
+
+    private static byte[] ReadShared(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        var bytes = new byte[stream.Length];
+        stream.ReadExactly(bytes);
+        return bytes;
+    }
+
+    private static bool Contains(byte[] haystack, byte[] needle)
+    {
+        for (var i = 0; i + needle.Length <= haystack.Length; i++)
+        {
+            var match = true;
+            for (var j = 0; j < needle.Length; j++)
+            {
+                if (haystack[i + j] != needle[j])
+                {
+                    match = false;
+                    break;
+                }
+            }
+
+            if (match)
+                return true;
+        }
+
+        return false;
+    }
+
+    private static SortedDictionary<string, string> HashesOf(string folder) =>
+        new(Directory.GetFiles(folder).ToDictionary(file => Path.GetFileName(file)!, file => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file)))));
+}
