@@ -43,11 +43,12 @@ jobs:
         run: .githooks/check range "$BASE..HEAD"
 
       # A draft pull request stops after the check, to save minutes: the rest runs when marked ready.
+      # The SDK version comes from global.json, so an update goes in one PR with the lock files.
       - name: Set up .NET
         if: ${{ !github.event.pull_request.draft }}
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: 10.0.x
+          global-json-file: global.json
 
       - name: Restore (locked)
         if: ${{ !github.event.pull_request.draft }}
