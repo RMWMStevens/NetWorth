@@ -8,6 +8,9 @@
     <!-- Native AOT: the app is compiled to machine code at publish time. A plain
          dotnet publish -r win-x64 is then an AOT build; build and test are unaffected. -->
     <PublishAot>true</PublishAot>
+    <!-- Pins the publish RID, so the SDK does not default it to the build PC's own RID and
+         append that to RuntimeIdentifiers (see Directory.Build.props). -->
+    <PublishRuntimeIdentifier>win-x64</PublishRuntimeIdentifier>
   </PropertyGroup>
 
   <ItemGroup>

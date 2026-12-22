@@ -18,13 +18,13 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
 
-  <!-- The one RID this app is published for, named for every project, with the SDK's append of
-       the current OS RID turned off. A publish with -r win-x64 then restores the same graph as a
-       plain restore, so the lock files stay valid afterwards, and the locked restore in CI
-       (Ubuntu) matches the lock files made on Windows. Linux support names its own RID later. -->
+  <!-- The one RID this app is published for, named for every project so the lock files stay
+       valid on every OS. The App project pins PublishRuntimeIdentifier to the same RID: with
+       PublishAot the SDK would otherwise default it to the build PC's own RID and append that
+       to this list (linux-x64 on the CI runner), which breaks the locked restore there.
+       Linux support names its own RID later. -->
   <PropertyGroup>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
-    <AppendPublishRuntimeIdentifierToRuntimeIdentifiers>false</AppendPublishRuntimeIdentifierToRuntimeIdentifiers>
   </PropertyGroup>
 
   <!--
