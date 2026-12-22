@@ -25,6 +25,22 @@ public sealed class VaultViewModelTests : IDisposable
         model.Continue();
 
         Assert.Null(model.Session);
+        Assert.False(File.Exists(_temp.PathTo("data/networth.db")));
+    }
+
+    [Fact]
+    public void Create_WithoutContinue_LeavesNoDatabaseBehind()
+    {
+        var model = new VaultViewModel(NewVault(), _texts, VaultMode.FirstRun);
+
+        model.Create();
+
+        Assert.True(model.IsKeyShown);
+        Assert.NotNull(model.RecoveryKeyText);
+        Assert.Null(model.Session);
+        Assert.False(File.Exists(_temp.PathTo("data/networth.db")));
+        Assert.False(File.Exists(_temp.PathTo("data/key.dpapi")));
+        Assert.False(File.Exists(_temp.PathTo("data/key.recovery")));
     }
 
     [Fact]
@@ -40,6 +56,7 @@ public sealed class VaultViewModelTests : IDisposable
         model.WrittenDown = true;
         model.Continue();
         Assert.NotNull(model.Session);
+        Assert.True(File.Exists(_temp.PathTo("data/networth.db")));
         model.Session.Dispose();
     }
 
@@ -47,7 +64,7 @@ public sealed class VaultViewModelTests : IDisposable
     public void Unlock_WrongKey_ShowsTheErrorAndOpensNothing()
     {
         var vault = NewVault();
-        vault.Create();
+        vault.Create(RecoveryKey.Generate());
         var model = new VaultViewModel(vault, _texts, VaultMode.Unlock);
         model.KeyInput = RecoveryKey.Generate().ToString();
 
@@ -61,7 +78,8 @@ public sealed class VaultViewModelTests : IDisposable
     public void Unlock_CorrectKey_Opens()
     {
         var vault = NewVault();
-        var key = vault.Create();
+        var key = RecoveryKey.Generate();
+        vault.Create(key);
         var model = new VaultViewModel(vault, _texts, VaultMode.Unlock);
         model.KeyInput = key.ToString();
 
@@ -75,7 +93,7 @@ public sealed class VaultViewModelTests : IDisposable
     public void Restore_WrongKey_DoesNotCloseTheSessionAndShowsTheError()
     {
         var vault = NewVault();
-        vault.Create();
+        vault.Create(RecoveryKey.Generate());
         var backup = vault.Backup(_temp.PathTo("backups"));
         var closed = false;
         var model = new VaultViewModel(vault, _texts, VaultMode.Restore, backup, () => closed = true);
@@ -92,7 +110,8 @@ public sealed class VaultViewModelTests : IDisposable
     public void Restore_CorrectKey_ClosesTheSessionReplacesAndOpens()
     {
         var vault = NewVault();
-        var key = vault.Create();
+        var key = RecoveryKey.Generate();
+        vault.Create(key);
         using (var session = vault.OpenWithWindowsKey())
         {
             session.MetaValues.Add(new MetaValue { Key = "mark", Value = Marker });

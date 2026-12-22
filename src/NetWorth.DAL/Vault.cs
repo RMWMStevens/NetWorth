@@ -39,11 +39,11 @@ public sealed class Vault
         && File.Exists(Path.Combine(_folder, KeyFile.RecoveryName));
 
     /// <summary>
-    /// Creates the data folder, both wrapped keys and the database, and returns the recovery key to
-    /// write down. Refuses to touch an existing database file. The database is built under a temp
-    /// name and moved into place, so a failure halfway leaves nothing that looks like a database.
+    /// Creates the data folder, both wrapped keys and the database, with the recovery key the caller
+    /// generated and showed. Refuses to touch an existing database file. The database is built under
+    /// a temp name and moved into place, so a failure halfway leaves nothing that looks like a database.
     /// </summary>
-    public RecoveryKey Create()
+    public void Create(RecoveryKey recoveryKey)
     {
         if (File.Exists(DatabasePath))
         {
@@ -52,7 +52,6 @@ public sealed class Vault
 
         Directory.CreateDirectory(_folder);
         var databaseKey = RandomNumberGenerator.GetBytes(32);
-        var recoveryKey = RecoveryKey.Generate();
         var building = Path.Combine(_folder, $"networth-{Guid.NewGuid():N}.building");
         try
         {
@@ -64,7 +63,6 @@ public sealed class Vault
             KeyFile.WriteDpapi(_folder, _protector, databaseKey);
             KeyFile.WriteRecovery(_folder, recoveryKey, databaseKey);
             File.Move(building, DatabasePath);
-            return recoveryKey;
         }
         finally
         {

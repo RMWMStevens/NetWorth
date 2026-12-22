@@ -40,7 +40,7 @@ public sealed class VaultWindowTests
     {
         using var temp = new TempFolder();
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
-        vault.Create();
+        vault.Create(RecoveryKey.Generate());
         var texts = Texts.For(Language.Dutch);
         var window = new VaultWindow(vault, texts, VaultMode.Unlock);
         window.Show();

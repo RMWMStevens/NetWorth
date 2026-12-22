@@ -21,6 +21,7 @@ public sealed class VaultViewModel : INotifyPropertyChanged
     private readonly Texts _texts;
     private readonly Action? _beforeReplace;
     private string? _backupPath;
+    private RecoveryKey? _recoveryKey;
     private string _keyInput = "";
     private string? _error;
     private bool _writtenDown;
@@ -98,30 +99,25 @@ public sealed class VaultViewModel : INotifyPropertyChanged
     /// <summary>Set when the database is open; the window then closes.</summary>
     public AppDbContext? Session { get; private set; }
 
-    /// <summary>Creates the database and shows the recovery key. <see cref="Continue"/> opens it.</summary>
+    /// <summary>Generates and shows a new recovery key. <see cref="Continue"/> creates the database with it.</summary>
     public void Create()
     {
-        try
-        {
-            RecoveryKeyText = _vault.Create().ToString();
-            Changed(nameof(RecoveryKeyText));
-            Changed(nameof(IsFirstRun));
-            Changed(nameof(IsKeyShown));
-        }
-        catch (Exception error)
-        {
-            Error = error.Message;
-        }
+        _recoveryKey = RecoveryKey.Generate();
+        RecoveryKeyText = _recoveryKey.ToString();
+        Changed(nameof(RecoveryKeyText));
+        Changed(nameof(IsFirstRun));
+        Changed(nameof(IsKeyShown));
     }
 
-    /// <summary>Opens the new database, but only after the key is confirmed written down.</summary>
+    /// <summary>Creates the database with the shown key, but only after the key is confirmed written down.</summary>
     public void Continue()
     {
-        if (!WrittenDown)
+        if (!WrittenDown || _recoveryKey is null)
             return;
 
         try
         {
+            _vault.Create(_recoveryKey);
             Session = _vault.OpenWithWindowsKey();
             Changed(nameof(Session));
         }

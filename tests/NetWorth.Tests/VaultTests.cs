@@ -25,7 +25,7 @@ public sealed class VaultTests : IDisposable
     public void Create_ThenOpenWithWindowsKey_ReadsBackWhatWasWritten()
     {
         var vault = NewVault("data");
-        vault.Create();
+        vault.Create(RecoveryKey.Generate());
 
         using (var session = vault.OpenWithWindowsKey())
         {
@@ -41,7 +41,7 @@ public sealed class VaultTests : IDisposable
     public void Files_WhileOpenAndAfterClose_HoldNoReadableText()
     {
         var vault = NewVault("data");
-        vault.Create();
+        vault.Create(RecoveryKey.Generate());
 
         using (var session = vault.OpenWithWindowsKey())
         {
@@ -58,7 +58,8 @@ public sealed class VaultTests : IDisposable
     public void Files_HoldNeitherTheDatabaseKeyNorTheRecoveryKey()
     {
         var vault = NewVault("data");
-        var recoveryKey = vault.Create();
+        var recoveryKey = RecoveryKey.Generate();
+        vault.Create(recoveryKey);
         var databaseKey = KeyFile.ReadDpapi(_temp.PathTo("data"), _protector);
 
         AssertNoReadableBytes(_temp.PathTo("data"), databaseKey);
@@ -69,7 +70,8 @@ public sealed class VaultTests : IDisposable
     public void OpenWithRecoveryKey_WithoutTheWindowsKeyFile_OpensTheData()
     {
         var vault = NewVault("data");
-        var recoveryKey = vault.Create();
+        var recoveryKey = RecoveryKey.Generate();
+        vault.Create(recoveryKey);
         using (var session = vault.OpenWithWindowsKey())
         {
             session.MetaValues.Add(new MetaValue { Key = "mark", Value = Marker });
@@ -92,7 +94,7 @@ public sealed class VaultTests : IDisposable
     public void OpenWithRecoveryKey_WrongKey_Throws()
     {
         var vault = NewVault("data");
-        vault.Create();
+        vault.Create(RecoveryKey.Generate());
 
         Assert.Throws<WrongRecoveryKeyException>(() => vault.OpenWithRecoveryKey(RecoveryKey.Generate()));
     }
@@ -101,7 +103,7 @@ public sealed class VaultTests : IDisposable
     public void OpenWithWindowsKey_KeyFileTampered_Throws()
     {
         var vault = NewVault("data");
-        vault.Create();
+        vault.Create(RecoveryKey.Generate());
         File.WriteAllBytes(_temp.PathTo("data/key.dpapi"), RandomNumberGenerator.GetBytes(64));
 
         Assert.ThrowsAny<Exception>(() => vault.OpenWithWindowsKey());
@@ -112,7 +114,8 @@ public sealed class VaultTests : IDisposable
     {
         var protector = new FakeKeyProtector();
         var vault = new Vault(_temp.PathTo("data"), protector);
-        var recoveryKey = vault.Create();
+        var recoveryKey = RecoveryKey.Generate();
+        vault.Create(recoveryKey);
         protector.ThrowOnProtect = true;
 
         Assert.ThrowsAny<Exception>(() => vault.OpenWithRecoveryKey(recoveryKey));
@@ -125,7 +128,7 @@ public sealed class VaultTests : IDisposable
     public void Database_WithoutAnyKey_RefusesToRead()
     {
         var vault = NewVault("data");
-        vault.Create();
+        vault.Create(RecoveryKey.Generate());
         using (var session = vault.OpenWithWindowsKey())
         {
             session.MetaValues.Add(new MetaValue { Key = "mark", Value = Marker });
@@ -145,16 +148,17 @@ public sealed class VaultTests : IDisposable
     public void Create_WithAnExistingDatabase_Refuses()
     {
         var vault = NewVault("data");
-        vault.Create();
+        vault.Create(RecoveryKey.Generate());
 
-        Assert.Throws<InvalidOperationException>(() => vault.Create());
+        Assert.Throws<InvalidOperationException>(() => vault.Create(RecoveryKey.Generate()));
     }
 
     [Fact]
     public void Backup_WhileAnotherSessionIsOpen_WritesOneEncryptedFile()
     {
         var vault = NewVault("data");
-        var recoveryKey = vault.Create();
+        var recoveryKey = RecoveryKey.Generate();
+        vault.Create(recoveryKey);
         using var session = vault.OpenWithWindowsKey();
         session.MetaValues.Add(new MetaValue { Key = "mark", Value = Marker });
         session.SaveChanges();
@@ -171,7 +175,7 @@ public sealed class VaultTests : IDisposable
     public void Backup_Twice_KeepsBothFiles()
     {
         var vault = NewVault("data");
-        vault.Create();
+        vault.Create(RecoveryKey.Generate());
 
         var first = vault.Backup(_temp.PathTo("backups"));
         var second = vault.Backup(_temp.PathTo("backups"));
@@ -185,7 +189,7 @@ public sealed class VaultTests : IDisposable
     public void Backup_IntoAFolderWithAQuote_WritesTheFile()
     {
         var vault = NewVault("data");
-        vault.Create();
+        vault.Create(RecoveryKey.Generate());
 
         var path = vault.Backup(_temp.PathTo("backups with ' quote"));
 
@@ -196,7 +200,8 @@ public sealed class VaultTests : IDisposable
     public void Restore_OnANewPc_WithOnlyThePaperKey_BringsTheDataBack()
     {
         var vault = NewVault("data");
-        var recoveryKey = vault.Create();
+        var recoveryKey = RecoveryKey.Generate();
+        vault.Create(recoveryKey);
         using (var session = vault.OpenWithWindowsKey())
         {
             session.MetaValues.Add(new MetaValue { Key = "mark", Value = Marker });
@@ -218,7 +223,8 @@ public sealed class VaultTests : IDisposable
     public void Restore_WrongKey_ChangesNothing()
     {
         var vault = NewVault("data");
-        var recoveryKey = vault.Create();
+        var recoveryKey = RecoveryKey.Generate();
+        vault.Create(recoveryKey);
         using (var session = vault.OpenWithWindowsKey())
         {
             session.MetaValues.Add(new MetaValue { Key = "mark", Value = Marker });
@@ -237,7 +243,8 @@ public sealed class VaultTests : IDisposable
     public void Restore_DamagedBackup_ChangesNothing()
     {
         var vault = NewVault("data");
-        var recoveryKey = vault.Create();
+        var recoveryKey = RecoveryKey.Generate();
+        vault.Create(recoveryKey);
         var backup = vault.Backup(_temp.PathTo("backups"));
         var before = HashesOf(_temp.PathTo("data"));
 
@@ -254,7 +261,8 @@ public sealed class VaultTests : IDisposable
     public void Restore_DamagedPageInTheMiddle_ChangesNothing()
     {
         var vault = NewVault("data");
-        var recoveryKey = vault.Create();
+        var recoveryKey = RecoveryKey.Generate();
+        vault.Create(recoveryKey);
         using (var context = vault.OpenWithWindowsKey())
         {
             for (var number = 0; number < 200; number++)
@@ -288,7 +296,8 @@ public sealed class VaultTests : IDisposable
     public void Restore_NotABackup_ThrowsAndChangesNothing()
     {
         var vault = NewVault("data");
-        var recoveryKey = vault.Create();
+        var recoveryKey = RecoveryKey.Generate();
+        vault.Create(recoveryKey);
         var before = HashesOf(_temp.PathTo("data"));
         var text = _temp.PathTo("notes.bak");
         File.WriteAllText(text, "this is not a backup");
@@ -302,7 +311,8 @@ public sealed class VaultTests : IDisposable
     {
         var protector = new FakeKeyProtector();
         var vault = new Vault(_temp.PathTo("data"), protector);
-        var recoveryKey = vault.Create();
+        var recoveryKey = RecoveryKey.Generate();
+        vault.Create(recoveryKey);
         using (var context = vault.OpenWithWindowsKey())
         {
             context.MetaValues.Add(new MetaValue { Key = "mark", Value = Marker });
@@ -326,7 +336,7 @@ public sealed class VaultTests : IDisposable
 
         Assert.Throws<InvalidOperationException>(() => NewVault("clone/data"));
         var vault = NewVault("data");
-        vault.Create();
+        vault.Create(RecoveryKey.Generate());
         Assert.Throws<InvalidOperationException>(() => vault.Backup(_temp.PathTo("clone")));
     }
 
