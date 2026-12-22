@@ -114,6 +114,8 @@ public sealed class DataGuardTests : IClassFixture<GuardRepository>
     [InlineData("")]
     [InlineData(" ")]
     [InlineData("\u00a0")]
+    [InlineData("  ")]
+    [InlineData(" \u2013 ")]
     public void Commit_DataFileWithANumberInItsName_PrintsNoNumber(string separator)
     {
         var name = string.Join(separator, Iban.Chunk(4).Select(part => new string(part)));

@@ -83,7 +83,8 @@ content=$(added | LC_ALL=C awk '
       "ST=25 SV=28 TL=23 TN=24 TR=26 UA=29 VA=22 VG=24 XK=20 YE=30", list, " ")
     for (i = 1; i <= n; i++) size[substr(list[i], 1, 2)] = substr(list[i], 4) + 0
   }
-  # No-break and other wide spaces, as text copied from a page or a PDF holds, count as a space.
+  # U+00A0 and U+2000 to U+202F count as a space: the no-break and other wide spaces that text copied
+  # from a page or a PDF holds, and the dashes and other marks in the same block.
   { gsub(/\302\240|\342\200[\200-\257]/, " ") }
   /^diff --git/ { header = 1; if (iban($0)) print "(a file name): holds a real IBAN"; next }
   header && /^\+\+\+ / { file = substr($0, 7); sub(/\t$/, "", file); next }
@@ -105,10 +106,11 @@ content=$(added | LC_ALL=C awk '
     if (quoted >= 8 || (dated && gsub(/[,;]/, "&", line) >= 8)) print file ": a row of a data file"
   }') || fail "the content"
 
-# A long number in a file name is masked, also when grouped, so no account number is printed.
+# A long number in a file name is masked, also when grouped, so no account number is printed. The
+# rest of a name stays as it is on disk.
 wide=$'\xc2\xa0|\xe2\x80[\x80-\xaf]'
 found=$(printf '%s\n' "$unlisted" "$binary" "$content" |
-  LC_ALL=C sed -E "/^$/d; s/$wide/ /g; s/[0-9]([ ._-]?[0-9]){8,}/#########/g" | sort -u) || fail "the report"
+  LC_ALL=C sed -E "/^$/d; s/[0-9](([ ._-]|$wide)*[0-9]){8,}/#########/g" | sort -u) || fail "the report"
 [ -z "$found" ] && exit 0
 {
   echo 'STOPPED: this looks like bank data.'
