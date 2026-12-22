@@ -10,58 +10,67 @@
         Background="{StaticResource Bg}"
         Foreground="{StaticResource Ink}">
 
-  <Grid ColumnDefinitions="200,*">
-    <Border Background="{StaticResource Surface}"
-            BorderBrush="{StaticResource Line}"
-            BorderThickness="0,0,1,0"
-            Padding="8,12">
-      <DockPanel>
-        <TextBlock DockPanel.Dock="Top" Margin="12,4,12,12" FontSize="18" FontWeight="Bold" Text="NetWorth" />
-        <ListBox x:Name="Navigation"
-                 Background="Transparent"
-                 ItemsSource="{Binding Screens}"
-                 SelectedItem="{Binding Selected}"
-                 AutomationProperties.Name="{Binding Texts.Screens}">
-          <ListBox.ItemTemplate>
-            <DataTemplate x:DataType="local:NavigationItem">
-              <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
-            </DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
-      </DockPanel>
-    </Border>
+  <DockPanel>
+    <Menu DockPanel.Dock="Top">
+      <MenuItem Header="{Binding Texts.DataMenu}">
+        <MenuItem x:Name="MakeBackupItem" Header="{Binding Texts.MakeBackup}" Click="MakeBackupClick" />
+        <MenuItem x:Name="RestoreBackupItem" Header="{Binding Texts.RestoreBackup}" Click="RestoreBackupClick" />
+      </MenuItem>
+    </Menu>
 
-    <DockPanel Grid.Column="1">
-      <Border DockPanel.Dock="Top"
-              Background="{StaticResource Surface}"
+    <Grid ColumnDefinitions="200,*">
+      <Border Background="{StaticResource Surface}"
               BorderBrush="{StaticResource Line}"
-              BorderThickness="0,0,0,1"
-              Padding="12,8">
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-          <Label VerticalAlignment="Center"
-                 Foreground="{StaticResource Muted}"
-                 Content="{Binding Texts.Language}"
-                 Target="LanguageBox" />
-          <ComboBox x:Name="LanguageBox"
-                    MinHeight="44" MinWidth="144"
-                    ItemsSource="{Binding LanguageNames}"
-                    SelectedIndex="{Binding LanguageIndex}"
-                    AutomationProperties.Name="{Binding Texts.Language}" />
-        </StackPanel>
+              BorderThickness="0,0,1,0"
+              Padding="8,12">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Top" Margin="12,4,12,12" FontSize="18" FontWeight="Bold" Text="NetWorth" />
+          <ListBox x:Name="Navigation"
+                   Background="Transparent"
+                   ItemsSource="{Binding Screens}"
+                   SelectedItem="{Binding Selected}"
+                   AutomationProperties.Name="{Binding Texts.Screens}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="local:NavigationItem">
+                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
       </Border>
 
-      <ScrollViewer>
-        <StackPanel Margin="16" Spacing="8">
-          <TextBlock x:Name="Heading"
-                     FontSize="16" FontWeight="SemiBold"
-                     AutomationProperties.HeadingLevel="1"
-                     Text="{Binding Selected.Title}" />
-          <TextBlock x:Name="Placeholder"
-                     Foreground="{StaticResource Muted}"
-                     TextWrapping="Wrap"
-                     Text="{Binding Texts.NotBuiltYet}" />
-        </StackPanel>
-      </ScrollViewer>
-    </DockPanel>
-  </Grid>
+      <DockPanel Grid.Column="1">
+        <Border DockPanel.Dock="Top"
+                Background="{StaticResource Surface}"
+                BorderBrush="{StaticResource Line}"
+                BorderThickness="0,0,0,1"
+                Padding="12,8">
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Label VerticalAlignment="Center"
+                   Foreground="{StaticResource Muted}"
+                   Content="{Binding Texts.Language}"
+                   Target="LanguageBox" />
+            <ComboBox x:Name="LanguageBox"
+                      MinHeight="44" MinWidth="144"
+                      ItemsSource="{Binding LanguageNames}"
+                      SelectedIndex="{Binding LanguageIndex}"
+                      AutomationProperties.Name="{Binding Texts.Language}" />
+          </StackPanel>
+        </Border>
+
+        <ScrollViewer>
+          <StackPanel Margin="16" Spacing="8">
+            <TextBlock x:Name="Heading"
+                       FontSize="16" FontWeight="SemiBold"
+                       AutomationProperties.HeadingLevel="1"
+                       Text="{Binding Selected.Title}" />
+            <TextBlock x:Name="Placeholder"
+                       Foreground="{StaticResource Muted}"
+                       TextWrapping="Wrap"
+                       Text="{Binding Texts.NotBuiltYet}" />
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
+    </Grid>
+  </DockPanel>
 </Window>

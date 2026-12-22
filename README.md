@@ -2,7 +2,7 @@
 
 A desktop app that shows the bank and investment accounts of a household in one place: what is there, where it goes and what changes. It runs on your own PC, in Dutch or English, and opens no network connection.
 
-This is the first step: the window with its navigation and the language switch. The screens are still empty.
+The window with its navigation and the language switch is there; the screens are still empty. The data lives in an encrypted database on this PC, and the Data menu makes and restores backups.
 
 ## Run it
 
@@ -11,6 +11,17 @@ You need the .NET 10 SDK on Windows.
 ```powershell
 dotnet run --project src/NetWorth.App
 ```
+
+## The database
+
+The data lives in `%LOCALAPPDATA%\NetWorth\data`, outside every repo: one encrypted database (`networth.db`) and two key files. The encryption is SQLite3MC (chacha20). The database key is 32 random bytes, wrapped twice:
+
+- `key.dpapi` is protected with the Windows sign-in of your account (DPAPI), so the app opens without a question.
+- `key.recovery` is protected with a recovery key on paper. The first start shows that key once: write it down and keep it off the PC. It opens the data when Windows cannot (a new PC, a reset), and it opens a backup on its own.
+
+The Data menu makes a backup, one encrypted file named with its date, into a folder you pick outside git and outside the folders STACK syncs, and restores one. A restore asks the recovery key and replaces the current database only after the backup copy is proven to open and pass its integrity check; a failure puts the old files back.
+
+The app runs on Windows only: the database key opens with the Windows sign-in, which has no equivalent elsewhere.
 
 ## Check it
 
@@ -31,7 +42,7 @@ No bank data goes into this repository:
 - The hooks in `.githooks` refuse a commit or push with a file that is not on that list (also after `git add -f`), a binary file, a line that looks like a data row, or an IBAN with right check digits. Made-up accounts start with `NL00`, which never passes that check.
 - A build turns the hooks on (`git config core.hooksPath .githooks`).
 - CI runs the same check over every commit of a pull request or push.
-- The app's `DataPath` refuses a path inside a git folder, for the database, backups and imports to come.
+- The app's `DataPath` refuses a path inside a git folder and a backup target inside a folder STACK syncs; the database, the backups and later the imports all go through it.
 
 It does **not** stop:
 
@@ -55,7 +66,7 @@ A run has one of two profiles: **fast** (data check and build) while the reposit
 
 ## Privacy
 
-Windows is told to send no crash report for the app: a report holds parts of the app's memory. The app remembers your language in `%LOCALAPPDATA%\NetWorth\language.txt`.
+Windows is told to send no crash report for the app: a report holds parts of the app's memory. The app remembers your language in `%LOCALAPPDATA%\NetWorth\language.txt`; the database and its key files live in `%LOCALAPPDATA%\NetWorth\data`.
 
 ## Decisions
 

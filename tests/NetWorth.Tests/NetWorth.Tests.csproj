@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\NetWorth.App\NetWorth.App.csproj" />
+    <ProjectReference Include="..\..\src\NetWorth.DAL\NetWorth.DAL.csproj" />
     <ProjectReference Include="..\..\src\NetWorth.Lib\NetWorth.Lib.csproj" />
   </ItemGroup>
 

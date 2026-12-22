@@ -23,7 +23,8 @@ public sealed class DataPathTests : IDisposable
     {
         Directory.CreateDirectory(_temp.PathTo("clone/.git"));
 
-        Assert.Throws<InvalidOperationException>(() => DataPath.OutsideGit(_temp.PathTo(path)));
+        var error = Assert.Throws<KnownErrorException>(() => DataPath.OutsideGit(_temp.PathTo(path)));
+        Assert.Equal(ErrorKind.InsideGitFolder, error.Kind);
     }
 
     [Fact]
@@ -31,7 +32,7 @@ public sealed class DataPathTests : IDisposable
     {
         _temp.Write("worktree/.git", "gitdir: elsewhere");
 
-        Assert.Throws<InvalidOperationException>(() => DataPath.OutsideGit(_temp.PathTo("worktree/export.csv")));
+        Assert.Throws<KnownErrorException>(() => DataPath.OutsideGit(_temp.PathTo("worktree/export.csv")));
     }
 
     [Fact]
@@ -41,9 +42,52 @@ public sealed class DataPathTests : IDisposable
         Directory.CreateDirectory(_temp.PathTo("clone/data"));
         Link(_temp.PathTo("link"), _temp.PathTo("clone/data"));
 
-        Assert.Throws<InvalidOperationException>(() => DataPath.OutsideGit(_temp.PathTo("link/networth.db")));
+        Assert.Throws<KnownErrorException>(() => DataPath.OutsideGit(_temp.PathTo("link/networth.db")));
         // The link goes first: removing the whole folder with a junction in it fails on Windows.
         Directory.Delete(_temp.PathTo("link"));
+    }
+
+    [Fact]
+    public void OutsideStack_InsideASyncedFolder_Throws()
+    {
+        var folders = new[] { _temp.PathTo("stack-sync") };
+
+        var error = Assert.Throws<KnownErrorException>(() => DataPath.OutsideStack(_temp.PathTo("stack-sync/backups"), folders));
+        Assert.Equal(ErrorKind.InsideStackFolder, error.Kind);
+    }
+
+    [Fact]
+    public void OutsideStack_BesideASyncedFolder_AllowsIt()
+    {
+        var folders = new[] { _temp.PathTo("stack-sync") };
+
+        Assert.Equal(_temp.PathTo("stack-sync2/backups"), DataPath.OutsideStack(_temp.PathTo("stack-sync2/backups"), folders));
+    }
+
+    [Fact]
+    public void OutsideStack_ThroughALinkIntoASyncedFolder_Throws()
+    {
+        Directory.CreateDirectory(_temp.PathTo("stack-sync"));
+        Link(_temp.PathTo("link"), _temp.PathTo("stack-sync"));
+
+        var error = Assert.Throws<KnownErrorException>(() => DataPath.OutsideStack(_temp.PathTo("link/backups"), new[] { _temp.PathTo("stack-sync") }));
+        Assert.Equal(ErrorKind.InsideStackFolder, error.Kind);
+        // The configured folder reached through a link is resolved too.
+        var throughLink = Assert.Throws<KnownErrorException>(() => DataPath.OutsideStack(_temp.PathTo("stack-sync/backups"), new[] { _temp.PathTo("link") }));
+        Assert.Equal(ErrorKind.InsideStackFolder, throughLink.Kind);
+        // The link goes first: removing the whole folder with a junction in it fails on Windows.
+        Directory.Delete(_temp.PathTo("link"));
+    }
+
+    [Fact]
+    public void StackFoldersFromConfig_ReadsTheLocalPaths()
+    {
+        var folders = DataPath.StackFoldersFromConfig(
+            ["0\\Folders\\abc\\localPath=C:/[ STACK ]/one/", "1\\Folders\\def\\localPath=D:/two", "paused=false"]).ToList();
+
+        Assert.Equal(2, folders.Count);
+        Assert.EndsWith("one", folders[0]);
+        Assert.EndsWith("two", folders[1]);
     }
 
     // A junction on Windows: unlike a symbolic link, it needs no extra right.
