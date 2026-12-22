@@ -19,7 +19,7 @@ Source: the design of 2026-12-22 and the owner's answers. Only the owner's decis
 **Alternatives**
 - **Native AOT (chosen):** 0.18 s start, 105 MB memory, 16 MB zip.
 - ReadyToRun: 0.79 s, 163 MB, 60 MB; one build setting, and it also works for Linux later.
-- Normal build: 1.78 s, 179 MB, 50 MB; it needs the .NET runtime installed.
+- Normal build: 1.78 s, 179 MB, 50 MB; the .NET runtime is included.
 
 (Measured on the owner's PC on 2026-12-22, 8 starts, median.)
 
