@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using NetWorth.DAL;
+using NetWorth.Lib;
 
 namespace NetWorth.Tests;
 
@@ -145,8 +146,9 @@ public sealed class SchemaTests : IDisposable
             set.ExecuteNonQuery();
         }
 
-        var error = Assert.Throws<InvalidOperationException>(() => Schema.Apply(connection));
+        var error = Assert.Throws<KnownErrorException>(() => Schema.Apply(connection));
 
+        Assert.Equal(ErrorKind.DatabaseNewerThanApp, error.Kind);
         Assert.Equal("This database was made by a newer version of NetWorth. Update the app.", error.Message);
         Assert.Equal(2, ReadVersion(connection));
     }

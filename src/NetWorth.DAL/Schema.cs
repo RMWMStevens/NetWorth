@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Data.Sqlite;
+using NetWorth.Lib;
 
 namespace NetWorth.DAL;
 
@@ -33,7 +34,7 @@ internal static class Schema
 
         if (ran > scripts.Count)
         {
-            throw new InvalidOperationException("This database was made by a newer version of NetWorth. Update the app.");
+            throw new KnownErrorException(ErrorKind.DatabaseNewerThanApp, "This database was made by a newer version of NetWorth. Update the app.");
         }
 
         using var transaction = connection.BeginTransaction();
