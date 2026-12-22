@@ -1,4 +1,5 @@
 using System.Globalization;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
@@ -123,11 +124,22 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
-    public void DataMenu_AndItsItems_AreAtLeast44PixelsHigh()
+    public void DataMenu_AndItsItems_AreAtLeast44PixelsHighAndReadable()
     {
-        var window = Show(Language.English);
+        // A vault-backed window: without one the menu items are disabled, and disabled text is
+        // drawn in the theme's disabled colour, which WCAG exempts.
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        vault.Create(RecoveryKey.Generate());
+        using var session = vault.OpenWithWindowsKey();
+        var window = new MainWindow(session, vault, Language.English);
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
         var data = window.GetVisualDescendants().OfType<MenuItem>().Single(item => Equals(item.Header, "Data"));
         Assert.True(data.Bounds.Height >= 44, $"Data is {data.Bounds.Height} high");
+        var header = TextOf(data);
+        AssertReadable(header, DrawnBehind(header));
 
         data.IsSubMenuOpen = true;
         Dispatcher.UIThread.RunJobs();
@@ -137,7 +149,13 @@ public class MainWindowTests
         foreach (var item in items)
         {
             Assert.True(item.Bounds.Height >= 44, $"'{item.Header}' is {item.Bounds.Height} high");
+            var text = TextOf(item);
+            AssertReadable(text, DrawnBehind(text));
         }
+
+        data.IsSubMenuOpen = false;
+        window.Close();
+        Dispatcher.UIThread.RunJobs();
     }
 
     [AvaloniaFact]
@@ -163,6 +181,33 @@ public class MainWindowTests
         var ratio = ColorTests.Ratio(Over(text.Foreground, background), background);
         Assert.True(ratio >= 4.5, $"'{text.Text}' on {background} is {ratio:0.00}:1");
     }
+
+    // The header text, not the input-gesture text the theme's template also holds.
+    private static TextBlock TextOf(MenuItem item) =>
+        item.GetVisualDescendants().OfType<TextBlock>().Single(text => Equals(text.Text, item.Header as string));
+
+    // The colour drawn behind a text: the backgrounds of its ancestors, composited from the top of
+    // its tree down. A popup hangs outside the window tree, so black is the base there; an opaque
+    // background covers it.
+    private static Color DrawnBehind(Visual text)
+    {
+        var color = Colors.Black;
+        foreach (var ancestor in text.GetVisualAncestors().Reverse())
+        {
+            color = BackgroundOf(ancestor) is { } brush ? Over(brush, color) : color;
+        }
+
+        return color;
+    }
+
+    private static IBrush? BackgroundOf(Visual visual) => visual switch
+    {
+        Border border => border.Background,
+        Panel panel => panel.Background,
+        ContentPresenter presenter => presenter.Background,
+        TemplatedControl control => control.Background,
+        _ => null,
+    };
 
     // The colour that shows when a brush, maybe see-through, is drawn over another colour.
     private static Color Over(IBrush? brush, Color below)
