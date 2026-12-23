@@ -68,7 +68,7 @@ A run has one of two profiles: **fast** (data check and build) while the reposit
 
 ## Wiki
 
-The wiki on GitHub is generated from `README.md` and `docs/`: every push to `main` that changes them rebuilds it, and a page edited by hand in the wiki is overwritten on the next run. Change the docs, not the wiki. The tests of the script that makes it: `python .github/scripts/tests/test-wiki-from-docs.py`.
+The wiki on GitHub is generated from `README.md` and `docs/`: every push to `main` that changes them rebuilds it. On the next run, a page edited by hand in the wiki is overwritten and a page added there is deleted. Change the docs, not the wiki. The tests of the script that makes it: `python .github/scripts/tests/test-wiki-from-docs.py`.
 
 ## No network
 
