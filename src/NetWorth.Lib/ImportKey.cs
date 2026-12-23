@@ -7,8 +7,9 @@ namespace NetWorth.Lib;
 /// <summary>
 /// The dedup key: IBAN + currency + Volgnr, and without Volgnr a hash of the content plus a counter
 /// for equal rows. The counter counts within one file, in row order, so importing a month, its year
-/// and both again gives the same database. The hash covers only what the account's level saves, so
-/// a re-import at the same level finds the same content.
+/// and both again gives the same database. The fallback key covers only what every level saves, so
+/// a level change keeps the keys of the rows already stored. The content hash covers what the
+/// account's level saves, so a re-import at the same level finds the same content.
 /// </summary>
 public static class ImportKey
 {
@@ -26,9 +27,10 @@ public static class ImportKey
             }
             else
             {
-                counters.TryGetValue(hash, out var count);
-                counters[hash] = count + 1;
-                key = string.Create(CultureInfo.InvariantCulture, $"H:{hash}#{count + 1}");
+                var fallback = SavedFieldsHashOf(row);
+                counters.TryGetValue(fallback, out var count);
+                counters[fallback] = count + 1;
+                key = string.Create(CultureInfo.InvariantCulture, $"H:{fallback}#{count + 1}");
             }
 
             keyed.Add(new KeyedRow(row, key, hash));
@@ -37,24 +39,30 @@ public static class ImportKey
         return keyed;
     }
 
-    private static string ContentHashOf(RabobankRow row, AccountLevel level)
-    {
-        var parts = new List<string>
-        {
-            row.BookingDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            row.ValueDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "",
-            row.AmountCents.ToString(CultureInfo.InvariantCulture),
-            row.BalanceAfterCents?.ToString(CultureInfo.InvariantCulture) ?? "",
-        };
-        if (level == AccountLevel.Everything)
-        {
-            parts.Add(row.CounterpartyIban ?? "");
-            parts.Add(row.CounterpartyName ?? "");
-            parts.Add(row.CreditorId ?? "");
-            parts.Add(row.Description ?? "");
-        }
+    /// <summary>The hash of what every level saves: the dates, the amount and the balance after.</summary>
+    public static string SavedFieldsHashOf(RabobankRow row) => HashOf(
+        row.BookingDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        row.ValueDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "",
+        row.AmountCents.ToString(CultureInfo.InvariantCulture),
+        row.BalanceAfterCents?.ToString(CultureInfo.InvariantCulture) ?? "");
 
-        // Length-prefixed, so fields cannot shift into each other.
+    /// <summary>The hash of what the level saves. Below Everything that is what every level saves.</summary>
+    public static string ContentHashOf(RabobankRow row, AccountLevel level) =>
+        level == AccountLevel.Everything
+            ? HashOf(
+                row.BookingDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                row.ValueDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "",
+                row.AmountCents.ToString(CultureInfo.InvariantCulture),
+                row.BalanceAfterCents?.ToString(CultureInfo.InvariantCulture) ?? "",
+                row.CounterpartyIban ?? "",
+                row.CounterpartyName ?? "",
+                row.CreditorId ?? "",
+                row.Description ?? "")
+            : SavedFieldsHashOf(row);
+
+    // Length-prefixed, so fields cannot shift into each other.
+    private static string HashOf(params string[] parts)
+    {
         var joined = string.Concat(parts.Select(part => part.Length.ToString(CultureInfo.InvariantCulture) + ":" + part));
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(joined)));
     }

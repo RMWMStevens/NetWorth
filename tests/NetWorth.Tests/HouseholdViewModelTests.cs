@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using NetWorth.App;
 using NetWorth.DAL;
 using NetWorth.Lib;
@@ -35,15 +36,35 @@ public sealed class HouseholdViewModelTests : IDisposable
 
     private HouseholdViewModel NewModel() => new(() => Session, () => _texts);
 
-    private long ImportRabobank(AccountLevel level = AccountLevel.Everything)
+    private string CopyOf(string name)
     {
-        var path = _temp.PathTo("rabobank.csv");
-        File.Copy(TestFiles.PathOf("rabobank.csv"), path);
+        var path = _temp.PathTo(name);
+        File.Copy(TestFiles.PathOf(name), path);
+        return path;
+    }
+
+    // The same export without the Volgnr values, so the fallback key is used.
+    private string CopyWithoutVolgnr()
+    {
+        var path = _temp.PathTo("rabobank-no-volgnr.csv");
+        var text = File.ReadAllText(TestFiles.PathOf("rabobank.csv"));
+        File.WriteAllText(path, Regex.Replace(text, "\"RABONL2U\",\"[^\"]*\",", "\"RABONL2U\",\"\","));
+        return path;
+    }
+
+    private string ImportFile(string path, AccountLevel level = AccountLevel.Everything)
+    {
         var choices = new Dictionary<AccountKey, NewAccountChoice>
         {
             [new AccountKey("NL00TEST0000000001", "EUR")] = new(AccountOwner.Me, level),
         };
         new RabobankImporter().ImportFile(Session, path, choices);
+        return path;
+    }
+
+    private long ImportRabobank(AccountLevel level = AccountLevel.Everything)
+    {
+        ImportFile(CopyOf("rabobank.csv"), level);
         return Session.FindAccount("NL00TEST0000000001", "EUR")!.Id;
     }
 
@@ -116,6 +137,90 @@ public sealed class HouseholdViewModelTests : IDisposable
         var balance = Assert.Single(Session.ListMonthlyBalances(id));
         Assert.Equal("2026-01", balance.Month);
         Assert.Equal(82575, balance.BalanceCents);
+    }
+
+    [Fact]
+    public void Save_StricterLevel_ThenTheSameFileAgain_SkipsEveryRow()
+    {
+        var path = ImportFile(CopyOf("rabobank.csv"));
+        var id = Session.FindAccount("NL00TEST0000000001", "EUR")!.Id;
+        var model = NewModel();
+        model.Refresh();
+        model.Selected = model.Accounts[0];
+        model.LevelIndex = (int)AccountLevel.AmountsAndCategories;
+        model.Save();
+        Assert.Null(model.Error);
+
+        var report = new RabobankImporter().ImportFile(Session, path, new Dictionary<AccountKey, NewAccountChoice>());
+
+        Assert.False(report.Stopped);
+        var account = Assert.Single(report.Accounts);
+        Assert.Equal(0, account.Imported);
+        Assert.Equal(5, account.AlreadyThere);
+        Assert.Equal(5, Session.ListTransactions(id).Count);
+    }
+
+    [Fact]
+    public void Save_StricterLevelWithoutVolgnr_ThenTheSameFileAgain_SkipsEveryRow()
+    {
+        var path = ImportFile(CopyWithoutVolgnr());
+        var id = Session.FindAccount("NL00TEST0000000001", "EUR")!.Id;
+        var model = NewModel();
+        model.Refresh();
+        model.Selected = model.Accounts[0];
+        model.LevelIndex = (int)AccountLevel.AmountsAndCategories;
+        model.Save();
+        Assert.Null(model.Error);
+
+        var report = new RabobankImporter().ImportFile(Session, path, new Dictionary<AccountKey, NewAccountChoice>());
+
+        Assert.False(report.Stopped);
+        var account = Assert.Single(report.Accounts);
+        Assert.Equal(0, account.Imported);
+        Assert.Equal(5, account.AlreadyThere);
+        Assert.Equal(5, Session.ListTransactions(id).Count);
+    }
+
+    [Fact]
+    public void Save_WiderLevel_ThenTheSameFileAgain_FillsInTheDetails()
+    {
+        var path = ImportFile(CopyOf("rabobank.csv"), AccountLevel.AmountsAndCategories);
+        var id = Session.FindAccount("NL00TEST0000000001", "EUR")!.Id;
+        var model = NewModel();
+        model.Refresh();
+        model.Selected = model.Accounts[0];
+        model.LevelIndex = (int)AccountLevel.Everything;
+        model.Save();
+        Assert.Null(model.Error);
+
+        var report = new RabobankImporter().ImportFile(Session, path, new Dictionary<AccountKey, NewAccountChoice>());
+
+        Assert.False(report.Stopped);
+        var account = Assert.Single(report.Accounts);
+        Assert.Equal(5, account.Imported);
+        Assert.Equal(0, account.AlreadyThere);
+        Assert.All(Session.ListTransactions(id), transaction => Assert.NotNull(transaction.Description));
+    }
+
+    [Fact]
+    public void Save_WiderLevelWithoutVolgnr_ThenTheSameFileAgain_FillsInTheDetails()
+    {
+        var path = ImportFile(CopyWithoutVolgnr(), AccountLevel.AmountsAndCategories);
+        var id = Session.FindAccount("NL00TEST0000000001", "EUR")!.Id;
+        var model = NewModel();
+        model.Refresh();
+        model.Selected = model.Accounts[0];
+        model.LevelIndex = (int)AccountLevel.Everything;
+        model.Save();
+        Assert.Null(model.Error);
+
+        var report = new RabobankImporter().ImportFile(Session, path, new Dictionary<AccountKey, NewAccountChoice>());
+
+        Assert.False(report.Stopped);
+        var account = Assert.Single(report.Accounts);
+        Assert.Equal(5, account.Imported);
+        Assert.Equal(0, account.AlreadyThere);
+        Assert.All(Session.ListTransactions(id), transaction => Assert.NotNull(transaction.Description));
     }
 
     [Fact]

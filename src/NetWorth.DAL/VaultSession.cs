@@ -154,6 +154,30 @@ public sealed class VaultSession : IDisposable
         command.ExecuteNonQuery();
     }
 
+    /// <summary>Stores the content hash of a payment again, after a stricter level changed what it saves.</summary>
+    public void UpdateContentHash(long id, string contentHash)
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = "UPDATE Transactions SET ContentHash = $hash WHERE Id = $id";
+        command.Parameters.AddWithValue("$hash", contentHash);
+        command.Parameters.AddWithValue("$id", id);
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>Fills in the fields a wider level saves again, with the new content hash.</summary>
+    public void FillInDetails(Transaction transaction)
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = "UPDATE Transactions SET ContentHash = $hash, CounterpartyIban = $counterpartyIban, CounterpartyName = $counterpartyName, CreditorId = $creditorId, Description = $description WHERE Id = $id";
+        command.Parameters.AddWithValue("$hash", transaction.ContentHash);
+        command.Parameters.AddWithValue("$counterpartyIban", transaction.CounterpartyIban is { } counterpartyIban ? counterpartyIban : DBNull.Value);
+        command.Parameters.AddWithValue("$counterpartyName", transaction.CounterpartyName is { } counterpartyName ? counterpartyName : DBNull.Value);
+        command.Parameters.AddWithValue("$creditorId", transaction.CreditorId is { } creditorId ? creditorId : DBNull.Value);
+        command.Parameters.AddWithValue("$description", transaction.Description is { } description ? description : DBNull.Value);
+        command.Parameters.AddWithValue("$id", transaction.Id);
+        command.ExecuteNonQuery();
+    }
+
     /// <summary>Deletes every payment of an account, for the level that saves no payments.</summary>
     public void DeleteTransactions(long accountId)
     {

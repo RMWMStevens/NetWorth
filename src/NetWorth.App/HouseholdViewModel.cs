@@ -152,6 +152,7 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
                 else
                 {
                     session.ClearHiddenDetails(account.Id);
+                    RehashSavedRows(session, account, newLevel);
                 }
             }
 
@@ -176,6 +177,31 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
         Changed(nameof(LevelNames));
         Changed(nameof(Accounts));
         UpdateNote();
+    }
+
+    // A stricter level saves less, so the stored content hash is recomputed from what is left: a
+    // re-import at this level then finds the same content, and the hash of the hidden texts does
+    // not stay in the database.
+    private static void RehashSavedRows(VaultSession session, Account account, AccountLevel level)
+    {
+        foreach (var transaction in session.ListTransactions(account.Id))
+        {
+            var row = new RabobankRow
+            {
+                Iban = account.Iban,
+                Currency = account.Currency,
+                Volgnr = transaction.Volgnr,
+                BookingDate = transaction.BookingDate,
+                ValueDate = transaction.ValueDate,
+                AmountCents = transaction.AmountCents,
+                BalanceAfterCents = transaction.BalanceAfterCents,
+                CounterpartyIban = transaction.CounterpartyIban,
+                CounterpartyName = transaction.CounterpartyName,
+                CreditorId = transaction.CreditorId,
+                Description = transaction.Description,
+            };
+            session.UpdateContentHash(transaction.Id, ImportKey.ContentHashOf(row, level));
+        }
     }
 
     // One balance per month before the payments go: the balance after the last row of that month

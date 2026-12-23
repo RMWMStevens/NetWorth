@@ -7,7 +7,8 @@ namespace NetWorth.App;
 /// <summary>
 /// Imports one Rabobank CSV file into the open database, all or nothing. The reader, the keys and
 /// the balance check are pure functions in NetWorth.Lib; this class composes them with the session.
-/// A row whose key is already there with other content stops the whole file.
+/// A row whose key is already there with other content stops the whole file, unless it was saved at
+/// a stricter level and the wider level fills in what it saves again.
 /// </summary>
 internal sealed class RabobankImporter
 {
@@ -63,6 +64,17 @@ internal sealed class RabobankImporter
                 else if (existing.ContentHash == item.ContentHash)
                 {
                     accountReport.AlreadyThere++;
+                }
+                else if (account.Level == AccountLevel.Everything
+                    && existing.ContentHash == ImportKey.ContentHashOf(item.Row, AccountLevel.AmountsAndCategories))
+                {
+                    // The row was saved at the stricter level Amounts and categories, and the wider
+                    // level fills in what it saves again. The level that saves no payments leaves no
+                    // stored row, so Amounts and categories is the only lower level this can come from.
+                    var filled = ToTransaction(account.Id, item, account.Level);
+                    filled.Id = existing.Id;
+                    session.FillInDetails(filled);
+                    accountReport.Imported++;
                 }
                 else
                 {
