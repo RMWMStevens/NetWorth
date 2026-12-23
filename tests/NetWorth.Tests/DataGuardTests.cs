@@ -162,10 +162,14 @@ public sealed class DataGuardTests : IClassFixture<GuardRepository>
     [Fact]
     public void Commit_NamedTestCsvsWithMadeUpRows_Pass()
     {
-        foreach (var name in new[] { "rabobank.csv", "trade-republic.csv" })
+        foreach (var name in new[]
+                 {
+                     "rabobank.csv", "trade-republic.csv", "rabobank-english.csv",
+                     "rabobank-windows-1252.csv", "rabobank-two-accounts.csv", "rabobank-lone-quote.csv",
+                 })
         {
             var path = Path.Combine(OfflineTests.RepositoryRoot(), "tests", "NetWorth.Tests", "TestData", name);
-            _repository.Add($"tests/NetWorth.Tests/TestData/{name}", File.ReadAllText(path));
+            _repository.AddBytes($"tests/NetWorth.Tests/TestData/{name}", File.ReadAllBytes(path));
         }
 
         var (exitCode, output) = _repository.Git("commit", "--quiet", "--message=Add");

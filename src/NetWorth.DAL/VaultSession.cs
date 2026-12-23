@@ -1,25 +1,40 @@
+using System.Globalization;
 using Microsoft.Data.Sqlite;
+using NetWorth.Lib;
 
 namespace NetWorth.DAL;
 
 /// <summary>
 /// An open database: the connection <see cref="Vault"/> opened and keyed, and the queries the app
 /// runs on it. All SQL stays in NetWorth.DAL and every value goes in as a parameter, so a quote in
-/// a value needs no escaping.
+/// a value needs no escaping. Dates go as text (yyyy-MM-dd) and amounts as whole cents.
 /// </summary>
 public sealed class VaultSession : IDisposable
 {
     private readonly SqliteConnection _connection;
+    private SqliteTransaction? _transaction;
 
     internal VaultSession(SqliteConnection connection) => _connection = connection;
 
     /// <summary>The connection, for the vault's own commands (the backup copy, the integrity check).</summary>
     internal SqliteConnection Connection => _connection;
 
+    /// <summary>Starts one atomic unit of work. Dispose without <see cref="SessionTransaction.Commit"/> rolls back.</summary>
+    public SessionTransaction BeginTransaction()
+    {
+        if (_transaction is not null)
+        {
+            throw new InvalidOperationException("A transaction is already open on this session.");
+        }
+
+        _transaction = _connection.BeginTransaction();
+        return new SessionTransaction(this);
+    }
+
     /// <summary>Adds one small fact about the database. The tests also use the table as canary rows.</summary>
     public void AddMetaValue(MetaValue value)
     {
-        using var command = _connection.CreateCommand();
+        using var command = Command();
         command.CommandText = "INSERT INTO MetaValues (Key, Value) VALUES ($key, $value)";
         command.Parameters.AddWithValue("$key", value.Key);
         command.Parameters.AddWithValue("$value", value.Value);
@@ -29,13 +44,229 @@ public sealed class VaultSession : IDisposable
     /// <summary>Finds one small fact by its key, or null when it is not there.</summary>
     public MetaValue? FindMetaValue(string key)
     {
-        using var command = _connection.CreateCommand();
+        using var command = Command();
         command.CommandText = "SELECT Key, Value FROM MetaValues WHERE Key = $key";
         command.Parameters.AddWithValue("$key", key);
         using var reader = command.ExecuteReader();
         return reader.Read() ? new MetaValue { Key = reader.GetString(0), Value = reader.GetString(1) } : null;
     }
 
+    /// <summary>Finds an account by its IBAN and currency, or null when it is not there yet.</summary>
+    public Account? FindAccount(string iban, string currency)
+    {
+        using var command = Command();
+        command.CommandText = "SELECT Id, Iban, Currency, Owner, Level FROM Accounts WHERE Iban = $iban AND Currency = $currency";
+        command.Parameters.AddWithValue("$iban", iban);
+        command.Parameters.AddWithValue("$currency", currency);
+        using var reader = command.ExecuteReader();
+        return reader.Read() ? ReadAccount(reader) : null;
+    }
+
+    /// <summary>Adds an account and sets its <see cref="Account.Id"/>.</summary>
+    public void AddAccount(Account account)
+    {
+        using var command = Command();
+        command.CommandText = "INSERT INTO Accounts (Iban, Currency, Owner, Level) VALUES ($iban, $currency, $owner, $level)";
+        command.Parameters.AddWithValue("$iban", account.Iban);
+        command.Parameters.AddWithValue("$currency", account.Currency);
+        command.Parameters.AddWithValue("$owner", (long)account.Owner);
+        command.Parameters.AddWithValue("$level", (long)account.Level);
+        command.ExecuteNonQuery();
+        account.Id = ReadLastId();
+    }
+
+    /// <summary>Every account, ordered by IBAN and currency.</summary>
+    public IReadOnlyList<Account> ListAccounts()
+    {
+        using var command = Command();
+        command.CommandText = "SELECT Id, Iban, Currency, Owner, Level FROM Accounts ORDER BY Iban, Currency";
+        using var reader = command.ExecuteReader();
+        var accounts = new List<Account>();
+        while (reader.Read())
+        {
+            accounts.Add(ReadAccount(reader));
+        }
+
+        return accounts;
+    }
+
+    /// <summary>Saves the owner and the level of an account. Deleting what a stricter level hides is separate.</summary>
+    public void UpdateAccount(Account account)
+    {
+        using var command = Command();
+        command.CommandText = "UPDATE Accounts SET Owner = $owner, Level = $level WHERE Id = $id";
+        command.Parameters.AddWithValue("$owner", (long)account.Owner);
+        command.Parameters.AddWithValue("$level", (long)account.Level);
+        command.Parameters.AddWithValue("$id", account.Id);
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>Finds a payment by its dedup key within an account, or null when it is not there.</summary>
+    public Transaction? FindTransaction(long accountId, string dedupKey)
+    {
+        using var command = Command();
+        command.CommandText = $"SELECT {TransactionColumns} FROM Transactions WHERE AccountId = $accountId AND DedupKey = $key";
+        command.Parameters.AddWithValue("$accountId", accountId);
+        command.Parameters.AddWithValue("$key", dedupKey);
+        using var reader = command.ExecuteReader();
+        return reader.Read() ? ReadTransaction(reader) : null;
+    }
+
+    /// <summary>Adds a payment. The unique key on (AccountId, DedupKey) refuses a second one.</summary>
+    public void AddTransaction(Transaction transaction)
+    {
+        using var command = Command();
+        command.CommandText = "INSERT INTO Transactions (AccountId, DedupKey, ContentHash, BookingDate, ValueDate, AmountCents, BalanceAfterCents, Volgnr, CounterpartyIban, CounterpartyName, CreditorId, Description) " +
+            "VALUES ($accountId, $key, $hash, $bookingDate, $valueDate, $amount, $balance, $volgnr, $counterpartyIban, $counterpartyName, $creditorId, $description)";
+        command.Parameters.AddWithValue("$accountId", transaction.AccountId);
+        command.Parameters.AddWithValue("$key", transaction.DedupKey);
+        command.Parameters.AddWithValue("$hash", transaction.ContentHash);
+        command.Parameters.AddWithValue("$bookingDate", TextOf(transaction.BookingDate));
+        command.Parameters.AddWithValue("$valueDate", transaction.ValueDate is { } valueDate ? TextOf(valueDate) : DBNull.Value);
+        command.Parameters.AddWithValue("$amount", transaction.AmountCents);
+        command.Parameters.AddWithValue("$balance", transaction.BalanceAfterCents is { } balance ? balance : DBNull.Value);
+        command.Parameters.AddWithValue("$volgnr", transaction.Volgnr is { } volgnr ? volgnr : DBNull.Value);
+        command.Parameters.AddWithValue("$counterpartyIban", transaction.CounterpartyIban is { } counterpartyIban ? counterpartyIban : DBNull.Value);
+        command.Parameters.AddWithValue("$counterpartyName", transaction.CounterpartyName is { } counterpartyName ? counterpartyName : DBNull.Value);
+        command.Parameters.AddWithValue("$creditorId", transaction.CreditorId is { } creditorId ? creditorId : DBNull.Value);
+        command.Parameters.AddWithValue("$description", transaction.Description is { } description ? description : DBNull.Value);
+        command.ExecuteNonQuery();
+        transaction.Id = ReadLastId();
+    }
+
+    /// <summary>Every payment of an account, in insertion order.</summary>
+    public IReadOnlyList<Transaction> ListTransactions(long accountId)
+    {
+        using var command = Command();
+        command.CommandText = $"SELECT {TransactionColumns} FROM Transactions WHERE AccountId = $accountId ORDER BY Id";
+        command.Parameters.AddWithValue("$accountId", accountId);
+        using var reader = command.ExecuteReader();
+        var transactions = new List<Transaction>();
+        while (reader.Read())
+        {
+            transactions.Add(ReadTransaction(reader));
+        }
+
+        return transactions;
+    }
+
+    /// <summary>Empties the fields that the level Amounts and categories hides.</summary>
+    public void ClearHiddenDetails(long accountId)
+    {
+        using var command = Command();
+        command.CommandText = "UPDATE Transactions SET CounterpartyIban = NULL, CounterpartyName = NULL, CreditorId = NULL, Description = NULL WHERE AccountId = $accountId";
+        command.Parameters.AddWithValue("$accountId", accountId);
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>Deletes every payment of an account, for the level that saves no payments.</summary>
+    public void DeleteTransactions(long accountId)
+    {
+        using var command = Command();
+        command.CommandText = "DELETE FROM Transactions WHERE AccountId = $accountId";
+        command.Parameters.AddWithValue("$accountId", accountId);
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>
+    /// Saves the balance of a month. When the month is already there, the row with the later date
+    /// wins, so importing an overlap cannot move a balance back to an earlier row.
+    /// </summary>
+    public void SetMonthlyBalance(MonthlyBalance balance)
+    {
+        using var command = Command();
+        command.CommandText = "INSERT INTO MonthlyBalances (AccountId, Month, BalanceDate, BalanceCents) VALUES ($accountId, $month, $date, $cents) " +
+            "ON CONFLICT (AccountId, Month) DO UPDATE SET BalanceDate = excluded.BalanceDate, BalanceCents = excluded.BalanceCents " +
+            "WHERE excluded.BalanceDate >= MonthlyBalances.BalanceDate";
+        command.Parameters.AddWithValue("$accountId", balance.AccountId);
+        command.Parameters.AddWithValue("$month", balance.Month);
+        command.Parameters.AddWithValue("$date", TextOf(balance.BalanceDate));
+        command.Parameters.AddWithValue("$cents", balance.BalanceCents);
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>The saved monthly balances of an account, ordered by month.</summary>
+    public IReadOnlyList<MonthlyBalance> ListMonthlyBalances(long accountId)
+    {
+        using var command = Command();
+        command.CommandText = "SELECT AccountId, Month, BalanceDate, BalanceCents FROM MonthlyBalances WHERE AccountId = $accountId ORDER BY Month";
+        command.Parameters.AddWithValue("$accountId", accountId);
+        using var reader = command.ExecuteReader();
+        var balances = new List<MonthlyBalance>();
+        while (reader.Read())
+        {
+            balances.Add(new MonthlyBalance
+            {
+                AccountId = reader.GetInt64(0),
+                Month = reader.GetString(1),
+                BalanceDate = DateOf(reader.GetString(2)),
+                BalanceCents = reader.GetInt64(3),
+            });
+        }
+
+        return balances;
+    }
+
     /// <summary>Closes the connection and releases the lock on the database file.</summary>
     public void Dispose() => _connection.Dispose();
+
+    private const string TransactionColumns = "Id, AccountId, DedupKey, ContentHash, BookingDate, ValueDate, AmountCents, BalanceAfterCents, Volgnr, CounterpartyIban, CounterpartyName, CreditorId, Description";
+
+    private SqliteCommand Command()
+    {
+        var command = _connection.CreateCommand();
+        command.Transaction = _transaction;
+        return command;
+    }
+
+    private long ReadLastId()
+    {
+        using var command = Command();
+        command.CommandText = "SELECT last_insert_rowid()";
+        return Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture);
+    }
+
+    internal void CommitTransaction()
+    {
+        _transaction!.Commit();
+        _transaction.Dispose();
+        _transaction = null;
+    }
+
+    internal void RollbackTransaction()
+    {
+        _transaction!.Rollback();
+        _transaction.Dispose();
+        _transaction = null;
+    }
+
+    private static Account ReadAccount(SqliteDataReader reader) => new()
+    {
+        Id = reader.GetInt64(0),
+        Iban = reader.GetString(1),
+        Currency = reader.GetString(2),
+        Owner = (AccountOwner)reader.GetInt64(3),
+        Level = (AccountLevel)reader.GetInt64(4),
+    };
+
+    private static Transaction ReadTransaction(SqliteDataReader reader) => new()
+    {
+        Id = reader.GetInt64(0),
+        AccountId = reader.GetInt64(1),
+        DedupKey = reader.GetString(2),
+        ContentHash = reader.GetString(3),
+        BookingDate = DateOf(reader.GetString(4)),
+        ValueDate = reader.IsDBNull(5) ? null : DateOf(reader.GetString(5)),
+        AmountCents = reader.GetInt64(6),
+        BalanceAfterCents = reader.IsDBNull(7) ? null : reader.GetInt64(7),
+        Volgnr = reader.IsDBNull(8) ? null : reader.GetString(8),
+        CounterpartyIban = reader.IsDBNull(9) ? null : reader.GetString(9),
+        CounterpartyName = reader.IsDBNull(10) ? null : reader.GetString(10),
+        CreditorId = reader.IsDBNull(11) ? null : reader.GetString(11),
+        Description = reader.IsDBNull(12) ? null : reader.GetString(12),
+    };
+
+    private static string TextOf(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private static DateOnly DateOf(string text) => DateOnly.ParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture);
 }

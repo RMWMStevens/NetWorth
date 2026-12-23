@@ -23,6 +23,7 @@ internal static class ErrorText
         ErrorKind.DatabaseNewerThanApp => texts.DatabaseNewerThanApp,
         ErrorKind.InsideGitFolder => texts.InsideGitFolder,
         ErrorKind.InsideStackFolder => texts.InsideStackFolder,
+        ErrorKind.NotARabobankCsv => texts.NotARabobankCsv,
         _ => Fallback(texts, error),
     };
 

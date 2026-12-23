@@ -2,7 +2,7 @@
 
 A desktop app that shows the bank and investment accounts of a household in one place: what is there, where it goes and what changes. It runs on your own PC, in Dutch or English, and opens no network connection.
 
-The window with its navigation and the language switch is there; the screens are still empty. The data lives in an encrypted database on this PC, and the Data menu makes and restores backups.
+The window with its navigation and the language switch is there. The Import screen reads Rabobank CSV exports (a Dutch or English header, UTF-8 or Windows-1252, several accounts in one file) into the database, skipping rows that are already there and reporting where the balance does not add up. The Household screen sets the owner of each account and what the household sees of it; a stricter level deletes what it hides from the rows already saved. The other screens are still empty. The data lives in an encrypted database on this PC, and the Data menu makes and restores backups.
 
 ## Run it
 
@@ -47,7 +47,7 @@ No bank data goes into this repository:
 - The hooks in `.githooks` refuse a commit or push with a file that is not on that list (also after `git add -f`), a binary file, a line that looks like a data row, or an IBAN with right check digits. Made-up accounts start with `NL00`, which never passes that check. The made-up test CSVs in `tests/NetWorth.Tests/TestData/` are on the list by exact name, one line per file: they skip the data-row rule, and the IBAN rule still applies to them.
 - A build turns the hooks on (`git config core.hooksPath .githooks`).
 - CI runs the same check over every commit of a pull request or push.
-- The app's `DataPath` refuses a path inside a git folder and a backup target inside a folder STACK syncs; the database, the backups and later the imports all go through it.
+- The app's `DataPath` refuses a path inside a git folder and a backup target inside a folder STACK syncs; the database, the backups and the imports all go through it. An import also refuses a file inside a folder STACK syncs, and never changes the file it reads.
 
 It does **not** stop:
 

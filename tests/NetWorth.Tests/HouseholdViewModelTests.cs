@@ -1,0 +1,139 @@
+using NetWorth.App;
+using NetWorth.DAL;
+using NetWorth.Lib;
+
+namespace NetWorth.Tests;
+
+/// <summary>The Household screen logic: owner and level per account, and what a stricter level deletes.</summary>
+public sealed class HouseholdViewModelTests : IDisposable
+{
+    private readonly TempFolder _temp = new();
+    private readonly FakeKeyProtector _protector = new();
+    private readonly Texts _texts = Texts.For(Language.English);
+    private VaultSession? _session;
+
+    public void Dispose()
+    {
+        _session?.Dispose();
+        _temp.Dispose();
+    }
+
+    private VaultSession Session
+    {
+        get
+        {
+            if (_session is null)
+            {
+                var vault = new Vault(_temp.PathTo("data"), _protector);
+                vault.Create(RecoveryKey.Generate());
+                _session = vault.OpenWithWindowsKey();
+            }
+
+            return _session;
+        }
+    }
+
+    private HouseholdViewModel NewModel() => new(() => Session, () => _texts);
+
+    private long ImportRabobank(AccountLevel level = AccountLevel.Everything)
+    {
+        var path = _temp.PathTo("rabobank.csv");
+        File.Copy(TestFiles.PathOf("rabobank.csv"), path);
+        var choices = new Dictionary<AccountKey, NewAccountChoice>
+        {
+            [new AccountKey("NL00TEST0000000001", "EUR")] = new(AccountOwner.Me, level),
+        };
+        new RabobankImporter().ImportFile(Session, path, choices);
+        return Session.FindAccount("NL00TEST0000000001", "EUR")!.Id;
+    }
+
+    [Fact]
+    public void Refresh_WithAccounts_ListThemWithOwnerAndLevel()
+    {
+        ImportRabobank();
+        var model = NewModel();
+
+        model.Refresh();
+
+        var row = Assert.Single(model.Accounts);
+        Assert.Contains("NL00TEST0000000001", row.DisplayLine, StringComparison.Ordinal);
+        Assert.Contains(_texts.OwnerMe, row.DisplayLine, StringComparison.Ordinal);
+        Assert.Contains(_texts.LevelEverything, row.DisplayLine, StringComparison.Ordinal);
+        Assert.Same(row, model.Selected);
+    }
+
+    [Fact]
+    public void Save_OwnerChange_UpdatesTheAccount()
+    {
+        var id = ImportRabobank();
+        var model = NewModel();
+        model.Refresh();
+        model.Selected = model.Accounts[0];
+        model.OwnerIndex = (int)AccountOwner.Both;
+
+        model.Save();
+
+        Assert.Null(model.Error);
+        Assert.Equal(AccountOwner.Both, Session.FindAccount("NL00TEST0000000001", "EUR")!.Owner);
+        Assert.Equal(_texts.SavedNote, model.Note);
+        Assert.Equal(id, model.Selected!.Id);
+    }
+
+    [Fact]
+    public void Save_StricterLevel_WarnsFirstAndDeletesWhatItHides()
+    {
+        var id = ImportRabobank();
+        var model = NewModel();
+        model.Refresh();
+        model.Selected = model.Accounts[0];
+        model.LevelIndex = (int)AccountLevel.AmountsAndCategories;
+
+        Assert.Equal(_texts.LevelStricterNote, model.Note);
+
+        model.Save();
+
+        Assert.Null(model.Error);
+        var transactions = Session.ListTransactions(id);
+        Assert.Equal(5, transactions.Count);
+        Assert.All(transactions, transaction => Assert.Null(transaction.Description));
+        Assert.All(transactions, transaction => Assert.Null(transaction.CounterpartyName));
+        Assert.Equal(AccountLevel.AmountsAndCategories, Session.FindAccount("NL00TEST0000000001", "EUR")!.Level);
+    }
+
+    [Fact]
+    public void Save_BalancesOnly_KeepsOneBalancePerMonthAndDeletesThePayments()
+    {
+        var id = ImportRabobank();
+        var model = NewModel();
+        model.Refresh();
+        model.Selected = model.Accounts[0];
+        model.LevelIndex = (int)AccountLevel.BalancesOnly;
+
+        model.Save();
+
+        Assert.Null(model.Error);
+        Assert.Empty(Session.ListTransactions(id));
+        var balance = Assert.Single(Session.ListMonthlyBalances(id));
+        Assert.Equal("2026-01", balance.Month);
+        Assert.Equal(82575, balance.BalanceCents);
+    }
+
+    [Fact]
+    public void Save_WiderLevel_KeepsTheDataAndSaysTheFileIsNeeded()
+    {
+        var id = ImportRabobank(AccountLevel.AmountsAndCategories);
+        var model = NewModel();
+        model.Refresh();
+        model.Selected = model.Accounts[0];
+        model.LevelIndex = (int)AccountLevel.Everything;
+
+        Assert.Equal(_texts.LevelWiderNote, model.Note);
+
+        model.Save();
+
+        Assert.Null(model.Error);
+        Assert.Equal(_texts.LevelWiderNote, model.Note);
+        Assert.All(Session.ListTransactions(id), transaction => Assert.Null(transaction.Description));
+        Assert.Equal(AccountLevel.Everything, Session.FindAccount("NL00TEST0000000001", "EUR")!.Level);
+    }
+}

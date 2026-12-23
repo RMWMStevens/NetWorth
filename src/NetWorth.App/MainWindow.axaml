@@ -58,18 +58,22 @@
           </StackPanel>
         </Border>
 
-        <ScrollViewer>
-          <StackPanel Margin="16" Spacing="8">
-            <TextBlock x:Name="Heading"
-                       FontSize="16" FontWeight="SemiBold"
-                       AutomationProperties.HeadingLevel="1"
-                       Text="{Binding Selected.Title}" />
+        <TextBlock x:Name="Heading"
+                   Margin="16,12,16,0"
+                   FontSize="16" FontWeight="SemiBold"
+                   AutomationProperties.HeadingLevel="1"
+                   Text="{Binding Selected.Title}" />
+
+        <Panel Margin="16,8,16,16">
+          <ScrollViewer x:Name="PlaceholderView">
             <TextBlock x:Name="Placeholder"
                        Foreground="{StaticResource Muted}"
                        TextWrapping="Wrap"
                        Text="{Binding Texts.NotBuiltYet}" />
-          </StackPanel>
-        </ScrollViewer>
+          </ScrollViewer>
+          <local:ImportView x:Name="ImportView" IsVisible="False" />
+          <local:HouseholdView x:Name="HouseholdView" IsVisible="False" />
+        </Panel>
       </DockPanel>
     </Grid>
   </DockPanel>

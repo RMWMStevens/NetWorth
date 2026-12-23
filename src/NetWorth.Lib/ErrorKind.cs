@@ -8,4 +8,5 @@ public enum ErrorKind
     DatabaseNewerThanApp,
     InsideGitFolder,
     InsideStackFolder,
+    NotARabobankCsv,
 }

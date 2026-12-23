@@ -48,6 +48,15 @@ public sealed class GuardRepository : IDisposable
         Succeeds(Git("add", "--force", "--", path));
     }
 
+    /// <summary>Writes bytes and adds with force, so a test CSV keeps its exact encoding.</summary>
+    public void AddBytes(string path, byte[] content)
+    {
+        var full = _temp.PathTo($"work/{path}");
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        File.WriteAllBytes(full, content);
+        Succeeds(Git("add", "--force", "--", path));
+    }
+
     /// <summary>Commits past the hooks.</summary>
     public void CommitUnchecked(string path, string content, string message = "Add")
     {

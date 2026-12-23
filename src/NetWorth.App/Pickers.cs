@@ -22,4 +22,16 @@ internal static class Pickers
         });
         return files.Count > 0 ? files[0].TryGetLocalPath() : null;
     }
+
+    /// <summary>One or more CSV files. Cancel gives an empty list; an item without a local path is skipped.</summary>
+    public static async Task<IReadOnlyList<string>> CsvFiles(Window owner, string title, string filterName)
+    {
+        var files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = title,
+            AllowMultiple = true,
+            FileTypeFilter = [new FilePickerFileType(filterName) { Patterns = ["*.csv"] }],
+        });
+        return files.Select(file => file.TryGetLocalPath()).Where(path => path is not null).Cast<string>().ToList();
+    }
 }
