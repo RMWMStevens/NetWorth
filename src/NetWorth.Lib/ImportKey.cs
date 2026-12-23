@@ -4,9 +4,6 @@ using System.Text;
 
 namespace NetWorth.Lib;
 
-/// <summary>A row with the key that detects it again and the hash of the content it saves.</summary>
-public sealed record KeyedRow(RabobankRow Row, string DedupKey, string ContentHash);
-
 /// <summary>
 /// The dedup key: IBAN + currency + Volgnr, and without Volgnr a hash of the content plus a counter
 /// for equal rows. The counter counts within one file, in row order, so importing a month, its year

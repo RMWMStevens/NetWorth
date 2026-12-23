@@ -4,38 +4,6 @@ using NetWorth.Lib;
 
 namespace NetWorth.App;
 
-/// <summary>The IBAN and currency that together name an account in a file.</summary>
-public readonly record struct AccountKey(string Iban, string Currency);
-
-/// <summary>The owner and level chosen for an account that is new to the database.</summary>
-public readonly record struct NewAccountChoice(AccountOwner Owner, AccountLevel Level);
-
-/// <summary>What one account gave in one file.</summary>
-public sealed class AccountImportReport
-{
-    public required AccountKey Account { get; init; }
-
-    public int Imported { get; set; }
-
-    public int AlreadyThere { get; set; }
-
-    public bool NoPaymentsSaved { get; set; }
-
-    public IReadOnlyList<DateOnly> BalanceGaps { get; set; } = [];
-}
-
-/// <summary>What one file gave. A stopped file saved nothing at all.</summary>
-public sealed class FileImportReport
-{
-    public required string FileName { get; init; }
-
-    public bool Stopped { get; set; }
-
-    public DateOnly? ConflictDate { get; set; }
-
-    public List<AccountImportReport> Accounts { get; } = [];
-}
-
 /// <summary>
 /// Imports one Rabobank CSV file into the open database, all or nothing. The reader, the keys and
 /// the balance check are pure functions in NetWorth.Lib; this class composes them with the session.

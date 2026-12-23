@@ -1,8 +1,5 @@
 namespace NetWorth.Lib;
 
-/// <summary>One stored payment, as the balance check reads it.</summary>
-public sealed record BalanceRow(DateOnly Date, long AmountCents, long? BalanceAfterCents, long? Sequence, long Id);
-
 /// <summary>
 /// The proof that an import is complete: per account, the balance after a row plus the amount of
 /// the next row must equal the next balance. The rows sort by date, then sequence number, then
