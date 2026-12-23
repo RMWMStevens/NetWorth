@@ -140,6 +140,39 @@ public sealed class HouseholdViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Save_AfterAFailedSave_RetriesTheStricterStep()
+    {
+        var id = ImportRabobank();
+        var model = NewModel();
+        model.Refresh();
+        model.Selected = model.Accounts[0];
+        model.LevelIndex = (int)AccountLevel.AmountsAndCategories;
+
+        // A trigger makes the first UPDATE fail, like a full disk or a locked database would.
+        using (var command = Session.Connection.CreateCommand())
+        {
+            command.CommandText = "CREATE TRIGGER FailAccountUpdate BEFORE UPDATE ON Accounts BEGIN SELECT RAISE(ABORT, 'forced failure'); END";
+            command.ExecuteNonQuery();
+        }
+
+        model.Save();
+
+        Assert.NotNull(model.Error);
+
+        using (var command = Session.Connection.CreateCommand())
+        {
+            command.CommandText = "DROP TRIGGER FailAccountUpdate";
+            command.ExecuteNonQuery();
+        }
+
+        model.Save();
+
+        Assert.Null(model.Error);
+        Assert.Equal(AccountLevel.AmountsAndCategories, Session.FindAccount("NL00TEST0000000001", "EUR")!.Level);
+        Assert.All(Session.ListTransactions(id), transaction => Assert.Null(transaction.Description));
+    }
+
+    [Fact]
     public void Save_StricterLevel_ThenTheSameFileAgain_SkipsEveryRow()
     {
         var path = ImportFile(CopyOf("rabobank.csv"));

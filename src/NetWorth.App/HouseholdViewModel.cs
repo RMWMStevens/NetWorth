@@ -156,9 +156,16 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
                 }
             }
 
-            account.Owner = newOwner;
-            account.Level = newLevel;
-            session.UpdateAccount(account);
+            // A new Account carries the new owner and level, so a failed save leaves the selected
+            // row untouched and a retry sees the stricter step again. Refresh reloads the row.
+            session.UpdateAccount(new Account
+            {
+                Id = account.Id,
+                Iban = account.Iban,
+                Currency = account.Currency,
+                Owner = newOwner,
+                Level = newLevel,
+            });
             transaction.Commit();
             Refresh();
             Note = (int)newLevel < (int)oldLevel ? Texts.LevelWiderNote : Texts.SavedNote;
