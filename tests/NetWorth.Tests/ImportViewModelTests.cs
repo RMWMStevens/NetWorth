@@ -59,14 +59,15 @@ public sealed class ImportViewModelTests : IDisposable
     }
 
     [Fact]
-    public void UseFiles_UnknownHeader_ShowsTheErrorAndNoRow()
+    public void UseFiles_UnknownHeader_ShowsTheFileNameAndTheErrorAndNoRow()
     {
         var model = NewModel();
 
         model.UseFiles([CopyOf("trade-republic.csv")]);
 
         Assert.NotNull(model.Error);
-        Assert.Contains("not a Rabobank CSV export", model.Error, StringComparison.Ordinal);
+        Assert.Contains("trade-republic.csv", model.Error, StringComparison.Ordinal);
+        Assert.Contains("misses these standard columns", model.Error, StringComparison.Ordinal);
         Assert.DoesNotContain("CARD_TRANSACTION", model.Error, StringComparison.Ordinal);
         Assert.False(model.CanImport);
     }
@@ -132,6 +133,26 @@ public sealed class ImportViewModelTests : IDisposable
 
         Assert.NotNull(model.Report);
         Assert.Contains("10-01-2026", model.Report, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Import_WithAnEarlierFailedFile_KeepsEachFilesOwnError()
+    {
+        var model = NewModel();
+        var bad = CopyOf("rabobank-two-accounts.csv");
+        var good = CopyOf("rabobank.csv");
+        model.UseFiles([bad, good]);
+        // The first file becomes unreadable after the preview, so only the import itself fails on it.
+        File.Delete(bad);
+
+        model.Import();
+
+        Assert.Null(model.Error);
+        Assert.NotNull(model.Report);
+        Assert.Contains("rabobank-two-accounts.csv: NetWorth cannot do that.", model.Report, StringComparison.Ordinal);
+        Assert.Contains("5 imported, 0 already there", model.Report, StringComparison.Ordinal);
+        var account = Session.FindAccount("NL00TEST0000000001", "EUR")!;
+        Assert.Equal(5, Session.ListTransactions(account.Id).Count);
     }
 
     [Fact]

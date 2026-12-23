@@ -18,6 +18,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
     private IReadOnlyList<string> _paths = [];
     private string? _error;
     private Exception? _lastError;
+    private string? _lastErrorFile;
     private string? _report;
     private List<FileImportReport>? _lastReports;
 
@@ -69,6 +70,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         Error = null;
         Report = null;
         _lastError = null;
+        _lastErrorFile = null;
         _lastReports = null;
         // A refused pick replaces the earlier one: clear it first, so a failure cannot leave the
         // earlier files active.
@@ -90,7 +92,20 @@ public sealed class ImportViewModel : INotifyPropertyChanged
             var names = new List<string>();
             foreach (var path in paths)
             {
-                var rows = _importer.ReadRows(path);
+                IReadOnlyList<RabobankRow> rows;
+                try
+                {
+                    rows = _importer.ReadRows(path);
+                }
+                catch (Exception error)
+                {
+                    // The whole pick is refused, and the error names the file that caused it.
+                    _lastError = error;
+                    _lastErrorFile = Path.GetFileName(path);
+                    Error = TranslatedError();
+                    return;
+                }
+
                 names.Add(Path.GetFileName(path));
                 foreach (var group in rows.GroupBy(row => new AccountKey(row.Iban, row.Currency)))
                 {
@@ -114,7 +129,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         catch (Exception error)
         {
             _lastError = error;
-            Error = ErrorText.For(Texts, error);
+            Error = TranslatedError();
         }
     }
 
@@ -124,6 +139,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         Error = null;
         Report = null;
         _lastError = null;
+        _lastErrorFile = null;
         var session = _session();
         if (session is null || _paths.Count == 0)
         {
@@ -140,8 +156,8 @@ public sealed class ImportViewModel : INotifyPropertyChanged
             }
             catch (Exception error)
             {
-                _lastError = error;
-                reports.Add(new FileImportReport { FileName = Path.GetFileName(path), Stopped = true });
+                // The error stays with its own file, so an earlier failed file keeps its own message.
+                reports.Add(new FileImportReport { FileName = Path.GetFileName(path), Stopped = true, Error = error });
             }
         }
 
@@ -153,10 +169,6 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         Changed(nameof(FileNames));
         Changed(nameof(Accounts));
         Changed(nameof(CanImport));
-        if (_lastError is not null)
-        {
-            Error = ErrorText.For(Texts, _lastError);
-        }
     }
 
     /// <summary>Re-builds every text after a language switch.</summary>
@@ -175,9 +187,14 @@ public sealed class ImportViewModel : INotifyPropertyChanged
 
         if (_lastError is not null)
         {
-            Error = ErrorText.For(Texts, _lastError);
+            Error = TranslatedError();
         }
     }
+
+    // The error in the current language, with the file name in front when a file caused it.
+    private string TranslatedError() => _lastErrorFile is null
+        ? ErrorText.For(Texts, _lastError!)
+        : string.Create(CultureInfo.InvariantCulture, $"{_lastErrorFile}: {ErrorText.For(Texts, _lastError!)}");
 
     private string ReportText(IReadOnlyList<FileImportReport> reports)
     {
@@ -188,7 +205,9 @@ public sealed class ImportViewModel : INotifyPropertyChanged
             {
                 lines.Add(report.ConflictDate is { } date
                     ? string.Create(CultureInfo.InvariantCulture, $"{report.FileName}: {string.Format(Texts.ImportStopped, DateText(date))}")
-                    : string.Create(CultureInfo.InvariantCulture, $"{report.FileName}: {Texts.ImportFailed}"));
+                    : report.Error is { } error
+                        ? string.Create(CultureInfo.InvariantCulture, $"{report.FileName}: {ErrorText.For(Texts, error)}")
+                        : string.Create(CultureInfo.InvariantCulture, $"{report.FileName}: {Texts.ImportFailed}"));
                 continue;
             }
 

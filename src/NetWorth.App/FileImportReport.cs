@@ -9,5 +9,8 @@ public sealed class FileImportReport
 
     public DateOnly? ConflictDate { get; set; }
 
+    /// <summary>The error that stopped the file, kept per file so each file shows its own message.</summary>
+    public Exception? Error { get; set; }
+
     public List<AccountImportReport> Accounts { get; } = [];
 }

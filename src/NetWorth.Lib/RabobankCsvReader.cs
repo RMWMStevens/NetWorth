@@ -80,7 +80,9 @@ public static class RabobankCsvReader
         }
     }
 
-    // The position of each column in this file, by name. A missing required column refuses the file.
+    // The position of each column in this file, by name. A missing required column refuses the
+    // file with the names of the missing columns; they are the app's own constants, so the refusal
+    // shows no row of the file.
     private static int?[] PositionsOf(string[] header)
     {
         var byName = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -90,6 +92,7 @@ public static class RabobankCsvReader
         }
 
         var positions = new int?[Columns.Length];
+        var missing = new List<string>();
         for (var column = 0; column < Columns.Length; column++)
         {
             var (dutch, english, required) = Columns[column];
@@ -101,10 +104,15 @@ public static class RabobankCsvReader
 
             if (found < 0 && required)
             {
-                throw Refused();
+                missing.Add(dutch == english ? dutch : string.Create(CultureInfo.InvariantCulture, $"{dutch} ({english})"));
             }
 
             positions[column] = found < 0 ? null : found;
+        }
+
+        if (missing.Count > 0)
+        {
+            throw new KnownErrorException(ErrorKind.MissingColumns, string.Join(", ", missing));
         }
 
         return positions;

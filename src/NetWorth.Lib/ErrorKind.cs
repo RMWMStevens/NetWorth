@@ -9,4 +9,5 @@ public enum ErrorKind
     InsideGitFolder,
     InsideStackFolder,
     NotARabobankCsv,
+    MissingColumns,
 }

@@ -69,7 +69,8 @@ public sealed record Texts(
     string SavedNote,
     string LevelWiderNote,
     string LevelStricterNote,
-    string NotARabobankCsv)
+    string NotARabobankCsv,
+    string MissingColumns)
 {
     private static readonly Texts English = new(
         Overview: "Overview",
@@ -134,7 +135,8 @@ public sealed record Texts(
         SavedNote: "Saved.",
         LevelWiderNote: "What this level shows comes back when you import the file again.",
         LevelStricterNote: "Save deletes what this level hides from the rows already saved. Older backups keep them.",
-        NotARabobankCsv: "That file is not a Rabobank CSV export, or a row in it is unreadable. Nothing was imported.");
+        NotARabobankCsv: "That file is not a Rabobank CSV export, or a row in it is unreadable. Nothing was imported.",
+        MissingColumns: "This file misses these standard columns: {0}.");
 
     private static readonly Texts Dutch = new(
         Overview: "Overzicht",
@@ -199,7 +201,8 @@ public sealed record Texts(
         SavedNote: "Opgeslagen.",
         LevelWiderNote: "Wat dit niveau laat zien, komt terug als u het bestand opnieuw importeert.",
         LevelStricterNote: "Opslaan verwijdert wat dit niveau verbergt uit de al bewaarde rijen. Oudere back-ups bewaren ze.",
-        NotARabobankCsv: "Dat bestand is geen Rabobank CSV-export, of een rij erin is onleesbaar. Er is niets geïmporteerd.");
+        NotARabobankCsv: "Dat bestand is geen Rabobank CSV-export, of een rij erin is onleesbaar. Er is niets geïmporteerd.",
+        MissingColumns: "In dit bestand ontbreken deze kolommen: {0}.");
 
     public static Texts For(Language language) => language == Lib.Language.Dutch ? Dutch : English;
 }

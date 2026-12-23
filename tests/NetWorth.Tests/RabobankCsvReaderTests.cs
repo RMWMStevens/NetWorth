@@ -82,11 +82,12 @@ public sealed class RabobankCsvReaderTests
     }
 
     [Fact]
-    public void Parse_UnknownHeader_RefusesWithoutShowingARow()
+    public void Parse_UnknownHeader_RefusesWithTheMissingColumnNamesAndNoRow()
     {
         var error = Assert.Throws<KnownErrorException>(() => RabobankCsvReader.Parse(TestFiles.BytesOf("trade-republic.csv")));
 
-        Assert.Equal(ErrorKind.NotARabobankCsv, error.Kind);
+        Assert.Equal(ErrorKind.MissingColumns, error.Kind);
+        Assert.Contains("Bedrag (Amount)", error.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("CARD_TRANSACTION", error.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("Supermarkt", error.Message, StringComparison.Ordinal);
     }
