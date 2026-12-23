@@ -14,12 +14,8 @@ internal sealed class RabobankImporter
 {
     private readonly Func<string, string> _pathGuard;
 
-    public RabobankImporter() : this(null)
-    {
-    }
-
     // A test can hand in a guard with its own STACK folders; the app uses the real one.
-    internal RabobankImporter(Func<string, string>? pathGuard) =>
+    public RabobankImporter(Func<string, string>? pathGuard = null) =>
         _pathGuard = pathGuard ?? (path => DataPath.OutsideStack(DataPath.OutsideGit(path)));
 
     /// <summary>Validates the path and reads the rows, for the preview before the import.</summary>

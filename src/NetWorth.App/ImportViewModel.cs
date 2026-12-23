@@ -14,7 +14,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
 {
     private readonly Func<VaultSession?> _session;
     private readonly Func<Texts> _texts;
-    private readonly RabobankImporter _importer;
+    private readonly RabobankImporter _importer = new();
     private IReadOnlyList<string> _paths = [];
     private string? _error;
     private Exception? _lastError;
@@ -22,15 +22,9 @@ public sealed class ImportViewModel : INotifyPropertyChanged
     private List<FileImportReport>? _lastReports;
 
     public ImportViewModel(Func<VaultSession?> session, Func<Texts> texts)
-        : this(session, texts, null)
-    {
-    }
-
-    internal ImportViewModel(Func<VaultSession?> session, Func<Texts> texts, RabobankImporter? importer)
     {
         _session = session;
         _texts = texts;
-        _importer = importer ?? new RabobankImporter();
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
