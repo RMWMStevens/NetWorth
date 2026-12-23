@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Globalization;
 using Microsoft.Data.Sqlite;
 using NetWorth.Lib;
@@ -12,29 +13,23 @@ namespace NetWorth.DAL;
 public sealed class VaultSession : IDisposable
 {
     private readonly SqliteConnection _connection;
-    private SqliteTransaction? _transaction;
 
     internal VaultSession(SqliteConnection connection) => _connection = connection;
 
     /// <summary>The connection, for the vault's own commands (the backup copy, the integrity check).</summary>
     internal SqliteConnection Connection => _connection;
 
-    /// <summary>Starts one atomic unit of work. Dispose without <see cref="SessionTransaction.Commit"/> rolls back.</summary>
-    public SessionTransaction BeginTransaction()
-    {
-        if (_transaction is not null)
-        {
-            throw new InvalidOperationException("A transaction is already open on this session.");
-        }
-
-        _transaction = _connection.BeginTransaction();
-        return new SessionTransaction(this);
-    }
+    /// <summary>
+    /// Starts one atomic unit of work. A command of this connection already runs in the open
+    /// transaction, and disposing the transaction without <see cref="DbTransaction.Commit"/> rolls
+    /// the work back.
+    /// </summary>
+    public DbTransaction BeginTransaction() => _connection.BeginTransaction();
 
     /// <summary>Adds one small fact about the database. The tests also use the table as canary rows.</summary>
     public void AddMetaValue(MetaValue value)
     {
-        using var command = Command();
+        using var command = _connection.CreateCommand();
         command.CommandText = "INSERT INTO MetaValues (Key, Value) VALUES ($key, $value)";
         command.Parameters.AddWithValue("$key", value.Key);
         command.Parameters.AddWithValue("$value", value.Value);
@@ -44,7 +39,7 @@ public sealed class VaultSession : IDisposable
     /// <summary>Finds one small fact by its key, or null when it is not there.</summary>
     public MetaValue? FindMetaValue(string key)
     {
-        using var command = Command();
+        using var command = _connection.CreateCommand();
         command.CommandText = "SELECT Key, Value FROM MetaValues WHERE Key = $key";
         command.Parameters.AddWithValue("$key", key);
         using var reader = command.ExecuteReader();
@@ -54,7 +49,7 @@ public sealed class VaultSession : IDisposable
     /// <summary>Finds an account by its IBAN and currency, or null when it is not there yet.</summary>
     public Account? FindAccount(string iban, string currency)
     {
-        using var command = Command();
+        using var command = _connection.CreateCommand();
         command.CommandText = "SELECT Id, Iban, Currency, Owner, Level FROM Accounts WHERE Iban = $iban AND Currency = $currency";
         command.Parameters.AddWithValue("$iban", iban);
         command.Parameters.AddWithValue("$currency", currency);
@@ -65,7 +60,7 @@ public sealed class VaultSession : IDisposable
     /// <summary>Adds an account and sets its <see cref="Account.Id"/>.</summary>
     public void AddAccount(Account account)
     {
-        using var command = Command();
+        using var command = _connection.CreateCommand();
         command.CommandText = "INSERT INTO Accounts (Iban, Currency, Owner, Level) VALUES ($iban, $currency, $owner, $level)";
         command.Parameters.AddWithValue("$iban", account.Iban);
         command.Parameters.AddWithValue("$currency", account.Currency);
@@ -78,7 +73,7 @@ public sealed class VaultSession : IDisposable
     /// <summary>Every account, ordered by IBAN and currency.</summary>
     public IReadOnlyList<Account> ListAccounts()
     {
-        using var command = Command();
+        using var command = _connection.CreateCommand();
         command.CommandText = "SELECT Id, Iban, Currency, Owner, Level FROM Accounts ORDER BY Iban, Currency";
         using var reader = command.ExecuteReader();
         var accounts = new List<Account>();
@@ -93,7 +88,7 @@ public sealed class VaultSession : IDisposable
     /// <summary>Saves the owner and the level of an account. Deleting what a stricter level hides is separate.</summary>
     public void UpdateAccount(Account account)
     {
-        using var command = Command();
+        using var command = _connection.CreateCommand();
         command.CommandText = "UPDATE Accounts SET Owner = $owner, Level = $level WHERE Id = $id";
         command.Parameters.AddWithValue("$owner", (long)account.Owner);
         command.Parameters.AddWithValue("$level", (long)account.Level);
@@ -104,7 +99,7 @@ public sealed class VaultSession : IDisposable
     /// <summary>Finds a payment by its dedup key within an account, or null when it is not there.</summary>
     public Transaction? FindTransaction(long accountId, string dedupKey)
     {
-        using var command = Command();
+        using var command = _connection.CreateCommand();
         command.CommandText = $"SELECT {TransactionColumns} FROM Transactions WHERE AccountId = $accountId AND DedupKey = $key";
         command.Parameters.AddWithValue("$accountId", accountId);
         command.Parameters.AddWithValue("$key", dedupKey);
@@ -115,7 +110,7 @@ public sealed class VaultSession : IDisposable
     /// <summary>Adds a payment. The unique key on (AccountId, DedupKey) refuses a second one.</summary>
     public void AddTransaction(Transaction transaction)
     {
-        using var command = Command();
+        using var command = _connection.CreateCommand();
         command.CommandText = "INSERT INTO Transactions (AccountId, DedupKey, ContentHash, BookingDate, ValueDate, AmountCents, BalanceAfterCents, Volgnr, CounterpartyIban, CounterpartyName, CreditorId, Description) " +
             "VALUES ($accountId, $key, $hash, $bookingDate, $valueDate, $amount, $balance, $volgnr, $counterpartyIban, $counterpartyName, $creditorId, $description)";
         command.Parameters.AddWithValue("$accountId", transaction.AccountId);
@@ -137,7 +132,7 @@ public sealed class VaultSession : IDisposable
     /// <summary>Every payment of an account, in insertion order.</summary>
     public IReadOnlyList<Transaction> ListTransactions(long accountId)
     {
-        using var command = Command();
+        using var command = _connection.CreateCommand();
         command.CommandText = $"SELECT {TransactionColumns} FROM Transactions WHERE AccountId = $accountId ORDER BY Id";
         command.Parameters.AddWithValue("$accountId", accountId);
         using var reader = command.ExecuteReader();
@@ -153,7 +148,7 @@ public sealed class VaultSession : IDisposable
     /// <summary>Empties the fields that the level Amounts and categories hides.</summary>
     public void ClearHiddenDetails(long accountId)
     {
-        using var command = Command();
+        using var command = _connection.CreateCommand();
         command.CommandText = "UPDATE Transactions SET CounterpartyIban = NULL, CounterpartyName = NULL, CreditorId = NULL, Description = NULL WHERE AccountId = $accountId";
         command.Parameters.AddWithValue("$accountId", accountId);
         command.ExecuteNonQuery();
@@ -162,7 +157,7 @@ public sealed class VaultSession : IDisposable
     /// <summary>Deletes every payment of an account, for the level that saves no payments.</summary>
     public void DeleteTransactions(long accountId)
     {
-        using var command = Command();
+        using var command = _connection.CreateCommand();
         command.CommandText = "DELETE FROM Transactions WHERE AccountId = $accountId";
         command.Parameters.AddWithValue("$accountId", accountId);
         command.ExecuteNonQuery();
@@ -174,7 +169,7 @@ public sealed class VaultSession : IDisposable
     /// </summary>
     public void SetMonthlyBalance(MonthlyBalance balance)
     {
-        using var command = Command();
+        using var command = _connection.CreateCommand();
         command.CommandText = "INSERT INTO MonthlyBalances (AccountId, Month, BalanceDate, BalanceCents) VALUES ($accountId, $month, $date, $cents) " +
             "ON CONFLICT (AccountId, Month) DO UPDATE SET BalanceDate = excluded.BalanceDate, BalanceCents = excluded.BalanceCents " +
             "WHERE excluded.BalanceDate >= MonthlyBalances.BalanceDate";
@@ -188,7 +183,7 @@ public sealed class VaultSession : IDisposable
     /// <summary>The saved monthly balances of an account, ordered by month.</summary>
     public IReadOnlyList<MonthlyBalance> ListMonthlyBalances(long accountId)
     {
-        using var command = Command();
+        using var command = _connection.CreateCommand();
         command.CommandText = "SELECT AccountId, Month, BalanceDate, BalanceCents FROM MonthlyBalances WHERE AccountId = $accountId ORDER BY Month";
         command.Parameters.AddWithValue("$accountId", accountId);
         using var reader = command.ExecuteReader();
@@ -212,32 +207,11 @@ public sealed class VaultSession : IDisposable
 
     private const string TransactionColumns = "Id, AccountId, DedupKey, ContentHash, BookingDate, ValueDate, AmountCents, BalanceAfterCents, Volgnr, CounterpartyIban, CounterpartyName, CreditorId, Description";
 
-    private SqliteCommand Command()
-    {
-        var command = _connection.CreateCommand();
-        command.Transaction = _transaction;
-        return command;
-    }
-
     private long ReadLastId()
     {
-        using var command = Command();
+        using var command = _connection.CreateCommand();
         command.CommandText = "SELECT last_insert_rowid()";
         return Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture);
-    }
-
-    internal void CommitTransaction()
-    {
-        _transaction!.Commit();
-        _transaction.Dispose();
-        _transaction = null;
-    }
-
-    internal void RollbackTransaction()
-    {
-        _transaction!.Rollback();
-        _transaction.Dispose();
-        _transaction = null;
     }
 
     private static Account ReadAccount(SqliteDataReader reader) => new()
