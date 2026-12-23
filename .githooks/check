@@ -13,6 +13,11 @@ mode=${1:-}
 shift
 cd "$(git rev-parse --show-toplevel)" || fail "no git working tree"
 
+# The one binary file the list allows: the app icon, by exact path and exact content. A new icon
+# needs a new hash here, in the same commit.
+icon_path="src/NetWorth.App/logo.ico"
+icon_sha256="b5b8590fc976e737246ad4f873e9ac1db91401e5d987bba31069b4afee4efdee"
+
 case $mode in
   staged)
     files() { git -c core.quotePath=false diff --cached --no-renames --diff-filter=d "$@" --; }
@@ -42,11 +47,32 @@ unlisted=$(files --name-only -z | { git check-ignore --no-index --verbose --non-
     NR % 4 == 0 && !(list == ".gitignore" && pattern ~ /^!/) { print $0 ": not on the list of allowed files (.gitignore)" }') ||
   fail "the list of files"
 
-# 2. No binary file.
-binary=$(files --numstat | awk -F '\t' '$1 == "-" { print $3 ": binary file" }') || fail "binary files"
+# 2. No binary file, except the app icon at its exact path; its content is checked below.
+binary=$(files --numstat | awk -F '\t' -v icon="$icon_path" '$1 == "-" && $3 != icon { print $3 ": binary file" }') || fail "binary files"
+
+# 2b. The icon itself: the exact content its hash pins, or it is refused like any other binary.
+# In a range, each commit is checked against the hash its own copy of this script pins, so a new
+# icon and its new hash can travel in one commit.
+icon_bad=""
+if [ "$mode" = staged ]; then
+  if git cat-file -e ":$icon_path" 2>/dev/null; then
+    actual=$(git show ":$icon_path" | sha256sum | awk '{print $1}')
+    [ "$actual" = "$icon_sha256" ] || icon_bad="$icon_path: the app icon changed (its SHA-256 does not match)"
+  fi
+else
+  for commit in $(git rev-list "${range[@]}"); do
+    git cat-file -e "$commit:$icon_path" 2>/dev/null || continue
+    pinned=$(git show "$commit:.githooks/check" 2>/dev/null | sed -n 's/^icon_sha256="\([0-9a-f]*\)".*/\1/p')
+    actual=$(git show "$commit:$icon_path" | sha256sum | awk '{print $1}')
+    if [ "$actual" != "$pinned" ]; then
+      icon_bad="$icon_path: the app icon changed (its SHA-256 does not match)"
+      break
+    fi
+  done
+fi
 
 # 3. No bank number or data row in an added line, a file name or a commit message.
-content=$(added | LC_ALL=C awk '
+content=$(added | LC_ALL=C awk -v icon="$icon_path" '
   # The mod 97 check of an IBAN. The check digits 00, 01 and 99 are never given out.
   function valid(s,   t, i, c, r, digits) {
     digits = substr(s, 3, 2)
@@ -100,6 +126,8 @@ content=$(added | LC_ALL=C awk '
   header && /^\+\+\+ / { file = substr($0, 7); sub(/\t$/, "", file); next }
   /^@@/ { header = 0; next }
   header || !/^\+/ { next }
+  # The content of the icon is pinned by its SHA-256 above, so the text scan skips its lines.
+  file == icon { next }
   # A package hash is random text that can look like an IBAN.
   file ~ /packages\.lock\.json$/ && /^\+ *"contentHash": "[A-Za-z0-9+\/=]*",?$/ { next }
   {
@@ -127,7 +155,7 @@ content=$(added | LC_ALL=C awk '
 # A long number in a file name is masked, also when grouped, so no account number is printed. The
 # rest of a name stays as it is on disk.
 wide=$'\xc2\xa0|\xe2\x80[\x80-\xaf]'
-found=$(printf '%s\n' "$unlisted" "$binary" "$content" |
+found=$(printf '%s\n' "$unlisted" "$binary" "$icon_bad" "$content" |
   LC_ALL=C sed -E "/^$/d; s/[0-9](([ ._-]|$wide)*[0-9]){8,}/#########/g" | sort -u) || fail "the report"
 [ -z "$found" ] && exit 0
 {

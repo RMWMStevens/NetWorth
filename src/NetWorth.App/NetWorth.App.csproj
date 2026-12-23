@@ -4,6 +4,12 @@
     <OutputType>WinExe</OutputType>
     <AssemblyName>NetWorth</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- The icon of the exe in Explorer. Native AOT copies the Win32 resources of the managed
+         assembly into the exe (the ilc option win32resourcemodule), the same chain as the manifest above. -->
+    <ApplicationIcon>logo.ico</ApplicationIcon>
+    <!-- Every window gets the icon from the Window style in App.axaml, so Avalonia does not embed
+         the file a second time as its automatic default window icon. -->
+    <AvaloniaIncludeApplicationIconAsWindowIcon>false</AvaloniaIncludeApplicationIconAsWindowIcon>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <!-- Native AOT: a publish compiles the app to machine code. An ordinary build gets the AOT
          analyzers and the same runtime limits, such as no reflection-based JSON. -->
@@ -22,6 +28,11 @@
   <ItemGroup>
     <ProjectReference Include="..\NetWorth.DAL\NetWorth.DAL.csproj" />
     <ProjectReference Include="..\NetWorth.Lib\NetWorth.Lib.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The window icon, read by the Window style in App.axaml. -->
+    <AvaloniaResource Include="logo.ico" />
   </ItemGroup>
 
   <ItemGroup>

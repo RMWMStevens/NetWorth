@@ -1,3 +1,5 @@
+![NetWorth logo](docs/logo.svg)
+
 # NetWorth
 
 A desktop app that shows the bank and investment accounts of a household in one place: what is there, where it goes and what changes. It runs on your own PC, in Dutch or English, and opens no network connection.

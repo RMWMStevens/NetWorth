@@ -22,6 +22,12 @@
   </Application.Resources>
 
   <Application.Styles>
+    <!-- Every window and dialog shows the app icon, in the window and on the taskbar. The exe
+         carries the same file (ApplicationIcon in the project file). -->
+    <Style Selector="Window">
+      <Setter Property="Icon" Value="avares://NetWorth/logo.ico" />
+    </Style>
+
     <FluentTheme>
       <FluentTheme.Palettes>
         <ColorPaletteResources x:Key="Dark" Accent="#74c9dc" />

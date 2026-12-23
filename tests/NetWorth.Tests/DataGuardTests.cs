@@ -188,6 +188,60 @@ public sealed class DataGuardTests : IClassFixture<GuardRepository>
         Assert.DoesNotContain("not on the list", output, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Commit_AppIconAtItsExactPath_Passes()
+    {
+        _repository.AddBytes(IconPath, AppIcon());
+
+        var (exitCode, output) = _repository.Git("commit", "--quiet", "--message=Add");
+
+        Assert.True(exitCode == 0, output);
+    }
+
+    [Theory]
+    [InlineData("src/NetWorth.App/other.ico")]
+    [InlineData("docs/logo.ico")]
+    public void Commit_AppIconAtAnotherPath_IsRefused(string path)
+    {
+        _repository.AddBytes(path, AppIcon());
+
+        var (exitCode, output) = _repository.Git("commit", "--quiet", "--message=Add");
+
+        Assert.NotEqual(0, exitCode);
+        Assert.Contains("not on the list", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Commit_AppIconWithOtherContent_IsRefused()
+    {
+        var changed = AppIcon();
+        changed[^1] ^= 0xFF;
+        _repository.AddBytes(IconPath, changed);
+
+        var (exitCode, output) = _repository.Git("commit", "--quiet", "--message=Add");
+
+        Assert.NotEqual(0, exitCode);
+        Assert.Contains("the app icon changed", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Commit_AppIconThatAGlobLineAllows_IsStillRefusedAsBinary()
+    {
+        var list = File.ReadAllText(Path.Combine(OfflineTests.RepositoryRoot(), ".gitignore"));
+        _repository.Write(".gitignore", list + "!/src/**/*.ico\n");
+        _repository.AddBytes("src/NetWorth.App/other.ico", AppIcon());
+        _repository.Git("add", "--all");
+
+        var (exitCode, output) = _repository.Git("commit", "--quiet", "--message=Add");
+
+        Assert.NotEqual(0, exitCode);
+        Assert.Contains("binary file", output, StringComparison.Ordinal);
+    }
+
+    private const string IconPath = "src/NetWorth.App/logo.ico";
+
+    private static byte[] AppIcon() => File.ReadAllBytes(Path.Combine(OfflineTests.RepositoryRoot(), "src", "NetWorth.App", "logo.ico"));
+
     public static TheoryData<string, string> Allowed()
     {
         // The number whose right check digits would be 97: 00 then also passes mod 97.
