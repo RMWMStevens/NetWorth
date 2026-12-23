@@ -102,6 +102,17 @@ public sealed class RabobankCsvReaderTests
     }
 
     [Fact]
+    public void Parse_DescriptionColumns_KeepASpaceAtAColumnEnd()
+    {
+        var text = File.ReadAllText(TestFiles.PathOf("rabobank.csv"))
+            .Replace("\"Boodschappen\",\"\",\"\"", "\"Boodschappen \",\"week 1\",\"\"", StringComparison.Ordinal);
+
+        var rows = RabobankCsvReader.Parse(Encoding.UTF8.GetBytes(text));
+
+        Assert.Equal("Boodschappen week 1", rows[1].Description);
+    }
+
+    [Fact]
     public void Parse_AmountWithADot_RefusesTheFile()
     {
         // A decimal point must never be read as a thousands group: -42.17 would become -421700 cents.

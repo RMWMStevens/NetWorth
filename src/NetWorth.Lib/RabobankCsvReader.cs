@@ -114,6 +114,10 @@ public static class RabobankCsvReader
     {
         string Text(int column) => positions[column] is { } at ? fields[at].Trim() : "";
 
+        // The description columns keep their own spaces: a space at a column's end is part of the
+        // text the keyword rules will read. Only the joined result is trimmed.
+        string Raw(int column) => positions[column] is { } at ? fields[at] : "";
+
         var iban = Text(0);
         var currency = Text(1);
         var date = Text(3);
@@ -123,7 +127,7 @@ public static class RabobankCsvReader
             throw Refused();
         }
 
-        var description = string.Concat(Text(11), Text(12), Text(13)).Trim();
+        var description = string.Concat(Raw(11), Raw(12), Raw(13)).Trim();
         return new RabobankRow
         {
             Iban = iban,
