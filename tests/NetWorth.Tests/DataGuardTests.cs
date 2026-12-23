@@ -217,9 +217,7 @@ public sealed class DataGuardTests : IClassFixture<GuardRepository>
     [Fact]
     public void Commit_AppIconWithOtherContent_IsRefused()
     {
-        var changed = AppIcon();
-        changed[^1] ^= 0xFF;
-        _repository.AddBytes(IconPath, changed);
+        _repository.AddBytes(IconPath, ChangedAppIcon());
 
         var (exitCode, output) = _repository.Git("commit", "--quiet", "--message=Add");
 
@@ -244,6 +242,13 @@ public sealed class DataGuardTests : IClassFixture<GuardRepository>
     private const string IconPath = "src/NetWorth.App/logo.ico";
 
     private static byte[] AppIcon() => File.ReadAllBytes(Path.Combine(OfflineTests.RepositoryRoot(), "src", "NetWorth.App", "logo.ico"));
+
+    private static byte[] ChangedAppIcon()
+    {
+        var changed = AppIcon();
+        changed[^1] ^= 0xFF;
+        return changed;
+    }
 
     public static TheoryData<string, string> Allowed()
     {
@@ -295,9 +300,7 @@ public sealed class DataGuardTests : IClassFixture<GuardRepository>
     [Fact]
     public void Push_AppIconWithOtherContentCommittedPastTheHook_IsRefusedByHookAndCi()
     {
-        var changed = AppIcon();
-        changed[^1] ^= 0xFF;
-        _repository.AddBytes(IconPath, changed);
+        _repository.AddBytes(IconPath, ChangedAppIcon());
         var (exitCode, output) = _repository.Git("commit", "--quiet", "--no-verify", "--message=Add");
         Assert.True(exitCode == 0, output);
 
@@ -307,8 +310,7 @@ public sealed class DataGuardTests : IClassFixture<GuardRepository>
     [Fact]
     public void Push_NewAppIconWithItsHashInOneCommit_Passes()
     {
-        var changed = AppIcon();
-        changed[^1] ^= 0xFF;
+        var changed = ChangedAppIcon();
         _repository.AddBytes(IconPath, changed);
         // The range half reads the hash from each commit's own copy of the script, so a new icon
         // and its new hash must travel in one commit.
