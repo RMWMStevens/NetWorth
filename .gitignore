@@ -11,6 +11,9 @@
 !/.githooks/pre-commit
 !/.githooks/pre-push
 !/.github/workflows/ci.yml
+!/.github/workflows/wiki.yml
+!/.github/scripts/wiki-from-docs.py
+!/.github/scripts/tests/test-wiki-from-docs.py
 !/LICENSE
 !/README.md
 !/global.json

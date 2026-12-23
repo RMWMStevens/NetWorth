@@ -24,3 +24,4 @@ A later decision on the same topic goes into the same page with its own date. Wh
 | [20261222-screens.md](20261222-screens.md) | Extra screens, languages, the look |
 | [20261222-repository-and-ci.md](20261222-repository-and-ci.md) | A public repository and what CI runs |
 | [20261222-plain-sql-and-aot.md](20261222-plain-sql-and-aot.md) | Plain SQL, native AOT, the start-time check |
+| [20261223-wiki-from-docs.md](20261223-wiki-from-docs.md) | The wiki pages, generated from the docs |
