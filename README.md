@@ -46,7 +46,7 @@ Every start of a Release build appends one line to `start-times.txt` in the data
 No bank data goes into this repository:
 
 - `.gitignore` is a list of what is allowed. A new kind of file needs its own line.
-- The hooks in `.githooks` refuse a commit or push with a file that is not on that list (also after `git add -f`), a binary file, a line that looks like a data row, or an IBAN with right check digits. Made-up accounts start with `NL00`, which never passes that check. The made-up test CSVs in `tests/NetWorth.Tests/TestData/` are on the list by exact name, one line per file: they skip the data-row rule, and the IBAN rule still applies to them.
+- The hooks in `.githooks` refuse a commit or push with a file that is not on that list (also after `git add -f`), a binary file other than the app icon, a line that looks like a data row, or an IBAN with right check digits. Made-up accounts start with `NL00`, which never passes that check. The made-up test CSVs in `tests/NetWorth.Tests/TestData/` are on the list by exact name, one line per file: they skip the data-row rule, and the IBAN rule still applies to them. The app icon, `src/NetWorth.App/logo.ico`, is allowed by exact name and content: a new icon needs its SHA-256 in `.githooks/check`, in the same commit.
 - A build turns the hooks on (`git config core.hooksPath .githooks`).
 - CI runs the same check over every commit of a pull request or push.
 - The app's `DataPath` refuses a path inside a git folder and a backup target inside a folder STACK syncs; the database, the backups and later the imports all go through it.
