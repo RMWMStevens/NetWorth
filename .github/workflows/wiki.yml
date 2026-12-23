@@ -1,0 +1,71 @@
+name: Wiki
+
+# Mirrors README.md and docs/ into the GitHub wiki, on every push to main that touches
+# them, and when started by hand on main (on another branch the job is skipped). Never on
+# a pull request. The wiki is a mirror: a page with no source is deleted and a hand edit is
+# overwritten. Home says where the pages come from. The script and its tests:
+# .github/scripts/wiki-from-docs.py and .github/scripts/tests/test-wiki-from-docs.py; the
+# tests run in ci.yml.
+#
+# The same two files work in another repository: nothing here names this repository.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - README.md
+      - "docs/**"
+      - .github/workflows/wiki.yml
+      - .github/scripts/wiki-from-docs.py
+      - .github/scripts/tests/test-wiki-from-docs.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wiki-${{ github.ref }}
+  # The mirror writes the whole desired state, so a cancelled older run loses nothing.
+  cancel-in-progress: true
+
+jobs:
+  mirror:
+    name: mirror
+    # Only on main: a run started by hand on another branch must not overwrite the
+    # wiki with that branch's unmerged docs.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # The only job with contents: write. It pushes to the wiki repository with
+    # GITHUB_TOKEN: no new secret and no step by hand.
+    permissions:
+      contents: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Clone the wiki
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # git asks gh for the token, here and for the push in the next step, so the
+          # token is never a program argument and never lands in wiki/.git/config.
+          gh auth setup-git
+          git clone "https://github.com/${GITHUB_REPOSITORY}.wiki.git" wiki \
+            || { echo "::error::Could not clone the wiki repository (git's error is above). If the wiki has no page yet, create its first page on GitHub, then start this workflow again." >&2; exit 1; }
+
+      - name: Mirror the docs into the wiki
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          before=$(git -C wiki rev-parse HEAD)
+          python .github/scripts/wiki-from-docs.py --repo . --wiki wiki
+          after=$(git -C wiki rev-parse HEAD)
+          if [ "$before" = "$after" ]; then
+            echo "The wiki already matches the docs; nothing pushed."
+          else
+            # HEAD, not a branch name: the wiki's default branch may be main or master.
+            git -C wiki push origin HEAD
+          fi

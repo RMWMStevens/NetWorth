@@ -42,6 +42,12 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'origin/main' }}
         run: .githooks/check range "$BASE..HEAD"
 
+      # The tests of the wiki script, with the runner's own Python, so nothing is installed.
+      # Same condition as the Test step below: not on a draft, not in the fast profile.
+      - name: Test the wiki script
+        if: ${{ !github.event.pull_request.draft && env.PROFILE != 'fast' }}
+        run: python .github/scripts/tests/test-wiki-from-docs.py
+
       # A draft pull request stops after the check, to save minutes: the rest runs when marked ready.
       # The SDK version comes from global.json, so an update goes in one PR with the lock files.
       - name: Set up .NET

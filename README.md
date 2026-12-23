@@ -51,7 +51,7 @@ No bank data goes into this repository:
 
 It does **not** stop:
 
-- a file uploaded or text typed on github.com (pull requests and issues too);
+- a file uploaded or text typed on github.com (pull requests, issues and the wiki too);
 - `git commit --no-verify` with `git push --no-verify`: CI then fails, but the data is already on GitHub;
 - a clone that was never built, or a branch from before the hooks: they have no hooks;
 - a change to `.gitignore` or the hooks themselves;
@@ -65,6 +65,10 @@ A false alarm: rewrite the line (write the IBAN as `NL00…`, or split the made-
 ## CI
 
 A run has one of two profiles: **fast** (data check and build) while the repository is private, **full** (data check, build and tests) when it is public. The repository variable `CI_PROFILE` set to `fast` or `full` overrides this. A draft pull request runs only the data check.
+
+## Wiki
+
+The wiki on GitHub is generated from `README.md` and `docs/`: every push to `main` that changes them rebuilds it. On the next run, a page edited by hand in the wiki is overwritten and a page added there is deleted. Change the docs, not the wiki. The tests of the script that makes it: `python .github/scripts/tests/test-wiki-from-docs.py`.
 
 ## No network
 
