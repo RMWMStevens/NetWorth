@@ -46,6 +46,9 @@ internal sealed class RabobankImporter
             {
                 accountReport.NoPaymentsSaved = true;
                 SaveMonthlyBalances(session, account.Id, keyed);
+                // The account holds no payments, so the completeness check runs over this file's
+                // own rows, which are in memory.
+                accountReport.BalanceGaps = BalanceCheck.FindGaps(keyed.Select((item, index) => BalanceRowOf(item.Row, index)).ToList());
                 continue;
             }
 
@@ -95,18 +98,23 @@ internal sealed class RabobankImporter
             }
 
             accountReport.BalanceGaps = BalanceCheck.FindGaps(session.ListTransactions(account.Id)
-                .Select(row => new BalanceRow(row.BookingDate, row.AmountCents, row.BalanceAfterCents, BalanceRow.SequenceOf(row.Volgnr), row.Id))
+                .Select(row => BalanceRowOf(row.BookingDate, row.AmountCents, row.BalanceAfterCents, row.Volgnr, row.Id))
                 .ToList());
         }
 
         return report;
     }
 
+    private static BalanceRow BalanceRowOf(RabobankRow row, long id) =>
+        BalanceRowOf(row.BookingDate, row.AmountCents, row.BalanceAfterCents, row.Volgnr, id);
+
+    private static BalanceRow BalanceRowOf(DateOnly date, long amountCents, long? balanceAfterCents, string? volgnr, long id) =>
+        new(date, amountCents, balanceAfterCents, BalanceRow.SequenceOf(volgnr), id);
+
     // One balance per month: the balance after the last row of that month that has one.
     private static void SaveMonthlyBalances(VaultSession session, long accountId, IReadOnlyList<KeyedRow> keyed)
     {
-        var rows = keyed.Select((item, index) => new BalanceRow(
-            item.Row.BookingDate, item.Row.AmountCents, item.Row.BalanceAfterCents, BalanceRow.SequenceOf(item.Row.Volgnr), index)).ToList();
+        var rows = keyed.Select((item, index) => BalanceRowOf(item.Row, index)).ToList();
         foreach (var row in MonthlyBalanceRows.LastWithBalancePerMonth(rows))
         {
             session.SetMonthlyBalance(new MonthlyBalance

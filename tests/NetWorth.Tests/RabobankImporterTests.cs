@@ -218,6 +218,24 @@ public sealed class RabobankImporterTests : IDisposable
     }
 
     [Fact]
+    public void ImportFile_BalancesOnlyWithABalanceBreak_ReportsTheGap()
+    {
+        using var session = OpenSession();
+        var choices = new Dictionary<AccountKey, NewAccountChoice>
+        {
+            [new AccountKey("NL00TEST0000000001", "EUR")] = new(AccountOwner.Me, AccountLevel.BalancesOnly),
+        };
+        var changed = _temp.PathTo("changed.csv");
+        File.WriteAllText(changed, File.ReadAllText(TestFiles.PathOf("rabobank.csv")).Replace("+832,33", "+800,00", StringComparison.Ordinal));
+
+        var report = new RabobankImporter().ImportFile(session, changed, choices);
+
+        var account = Assert.Single(report.Accounts);
+        Assert.True(account.NoPaymentsSaved);
+        Assert.Contains(new DateOnly(2026, 1, 10), account.BalanceGaps);
+    }
+
+    [Fact]
     public void ImportFile_LeavesTheFileUntouchedAndUnlocked()
     {
         using var session = OpenSession();
