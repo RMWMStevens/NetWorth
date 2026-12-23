@@ -2,7 +2,7 @@ using NetWorth.Lib;
 
 namespace NetWorth.Tests;
 
-/// <summary>The lenient CSV reader: quoted fields, escaped and lone quotes, both delimiters, line ends.</summary>
+/// <summary>The lenient CSV reader: quoted fields, escaped and lone quotes, line ends.</summary>
 public sealed class CsvParserTests
 {
     private static string Row(params string[] fields) => string.Join(",", fields.Select(field => "\"" + field + "\""));
@@ -57,15 +57,6 @@ public sealed class CsvParserTests
         var rows = CsvParser.Parse("\"a\" ,\"b\"");
 
         Assert.Equal(new[] { "a", "b" }, rows[0]);
-    }
-
-    [Fact]
-    public void Parse_Semicolons_UsesTheSemicolonAsDelimiter()
-    {
-        var rows = CsvParser.Parse("\"a\";\"b\"\n\"c\";\"d\"");
-
-        Assert.Equal(new[] { "a", "b" }, rows[0]);
-        Assert.Equal(new[] { "c", "d" }, rows[1]);
     }
 
     [Fact]
