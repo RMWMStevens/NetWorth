@@ -72,6 +72,21 @@ public sealed class ImportViewModelTests : IDisposable
     }
 
     [Fact]
+    public void UseFiles_AfterAGoodPick_ARefusedPickClearsTheEarlierOne()
+    {
+        var model = NewModel();
+        model.UseFiles([CopyOf("rabobank.csv")]);
+        Assert.True(model.CanImport);
+
+        model.UseFiles([CopyOf("trade-republic.csv")]);
+
+        Assert.NotNull(model.Error);
+        Assert.False(model.CanImport);
+        Assert.Empty(model.FileNames);
+        Assert.Empty(model.Accounts);
+    }
+
+    [Fact]
     public void UseFiles_PathInsideAGitFolder_ShowsTheError()
     {
         var model = NewModel();

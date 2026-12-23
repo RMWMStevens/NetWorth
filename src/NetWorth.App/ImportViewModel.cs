@@ -70,6 +70,14 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         Report = null;
         _lastError = null;
         _lastReports = null;
+        // A refused pick replaces the earlier one: clear it first, so a failure cannot leave the
+        // earlier files active.
+        _paths = [];
+        FileNames = [];
+        Accounts = [];
+        Changed(nameof(FileNames));
+        Changed(nameof(Accounts));
+        Changed(nameof(CanImport));
         var session = _session();
         if (session is null || paths.Count == 0)
         {
