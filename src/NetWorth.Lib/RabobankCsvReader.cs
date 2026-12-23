@@ -6,7 +6,8 @@ namespace NetWorth.Lib;
 /// <summary>
 /// Reads a Rabobank CSV export: Dutch or English header, columns by name, UTF-8 or Windows-1252,
 /// several accounts in one file. Anything that is not a readable Rabobank export is refused with
-/// <see cref="ErrorKind.NotARabobankCsv"/> and a message that shows no row.
+/// <see cref="ErrorKind.NotARabobankCsv"/>, or <see cref="ErrorKind.MissingColumns"/> when the
+/// header lacks a required column; the message shows no row.
 /// </summary>
 public static class RabobankCsvReader
 {
