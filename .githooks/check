@@ -16,7 +16,7 @@ cd "$(git rev-parse --show-toplevel)" || fail "no git working tree"
 # The one binary file the list allows: the app icon, by exact path and exact content. A new icon
 # needs a new hash here, in the same commit.
 icon_path="src/NetWorth.App/logo.ico"
-icon_sha256="b5b8590fc976e737246ad4f873e9ac1db91401e5d987bba31069b4afee4efdee"
+icon_sha256="aad5de0573b7bee59d78c98f984904f97b7d9071b0f88bd12585bce64cec1602"
 
 case $mode in
   staged)
