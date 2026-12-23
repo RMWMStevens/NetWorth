@@ -171,6 +171,22 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         Changed(nameof(CanImport));
     }
 
+    /// <summary>Clears the picked files, the preview and the last report.</summary>
+    public void Clear()
+    {
+        Error = null;
+        Report = null;
+        _lastError = null;
+        _lastErrorFile = null;
+        _lastReports = null;
+        _paths = [];
+        FileNames = [];
+        Accounts = [];
+        Changed(nameof(FileNames));
+        Changed(nameof(Accounts));
+        Changed(nameof(CanImport));
+    }
+
     /// <summary>Re-builds every text after a language switch.</summary>
     public void RefreshTexts()
     {
