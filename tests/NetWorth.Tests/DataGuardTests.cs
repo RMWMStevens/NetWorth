@@ -1,3 +1,6 @@
+using System.Security.Cryptography;
+using System.Text.RegularExpressions;
+
 namespace NetWorth.Tests;
 
 /// <summary>No data file and no bank number gets into the repository: the list, the hooks and CI.</summary>
@@ -287,6 +290,38 @@ public sealed class DataGuardTests : IClassFixture<GuardRepository>
         _repository.CommitUnchecked("export.csv", "made up");
 
         AssertRefused("export.csv: not on the list");
+    }
+
+    [Fact]
+    public void Push_AppIconWithOtherContentCommittedPastTheHook_IsRefusedByHookAndCi()
+    {
+        var changed = AppIcon();
+        changed[^1] ^= 0xFF;
+        _repository.AddBytes(IconPath, changed);
+        var (exitCode, output) = _repository.Git("commit", "--quiet", "--no-verify", "--message=Add");
+        Assert.True(exitCode == 0, output);
+
+        AssertRefused("not the app icon this check knows");
+    }
+
+    [Fact]
+    public void Push_NewAppIconWithItsHashInOneCommit_Passes()
+    {
+        var changed = AppIcon();
+        changed[^1] ^= 0xFF;
+        _repository.AddBytes(IconPath, changed);
+        // The range half reads the hash from each commit's own copy of the script, so a new icon
+        // and its new hash must travel in one commit.
+        var hash = Convert.ToHexString(SHA256.HashData(changed)).ToLowerInvariant();
+        var script = File.ReadAllText(Path.Combine(OfflineTests.RepositoryRoot(), ".githooks", "check"));
+        _repository.Write(".githooks/check", Regex.Replace(script, "(?m)^icon_sha256=\"[0-9a-f]+\"", $"icon_sha256=\"{hash}\""));
+        var (addExit, addOutput) = _repository.Git("add", "--", ".githooks/check");
+        Assert.True(addExit == 0, addOutput);
+        var (exitCode, output) = _repository.Git("commit", "--quiet", "--message=Add");
+        Assert.True(exitCode == 0, output);
+
+        Assert.Equal(0, _repository.Push().ExitCode);
+        Assert.Equal(0, _repository.CheckRange().ExitCode);
     }
 
     [Fact]
