@@ -178,26 +178,24 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
         UpdateNote();
     }
 
-    // One balance per month before the payments go: the balance after the last row of that month.
+    // One balance per month before the payments go: the balance after the last row of that month
+    // that has one, so a month whose last row has no balance keeps its balance.
     private static void KeepMonthlyBalances(VaultSession session, long accountId)
     {
-        foreach (var month in session.ListTransactions(accountId).GroupBy(row => row.BookingDate.ToString("yyyy-MM", CultureInfo.InvariantCulture)))
+        var rows = session.ListTransactions(accountId)
+            .Select(row => new BalanceRow(row.BookingDate, row.AmountCents, row.BalanceAfterCents, BalanceRow.SequenceOf(row.Volgnr), row.Id))
+            .ToList();
+        foreach (var row in MonthlyBalanceRows.LastWithBalancePerMonth(rows))
         {
-            var last = month.OrderBy(row => row.BookingDate).ThenBy(row => SequenceOf(row.Volgnr) ?? long.MaxValue).ThenBy(row => row.Id).Last();
-            if (last.BalanceAfterCents is { } balance)
+            session.SetMonthlyBalance(new MonthlyBalance
             {
-                session.SetMonthlyBalance(new MonthlyBalance
-                {
-                    AccountId = accountId,
-                    Month = month.Key,
-                    BalanceDate = last.BookingDate,
-                    BalanceCents = balance,
-                });
-            }
+                AccountId = accountId,
+                Month = row.Date.ToString("yyyy-MM", CultureInfo.InvariantCulture),
+                BalanceDate = row.Date,
+                BalanceCents = row.BalanceAfterCents!.Value,
+            });
         }
     }
-
-    private static long? SequenceOf(string? volgnr) => volgnr is not null && long.TryParse(volgnr, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : null;
 
     private void UpdateNote()
     {

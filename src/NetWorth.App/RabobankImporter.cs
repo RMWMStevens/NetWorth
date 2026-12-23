@@ -87,33 +87,27 @@ internal sealed class RabobankImporter
             }
 
             accountReport.BalanceGaps = BalanceCheck.FindGaps(session.ListTransactions(account.Id)
-                .Select(row => new BalanceRow(row.BookingDate, row.AmountCents, row.BalanceAfterCents, SequenceOf(row.Volgnr), row.Id))
+                .Select(row => new BalanceRow(row.BookingDate, row.AmountCents, row.BalanceAfterCents, BalanceRow.SequenceOf(row.Volgnr), row.Id))
                 .ToList());
         }
 
         return report;
     }
 
-    private static long? SequenceOf(string? volgnr) => volgnr is not null && long.TryParse(volgnr, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : null;
-
-    // One balance per month: the balance after the last row of that month.
+    // One balance per month: the balance after the last row of that month that has one.
     private static void SaveMonthlyBalances(VaultSession session, long accountId, IReadOnlyList<KeyedRow> keyed)
     {
-        foreach (var month in keyed.GroupBy(item => item.Row.BookingDate.ToString("yyyy-MM", CultureInfo.InvariantCulture)))
+        var rows = keyed.Select((item, index) => new BalanceRow(
+            item.Row.BookingDate, item.Row.AmountCents, item.Row.BalanceAfterCents, BalanceRow.SequenceOf(item.Row.Volgnr), index)).ToList();
+        foreach (var row in MonthlyBalanceRows.LastWithBalancePerMonth(rows))
         {
-            var last = month.OrderBy(item => item.Row.BookingDate)
-                .ThenBy(item => SequenceOf(item.Row.Volgnr) ?? long.MaxValue)
-                .Last();
-            if (last.Row.BalanceAfterCents is { } balance)
+            session.SetMonthlyBalance(new MonthlyBalance
             {
-                session.SetMonthlyBalance(new MonthlyBalance
-                {
-                    AccountId = accountId,
-                    Month = month.Key,
-                    BalanceDate = last.Row.BookingDate,
-                    BalanceCents = balance,
-                });
-            }
+                AccountId = accountId,
+                Month = row.Date.ToString("yyyy-MM", CultureInfo.InvariantCulture),
+                BalanceDate = row.Date,
+                BalanceCents = row.BalanceAfterCents!.Value,
+            });
         }
     }
 
