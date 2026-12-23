@@ -68,6 +68,16 @@ public sealed class CsvParserTests
     }
 
     [Fact]
+    public void Parse_LoneCr_EndsTheRows()
+    {
+        var rows = CsvParser.Parse("\"a\",\"b\"\r\"c\",\"d\"\r");
+
+        Assert.Equal(2, rows.Count);
+        Assert.Equal(new[] { "a", "b" }, rows[0]);
+        Assert.Equal(new[] { "c", "d" }, rows[1]);
+    }
+
+    [Fact]
     public void Parse_NewlineInsideQuotes_StaysInTheField()
     {
         var rows = CsvParser.Parse("\"a\nb\",\"c\"");

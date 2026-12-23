@@ -82,6 +82,19 @@ public sealed class RabobankCsvReaderTests
     }
 
     [Fact]
+    public void Parse_LoneCrLineEnds_ReadsTheSameRows()
+    {
+        // Some exports end their rows with a lone \r; every row must still read, not merge into one.
+        var text = File.ReadAllText(TestFiles.PathOf("rabobank.csv"))
+            .Replace("\r\n", "\n", StringComparison.Ordinal)
+            .Replace("\n", "\r", StringComparison.Ordinal);
+
+        var rows = RabobankCsvReader.Parse(Encoding.UTF8.GetBytes(text));
+
+        Assert.Equal(RabobankCsvReader.Parse(TestFiles.BytesOf("rabobank.csv")), rows);
+    }
+
+    [Fact]
     public void Parse_UnknownHeader_RefusesWithTheMissingColumnNamesAndNoRow()
     {
         var error = Assert.Throws<KnownErrorException>(() => RabobankCsvReader.Parse(TestFiles.BytesOf("trade-republic.csv")));

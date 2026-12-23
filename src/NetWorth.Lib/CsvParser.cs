@@ -80,11 +80,17 @@ public static class CsvParser
             {
                 EndField();
             }
-            else if (c == '\n')
+            else if (c is '\r' or '\n')
             {
+                // A lone \r ends a row too. In \r\n the \n is skipped, so the pair ends one row.
+                if (c == '\r' && index + 1 < text.Length && text[index + 1] == '\n')
+                {
+                    index++;
+                }
+
                 EndRow();
             }
-            else if (c != '\r')
+            else
             {
                 field.Append(c);
             }
