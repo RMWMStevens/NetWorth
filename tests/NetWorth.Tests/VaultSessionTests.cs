@@ -101,6 +101,19 @@ public sealed class VaultSessionTests : IDisposable
     }
 
     [Fact]
+    public void AddTransaction_WithAnUnknownAccount_IsRefused()
+    {
+        // Guards the default: the app's SQLite package reports foreign_keys = 1 on a plain
+        // connection, so no PRAGMA is needed and a payment cannot point at a missing account.
+        var vault = NewVault();
+        vault.Create(RecoveryKey.Generate());
+        using var session = vault.OpenWithWindowsKey();
+        var transaction = new Transaction { AccountId = 999, DedupKey = "V:1", ContentHash = "abc", BookingDate = new DateOnly(2026, 1, 2), AmountCents = 1 };
+
+        Assert.Throws<SqliteException>(() => session.AddTransaction(transaction));
+    }
+
+    [Fact]
     public void BeginTransaction_WithoutCommit_RollsBack()
     {
         var vault = NewVault();

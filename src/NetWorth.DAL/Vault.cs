@@ -249,13 +249,6 @@ public sealed class Vault
         try
         {
             connection.Open();
-            using (var command = connection.CreateCommand())
-            {
-                // SQLite keeps foreign keys off unless each connection asks for them.
-                command.CommandText = "PRAGMA foreign_keys = ON";
-                command.ExecuteNonQuery();
-            }
-
             DatabaseKey.Apply(connection, Convert.ToHexString(databaseKey));
             // Reading the schema proves the key now: a wrong key fails here with error 26, not on a later screen.
             using (var command = connection.CreateCommand())
