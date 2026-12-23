@@ -42,9 +42,11 @@ public sealed class ImportKeyTests
     public void Assign_SameContentInAnotherOrder_GivesTheSameKeys()
     {
         var first = ImportKey.Assign([Row(null, 100), Row(null, 200)], AccountLevel.Everything);
-        var second = ImportKey.Assign([Row(null, 100), Row(null, 200)], AccountLevel.Everything);
+        var second = ImportKey.Assign([Row(null, 200), Row(null, 100)], AccountLevel.Everything);
 
-        Assert.Equal(first.Select(row => row.DedupKey), second.Select(row => row.DedupKey));
+        Assert.Equal(
+            first.Select(row => row.DedupKey).OrderBy(key => key, StringComparer.Ordinal),
+            second.Select(row => row.DedupKey).OrderBy(key => key, StringComparer.Ordinal));
     }
 
     [Fact]
