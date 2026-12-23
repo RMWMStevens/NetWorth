@@ -1,3 +1,6 @@
+using System.Security.Cryptography;
+using System.Text.RegularExpressions;
+
 namespace NetWorth.Tests;
 
 /// <summary>No data file and no bank number gets into the repository: the list, the hooks and CI.</summary>
@@ -188,6 +191,65 @@ public sealed class DataGuardTests : IClassFixture<GuardRepository>
         Assert.DoesNotContain("not on the list", output, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Commit_AppIconAtItsExactPath_Passes()
+    {
+        _repository.AddBytes(IconPath, AppIcon());
+
+        var (exitCode, output) = _repository.Git("commit", "--quiet", "--message=Add");
+
+        Assert.True(exitCode == 0, output);
+    }
+
+    [Theory]
+    [InlineData("src/NetWorth.App/other.ico")]
+    [InlineData("docs/logo.ico")]
+    public void Commit_AppIconAtAnotherPath_IsRefused(string path)
+    {
+        _repository.AddBytes(path, AppIcon());
+
+        var (exitCode, output) = _repository.Git("commit", "--quiet", "--message=Add");
+
+        Assert.NotEqual(0, exitCode);
+        Assert.Contains("not on the list", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Commit_AppIconWithOtherContent_IsRefused()
+    {
+        _repository.AddBytes(IconPath, ChangedAppIcon());
+
+        var (exitCode, output) = _repository.Git("commit", "--quiet", "--message=Add");
+
+        Assert.NotEqual(0, exitCode);
+        Assert.Contains("not the app icon this check knows", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Commit_AppIconThatAGlobLineAllows_IsStillRefusedAsBinary()
+    {
+        var list = File.ReadAllText(Path.Combine(OfflineTests.RepositoryRoot(), ".gitignore"));
+        _repository.Write(".gitignore", list + "!/src/**/*.ico\n");
+        _repository.AddBytes("src/NetWorth.App/other.ico", AppIcon());
+        _repository.Git("add", "--all");
+
+        var (exitCode, output) = _repository.Git("commit", "--quiet", "--message=Add");
+
+        Assert.NotEqual(0, exitCode);
+        Assert.Contains("binary file", output, StringComparison.Ordinal);
+    }
+
+    private const string IconPath = "src/NetWorth.App/logo.ico";
+
+    private static byte[] AppIcon() => File.ReadAllBytes(Path.Combine(OfflineTests.RepositoryRoot(), "src", "NetWorth.App", "logo.ico"));
+
+    private static byte[] ChangedAppIcon()
+    {
+        var changed = AppIcon();
+        changed[^1] ^= 0xFF;
+        return changed;
+    }
+
     public static TheoryData<string, string> Allowed()
     {
         // The number whose right check digits would be 97: 00 then also passes mod 97.
@@ -233,6 +295,35 @@ public sealed class DataGuardTests : IClassFixture<GuardRepository>
         _repository.CommitUnchecked("export.csv", "made up");
 
         AssertRefused("export.csv: not on the list");
+    }
+
+    [Fact]
+    public void Push_AppIconWithOtherContentCommittedPastTheHook_IsRefusedByHookAndCi()
+    {
+        _repository.AddBytes(IconPath, ChangedAppIcon());
+        var (exitCode, output) = _repository.Git("commit", "--quiet", "--no-verify", "--message=Add");
+        Assert.True(exitCode == 0, output);
+
+        AssertRefused("not the app icon this check knows");
+    }
+
+    [Fact]
+    public void Push_NewAppIconWithItsHashInOneCommit_Passes()
+    {
+        var changed = ChangedAppIcon();
+        _repository.AddBytes(IconPath, changed);
+        // The range half reads the hash from each commit's own copy of the script, so a new icon
+        // and its new hash must travel in one commit.
+        var hash = Convert.ToHexString(SHA256.HashData(changed)).ToLowerInvariant();
+        var script = File.ReadAllText(Path.Combine(OfflineTests.RepositoryRoot(), ".githooks", "check"));
+        _repository.Write(".githooks/check", Regex.Replace(script, "(?m)^icon_sha256=\"[0-9a-f]+\"", $"icon_sha256=\"{hash}\""));
+        var (addExit, addOutput) = _repository.Git("add", "--", ".githooks/check");
+        Assert.True(addExit == 0, addOutput);
+        var (exitCode, output) = _repository.Git("commit", "--quiet", "--message=Add");
+        Assert.True(exitCode == 0, output);
+
+        Assert.Equal(0, _repository.Push().ExitCode);
+        Assert.Equal(0, _repository.CheckRange().ExitCode);
     }
 
     [Fact]
