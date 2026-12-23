@@ -67,6 +67,10 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
         get => _ownerIndex;
         set
         {
+            // The combo box reports -1 while its list is replaced (a language switch); keep the value.
+            if (value < 0)
+                return;
+
             _ownerIndex = value;
             Changed(nameof(OwnerIndex));
         }
@@ -77,6 +81,10 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
         get => _levelIndex;
         set
         {
+            // The combo box reports -1 while its list is replaced (a language switch); keep the value.
+            if (value < 0)
+                return;
+
             _levelIndex = value;
             Changed(nameof(LevelIndex));
             UpdateNote();
@@ -182,6 +190,9 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
         Changed(nameof(Texts));
         Changed(nameof(OwnerNames));
         Changed(nameof(LevelNames));
+        // The new name lists clear the combo boxes; push the kept indices back into them.
+        Changed(nameof(OwnerIndex));
+        Changed(nameof(LevelIndex));
         Changed(nameof(Accounts));
         UpdateNote();
     }

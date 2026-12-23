@@ -38,6 +38,57 @@ public sealed class ImportHouseholdScreenTests
     }
 
     [AvaloniaFact]
+    public void LanguageSwitch_OnBothScreens_KeepsTheChosenIndices()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        vault.Create(RecoveryKey.Generate());
+        using var session = vault.OpenWithWindowsKey();
+        var path = temp.PathTo("rabobank.csv");
+        File.Copy(TestFiles.PathOf("rabobank.csv"), path);
+        new RabobankImporter().ImportFile(session, path, new Dictionary<AccountKey, NewAccountChoice>());
+        var window = new MainWindow(session, vault, Language.English);
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var main = (MainViewModel)window.DataContext!;
+
+        // Household: choose an owner and a level, then switch the language. The new name lists
+        // clear the combo boxes, and the -1 they report must not reach the view model.
+        main.Selected = main.Screens.Single(item => item.Screen == Screen.Household);
+        Dispatcher.UIThread.RunJobs();
+        var householdView = window.FindControl<HouseholdView>("HouseholdView")!;
+        var household = (HouseholdViewModel)householdView.DataContext!;
+        household.OwnerIndex = (int)AccountOwner.Partner;
+        household.LevelIndex = (int)AccountLevel.AmountsAndCategories;
+
+        window.FindControl<ComboBox>("LanguageBox")!.SelectedIndex = (int)Language.Dutch;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal((int)AccountOwner.Partner, household.OwnerIndex);
+        Assert.Equal((int)AccountLevel.AmountsAndCategories, household.LevelIndex);
+        Assert.Equal((int)AccountLevel.AmountsAndCategories, householdView.FindControl<ComboBox>("LevelBox")!.SelectedIndex);
+
+        // Import: pick a file with a second, new account, choose for it, and switch back.
+        main.Selected = main.Screens.Single(item => item.Screen == Screen.Import);
+        Dispatcher.UIThread.RunJobs();
+        var other = temp.PathTo("rabobank-two-accounts.csv");
+        File.Copy(TestFiles.PathOf("rabobank-two-accounts.csv"), other);
+        var import = (ImportViewModel)window.FindControl<ImportView>("ImportView")!.DataContext!;
+        import.UseFiles([other]);
+        var preview = import.Accounts.Single(item => item.Account.Iban == "NL00TEST0000000002");
+        preview.OwnerIndex = (int)AccountOwner.Partner;
+        preview.LevelIndex = (int)AccountLevel.BalancesOnly;
+
+        window.FindControl<ComboBox>("LanguageBox")!.SelectedIndex = (int)Language.English;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal((int)AccountOwner.Partner, preview.OwnerIndex);
+        Assert.Equal((int)AccountLevel.BalancesOnly, preview.LevelIndex);
+        window.Close();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    [AvaloniaFact]
     public void Navigation_ToHousehold_ShowsTheAccountsAndTheEditor()
     {
         using var temp = new TempFolder();

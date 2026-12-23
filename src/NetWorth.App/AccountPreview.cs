@@ -38,6 +38,10 @@ public sealed class AccountPreview : INotifyPropertyChanged
         get => _ownerIndex;
         set
         {
+            // The combo box reports -1 while its list is replaced (a language switch); keep the value.
+            if (value < 0)
+                return;
+
             _ownerIndex = value;
             Changed(nameof(OwnerIndex));
         }
@@ -48,6 +52,10 @@ public sealed class AccountPreview : INotifyPropertyChanged
         get => _levelIndex;
         set
         {
+            // The combo box reports -1 while its list is replaced (a language switch); keep the value.
+            if (value < 0)
+                return;
+
             _levelIndex = value;
             Changed(nameof(LevelIndex));
         }
@@ -64,6 +72,9 @@ public sealed class AccountPreview : INotifyPropertyChanged
         Changed(nameof(Summary));
         Changed(nameof(OwnerNames));
         Changed(nameof(LevelNames));
+        // The new name lists clear the combo boxes; push the kept indices back into them.
+        Changed(nameof(OwnerIndex));
+        Changed(nameof(LevelIndex));
     }
 
     private void Changed(string property) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
