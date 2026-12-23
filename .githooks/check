@@ -73,7 +73,7 @@ else
 fi
 
 # 3. No bank number or data row in an added line, a file name or a commit message.
-content=$(added | LC_ALL=C awk -v icon="$icon_path" '
+content=$(added | LC_ALL=C awk '
   # The mod 97 check of an IBAN. The check digits 00, 01 and 99 are never given out.
   function valid(s,   t, i, c, r, digits) {
     digits = substr(s, 3, 2)
@@ -127,8 +127,6 @@ content=$(added | LC_ALL=C awk -v icon="$icon_path" '
   header && /^\+\+\+ / { file = substr($0, 7); sub(/\t$/, "", file); next }
   /^@@/ { header = 0; next }
   header || !/^\+/ { next }
-  # The content of the icon is pinned by its SHA-256 above, so the text scan skips its lines.
-  file == icon { next }
   # A package hash is random text that can look like an IBAN.
   file ~ /packages\.lock\.json$/ && /^\+ *"contentHash": "[A-Za-z0-9+\/=]*",?$/ { next }
   {
