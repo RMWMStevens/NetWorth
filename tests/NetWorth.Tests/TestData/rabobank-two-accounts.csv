@@ -1,0 +1,6 @@
+"IBAN/BBAN","Munt","BIC","Volgnr","Datum","Rentedatum","Bedrag","Saldo na trn","Tegenrekening IBAN/BBAN","Naam tegenpartij","Naam uiteindelijke partij","Naam initiërende partij","BIC tegenpartij","Code","Batch ID","Transactiereferentie","Machtigingskenmerk","Incassant ID","Betalingskenmerk","Omschrijving-1","Omschrijving-2","Omschrijving-3","Reden retour","Oorspr bedrag","Oorspr munt","Koers"
+"NL00TEST0000000001","EUR","RABONL2U","1","2026-01-02","","+100,00","+100,00","NL00TEST0000000003","Werkgever Voorbeeld BV","","","","","","","","","","Eerste rekening een","","","","","",""
+"NL00TEST0000000001","EUR","RABONL2U","2","2026-01-03","","+50,00","+150,00","NL00TEST0000000004","Vriend Voorbeeld","","","","","","","","","","Eerste rekening twee","","","","","",""
+"NL00TEST0000000001","EUR","RABONL2U","3","2026-01-04","","-10,00","+140,00","NL00TEST0000000005","Winkel Voorbeeld","","","","","","","","","","Eerste rekening drie","","","","","",""
+"NL00TEST0000000002","EUR","RABONL2U","1","2026-01-02","","+500,00","+500,00","NL00TEST0000000003","Werkgever Voorbeeld BV","","","","","","","","","","Tweede rekening een","","","","","",""
+"NL00TEST0000000002","EUR","RABONL2U","2","2026-01-06","","-25,00","+475,00","NL00TEST0000000005","Winkel Voorbeeld","","","","","","","","","","Tweede rekening twee","","","","","",""

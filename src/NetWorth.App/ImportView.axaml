@@ -1,0 +1,60 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:NetWorth.App"
+             x:Class="NetWorth.App.ImportView"
+             x:DataType="local:ImportViewModel">
+
+  <DockPanel>
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,12">
+      <Button Content="{Binding Texts.PickFiles}" Click="PickFilesClick" />
+      <Button Content="{Binding Texts.ImportButton}" Click="ImportClick" IsEnabled="{Binding CanImport}" />
+    </StackPanel>
+
+    <ScrollViewer>
+      <StackPanel Spacing="8">
+        <ItemsControl ItemsSource="{Binding FileNames}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <TextBlock Text="{Binding .}" Foreground="{StaticResource Muted}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <ItemsControl ItemsSource="{Binding Accounts}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="local:AccountPreview">
+              <StackPanel Spacing="4" Margin="0,4">
+                <TextBlock Text="{Binding Summary}" />
+                <TextBlock Text="{Binding Texts.NewAccount}" IsVisible="{Binding IsNew}" Foreground="{StaticResource Muted}" />
+                <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsNew}">
+                  <Label Content="{Binding Texts.OwnerLabel}" Target="OwnerBox" VerticalAlignment="Center" Foreground="{StaticResource Muted}" />
+                  <ComboBox x:Name="OwnerBox"
+                            MinHeight="44" MinWidth="144"
+                            ItemsSource="{Binding OwnerNames}"
+                            SelectedIndex="{Binding OwnerIndex}"
+                            AutomationProperties.Name="{Binding OwnerBoxName}" />
+                  <Label Content="{Binding Texts.LevelLabel}" Target="LevelBox" VerticalAlignment="Center" Foreground="{StaticResource Muted}" />
+                  <ComboBox x:Name="LevelBox"
+                            MinHeight="44" MinWidth="240"
+                            ItemsSource="{Binding LevelNames}"
+                            SelectedIndex="{Binding LevelIndex}"
+                            AutomationProperties.Name="{Binding LevelBoxName}" />
+                </StackPanel>
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <TextBlock Text="{Binding Report}"
+                   IsVisible="{Binding HasReport}"
+                   TextWrapping="Wrap"
+                   AutomationProperties.LiveSetting="Polite" />
+        <TextBlock Text="{Binding Error}"
+                   IsVisible="{Binding HasError}"
+                   TextWrapping="Wrap"
+                   Foreground="{StaticResource Muted}"
+                   AutomationProperties.LiveSetting="Polite" />
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

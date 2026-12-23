@@ -1,0 +1,6 @@
+"IBAN/BBAN","Date","Amount","Bal After Bkng","Ccy","Seq No","BIC","Value Date","Counterpty IBAN/BBAN","Name Counterpty","Description-1","Description-2","Description-3","Collector ID","Name Ultimate Pty","Name Initiating Pty","Counterpty BIC","Code","Batch ID","Transaction Reference","Mandate Reference","Payment Reference","Reasoncode","Instr Amt","Instr Ccy","Rate"
+"NL00TEST0000000001","2026-01-02","+1000,00","+1000,00","EUR","1","RABONL2U","","NL00TEST0000000002","Werkgever Voorbeeld BV","Salaris januari","","","","","","","","","","","","","","",""
+"NL00TEST0000000001","2026-01-05","-42,17","+957,83","EUR","2","RABONL2U","","NL00TEST0000000003","Supermarkt Voorbeeld","Boodschappen","","","","","","","","","","","","","","",""
+"NL00TEST0000000001","2026-01-10","-125,50","+832,33","EUR","3","RABONL2U","","NL00TEST0000000004","Energie Voorbeeld NV","Voorschot januari","","","","","","","","","","","","","","",""
+"NL00TEST0000000001","2026-01-15","-8,99","+823,34","EUR","4","RABONL2U","","NL00TEST0000000005","Streaming Voorbeeld","Abonnement januari","","","","","","","","","","","","","","",""
+"NL00TEST0000000001","2026-01-31","+2,41","+825,75","EUR","5","RABONL2U","2026-01-31","","","Rente over januari","","","","","","","","","","","","","","",""

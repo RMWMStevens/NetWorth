@@ -9,6 +9,9 @@ public partial class MainWindow : Window
 {
     private readonly Vault? _vault;
     private VaultSession? _session;
+    private ImportViewModel? _import;
+    private HouseholdViewModel? _household;
+    private bool _wired;
 
     // Without a vault, as the tests build the window: the data menu stays disabled.
     public MainWindow()
@@ -16,6 +19,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         MakeBackupItem.IsEnabled = false;
         RestoreBackupItem.IsEnabled = false;
+        DataContextChanged += (_, _) => WireScreens();
     }
 
     internal MainWindow(VaultSession session, Vault vault, Language language) : this()
@@ -30,6 +34,46 @@ public partial class MainWindow : Window
     }
 
     private Texts Texts => ((MainViewModel)DataContext!).Texts;
+
+    // The screens get the session through a provider, so a restore that replaces the session
+    // reaches them too. The language switch reaches them through RefreshTexts.
+    private void WireScreens()
+    {
+        if (_wired || DataContext is not MainViewModel main)
+        {
+            return;
+        }
+
+        _wired = true;
+        _import = new ImportViewModel(() => _session, () => main.Texts);
+        _household = new HouseholdViewModel(() => _session, () => main.Texts);
+        ImportView.DataContext = _import;
+        HouseholdView.DataContext = _household;
+        main.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(MainViewModel.Selected))
+            {
+                ShowScreen(main.Selected.Screen);
+            }
+            else if (args.PropertyName == nameof(MainViewModel.Texts))
+            {
+                _import.RefreshTexts();
+                _household.RefreshTexts();
+            }
+        };
+        ShowScreen(main.Selected.Screen);
+    }
+
+    private void ShowScreen(Screen screen)
+    {
+        PlaceholderView.IsVisible = screen is not Screen.Import and not Screen.Household;
+        ImportView.IsVisible = screen == Screen.Import;
+        HouseholdView.IsVisible = screen == Screen.Household;
+        if (screen == Screen.Household)
+        {
+            _household?.Refresh();
+        }
+    }
 
     private async void MakeBackupClick(object? sender, RoutedEventArgs e)
     {
@@ -51,6 +95,16 @@ public partial class MainWindow : Window
         }
     }
 
+    // The screens held rows of the old database; read them again from the restored one, so Save
+    // does not run by an old Id and a picked preview does not keep its old IsNew. Internal so a
+    // headless test can drive a restore over an open window without the file picker.
+    internal void UseRestoredSession(VaultSession opened)
+    {
+        _session = opened;
+        _household?.Refresh();
+        _import?.Clear();
+    }
+
     private async void RestoreBackupClick(object? sender, RoutedEventArgs e)
     {
         if (_vault is null)
@@ -70,7 +124,7 @@ public partial class MainWindow : Window
 
         if (window.Session is { } opened)
         {
-            _session = opened;
+            UseRestoredSession(opened);
             await new MessageWindow(Texts, Texts.RestoredDone).ShowDialog(this);
         }
         else if (_session is null)

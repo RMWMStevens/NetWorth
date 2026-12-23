@@ -23,6 +23,9 @@ internal static class ErrorText
         ErrorKind.DatabaseNewerThanApp => texts.DatabaseNewerThanApp,
         ErrorKind.InsideGitFolder => texts.InsideGitFolder,
         ErrorKind.InsideStackFolder => texts.InsideStackFolder,
+        ErrorKind.NotARabobankCsv => texts.NotARabobankCsv,
+        // The message of this kind holds the missing column names, the app's own constants.
+        ErrorKind.MissingColumns => string.Format(texts.MissingColumns, error.Message),
         _ => Fallback(texts, error),
     };
 

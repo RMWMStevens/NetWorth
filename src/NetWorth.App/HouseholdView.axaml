@@ -1,0 +1,51 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:NetWorth.App"
+             x:Class="NetWorth.App.HouseholdView"
+             x:DataType="local:HouseholdViewModel">
+
+  <DockPanel>
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,12">
+      <Button Content="{Binding Texts.SaveButton}" Click="SaveClick" IsEnabled="{Binding HasSelection}" />
+    </StackPanel>
+
+    <Grid ColumnDefinitions="360,*" RowDefinitions="*">
+      <ListBox ItemsSource="{Binding Accounts}"
+               SelectedItem="{Binding Selected}"
+               AutomationProperties.Name="{Binding Texts.Household}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="local:AccountRow">
+            <TextBlock Text="{Binding DisplayLine}" TextTrimming="CharacterEllipsis" />
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+
+      <StackPanel Grid.Column="1" Margin="16,0,0,0" Spacing="8" IsVisible="{Binding HasSelection}">
+        <Label Content="{Binding Texts.OwnerLabel}" Target="OwnerBox" Foreground="{StaticResource Muted}" />
+        <ComboBox x:Name="OwnerBox"
+                  MinHeight="44"
+                  HorizontalAlignment="Left" MinWidth="240"
+                  ItemsSource="{Binding OwnerNames}"
+                  SelectedIndex="{Binding OwnerIndex}"
+                  AutomationProperties.Name="{Binding Texts.OwnerLabel}" />
+        <Label Content="{Binding Texts.LevelLabel}" Target="LevelBox" Foreground="{StaticResource Muted}" />
+        <ComboBox x:Name="LevelBox"
+                  MinHeight="44"
+                  HorizontalAlignment="Left" MinWidth="240"
+                  ItemsSource="{Binding LevelNames}"
+                  SelectedIndex="{Binding LevelIndex}"
+                  AutomationProperties.Name="{Binding Texts.LevelLabel}" />
+        <TextBlock Text="{Binding Note}"
+                   IsVisible="{Binding HasNote}"
+                   TextWrapping="Wrap"
+                   Foreground="{StaticResource Muted}"
+                   AutomationProperties.LiveSetting="Polite" />
+        <TextBlock Text="{Binding Error}"
+                   IsVisible="{Binding HasError}"
+                   TextWrapping="Wrap"
+                   Foreground="{StaticResource Muted}"
+                   AutomationProperties.LiveSetting="Polite" />
+      </StackPanel>
+    </Grid>
+  </DockPanel>
+</UserControl>

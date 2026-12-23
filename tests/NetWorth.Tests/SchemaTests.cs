@@ -30,14 +30,18 @@ public sealed class SchemaTests
     }
 
     [Fact]
-    public void Apply_OnANewDatabase_CreatesTheTableAndRecordsTheVersion()
+    public void Apply_OnANewDatabase_CreatesTheTablesAndRecordsTheVersion()
     {
         using var connection = OpenNew();
 
         Schema.Apply(connection);
 
-        // One script today; the count is pinned so a new script updates this test on purpose.
-        Assert.Equal(1, ReadVersion(connection));
+        // Four scripts today; the count is pinned so a new script updates this test on purpose.
+        Assert.Equal(4, ReadVersion(connection));
+        Assert.True(TableExists(connection, "MetaValues"));
+        Assert.True(TableExists(connection, "Accounts"));
+        Assert.True(TableExists(connection, "Transactions"));
+        Assert.True(TableExists(connection, "MonthlyBalances"));
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT count(*) FROM MetaValues";
         Assert.Equal(0L, command.ExecuteScalar());
@@ -78,7 +82,7 @@ public sealed class SchemaTests
         // A reopen runs this again; the script must not run a second time.
         Schema.Apply(connection);
 
-        Assert.Equal(1, ReadVersion(connection));
+        Assert.Equal(4, ReadVersion(connection));
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT Value FROM MetaValues WHERE Key = 'mark'";
         Assert.Equal("Jane Example", command.ExecuteScalar());
@@ -138,7 +142,7 @@ public sealed class SchemaTests
         using var connection = OpenNew();
         using (var set = connection.CreateCommand())
         {
-            set.CommandText = "PRAGMA user_version = 2";
+            set.CommandText = "PRAGMA user_version = 5";
             set.ExecuteNonQuery();
         }
 
@@ -146,6 +150,6 @@ public sealed class SchemaTests
 
         Assert.Equal(ErrorKind.DatabaseNewerThanApp, error.Kind);
         Assert.Equal("This database was made by a newer version of NetWorth. Update the app.", error.Message);
-        Assert.Equal(2, ReadVersion(connection));
+        Assert.Equal(5, ReadVersion(connection));
     }
 }

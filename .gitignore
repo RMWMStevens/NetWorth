@@ -42,3 +42,7 @@ obj/
 # tests/ also skips the data-row rule of the hooks for that file; the IBAN rule still applies.
 !/tests/NetWorth.Tests/TestData/rabobank.csv
 !/tests/NetWorth.Tests/TestData/trade-republic.csv
+!/tests/NetWorth.Tests/TestData/rabobank-english.csv
+!/tests/NetWorth.Tests/TestData/rabobank-windows-1252.csv
+!/tests/NetWorth.Tests/TestData/rabobank-two-accounts.csv
+!/tests/NetWorth.Tests/TestData/rabobank-lone-quote.csv
