@@ -176,6 +176,68 @@ public class MainWindowTests
         File.Delete(temp.PathTo("data/networth.db"));
     }
 
+    [AvaloniaFact]
+    public void Restore_OverAnOpenWindow_ShowsTheRestoredAccountsAndClearsTheImportPick()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        var recoveryKey = RecoveryKey.Generate();
+        vault.Create(recoveryKey);
+        var session = vault.OpenWithWindowsKey();
+        var first = temp.PathTo("rabobank.csv");
+        File.Copy(TestFiles.PathOf("rabobank.csv"), first);
+        new RabobankImporter().ImportFile(session, first, new Dictionary<AccountKey, NewAccountChoice>());
+        var backup = vault.Backup(temp.PathTo("backups"));
+
+        // The live database moves on after the backup: a second account joins. The two-accounts
+        // file also holds other rows for the first account, so keep only its second-account rows.
+        var second = temp.PathTo("rabobank-second-account.csv");
+        temp.Write("rabobank-second-account.csv", string.Join("\n",
+            File.ReadAllLines(TestFiles.PathOf("rabobank-two-accounts.csv"))
+                .Where(line => line.StartsWith("\"IBAN/BBAN\"", StringComparison.Ordinal) || line.StartsWith("\"NL00TEST0000000002\"", StringComparison.Ordinal))));
+        new RabobankImporter().ImportFile(session, second, new Dictionary<AccountKey, NewAccountChoice>());
+
+        var window = new MainWindow(session, vault, Language.English);
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var main = (MainViewModel)window.DataContext!;
+
+        main.Selected = main.Screens.Single(item => item.Screen == Screen.Household);
+        Dispatcher.UIThread.RunJobs();
+        var household = (HouseholdViewModel)window.FindControl<HouseholdView>("HouseholdView")!.DataContext!;
+        Assert.Equal(2, household.Accounts.Count);
+        // The selection sits on the second account, whose Id does not exist in the restored database.
+        household.Selected = household.Accounts.Single(row => row.Account.Iban == "NL00TEST0000000002");
+
+        main.Selected = main.Screens.Single(item => item.Screen == Screen.Import);
+        Dispatcher.UIThread.RunJobs();
+        var import = (ImportViewModel)window.FindControl<ImportView>("ImportView")!.DataContext!;
+        import.UseFiles([first]);
+        Assert.True(import.CanImport);
+
+        // The restore itself, as the Data menu runs it: the old session closes once the backup copy
+        // is proven good, the backup replaces the database, and a new session opens on it.
+        vault.Restore(backup, recoveryKey, () => session.Dispose());
+        window.UseRestoredSession(vault.OpenWithWindowsKey());
+        Dispatcher.UIThread.RunJobs();
+
+        var restored = Assert.Single(household.Accounts);
+        Assert.Equal("NL00TEST0000000001", restored.Account.Iban);
+        Assert.Equal("NL00TEST0000000001", household.Selected!.Account.Iban);
+        Assert.Empty(import.FileNames);
+        Assert.Empty(import.Accounts);
+        Assert.False(import.CanImport);
+
+        main.Selected = main.Screens.Single(item => item.Screen == Screen.Household);
+        Dispatcher.UIThread.RunJobs();
+        var drawn = window.FindControl<HouseholdView>("HouseholdView")!.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text).ToList();
+        Assert.Contains(drawn, text => text is not null && text.Contains("NL00TEST0000000001", StringComparison.Ordinal));
+        Assert.DoesNotContain(drawn, text => text is not null && text.Contains("NL00TEST0000000002", StringComparison.Ordinal));
+
+        window.Close();
+        Dispatcher.UIThread.RunJobs();
+    }
+
     private static void AssertReadable(TextBlock text, Color background)
     {
         var ratio = ColorTests.Ratio(Over(text.Foreground, background), background);

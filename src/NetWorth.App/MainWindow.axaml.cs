@@ -95,6 +95,16 @@ public partial class MainWindow : Window
         }
     }
 
+    // The screens held rows of the old database; read them again from the restored one, so Save
+    // does not run by an old Id and a picked preview does not keep its old IsNew. Internal so a
+    // headless test can drive a restore over an open window without the file picker.
+    internal void UseRestoredSession(VaultSession opened)
+    {
+        _session = opened;
+        _household?.Refresh();
+        _import?.Clear();
+    }
+
     private async void RestoreBackupClick(object? sender, RoutedEventArgs e)
     {
         if (_vault is null)
@@ -114,11 +124,7 @@ public partial class MainWindow : Window
 
         if (window.Session is { } opened)
         {
-            _session = opened;
-            // The screens held rows of the old database; read them again from the restored one, so
-            // Save does not run by an old Id and a picked preview does not keep its old IsNew.
-            _household?.Refresh();
-            _import?.Clear();
+            UseRestoredSession(opened);
             await new MessageWindow(Texts, Texts.RestoredDone).ShowDialog(this);
         }
         else if (_session is null)
