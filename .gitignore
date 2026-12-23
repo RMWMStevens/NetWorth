@@ -21,11 +21,14 @@
 !/Directory.Build.props
 !/Directory.Packages.props
 !/docs/decisions/*.md
+!/docs/logo.svg
 !/src/**/*.cs
 !/src/**/*.axaml
 !/src/**/*.csproj
 !/src/**/packages.lock.json
 !/src/NetWorth.App/app.manifest
+# The app icon is the one binary file allowed: .githooks/check pins its exact content (SHA-256).
+!/src/NetWorth.App/logo.ico
 !/tests/**/*.cs
 !/tests/**/*.csproj
 !/tests/**/packages.lock.json

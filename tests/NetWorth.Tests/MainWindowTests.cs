@@ -18,6 +18,14 @@ namespace NetWorth.Tests;
 public class MainWindowTests
 {
     [AvaloniaFact]
+    public void Window_WhenShown_HasTheAppIcon()
+    {
+        var window = Show(Language.English);
+
+        Assert.NotNull(window.Icon);
+    }
+
+    [AvaloniaFact]
     public void LanguageSwitch_ToDutch_ChangesEveryTextWithoutRestartAndSavesIt()
     {
         var saved = new List<Language>();
