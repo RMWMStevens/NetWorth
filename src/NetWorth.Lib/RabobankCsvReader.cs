@@ -147,7 +147,8 @@ public static class RabobankCsvReader
             ? date
             : throw Refused();
 
-    // Dutch notation: a dot groups thousands, the comma separates the decimals, a sign comes first.
+    // Dutch notation: the comma separates the decimals and a sign comes first. A dot is refused:
+    // the exports never use one, and reading it as a thousands group would misread a decimal point.
     private static long CentsOf(string text)
     {
         var sign = 1;
@@ -162,7 +163,7 @@ public static class RabobankCsvReader
         }
 
         var comma = text.IndexOf(',', StringComparison.Ordinal);
-        var whole = (comma < 0 ? text : text[..comma]).Replace(".", "", StringComparison.Ordinal);
+        var whole = comma < 0 ? text : text[..comma];
         var decimals = comma < 0 ? "" : text[(comma + 1)..];
         if (whole.Length == 0 || !whole.All(char.IsAsciiDigit) || decimals.Length > 2 || !decimals.All(char.IsAsciiDigit))
         {

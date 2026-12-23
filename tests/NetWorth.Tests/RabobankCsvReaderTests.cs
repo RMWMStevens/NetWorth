@@ -102,6 +102,17 @@ public sealed class RabobankCsvReaderTests
     }
 
     [Fact]
+    public void Parse_AmountWithADot_RefusesTheFile()
+    {
+        // A decimal point must never be read as a thousands group: -42.17 would become -421700 cents.
+        var text = File.ReadAllText(TestFiles.PathOf("rabobank.csv")).Replace("-42,17", "-42.17", StringComparison.Ordinal);
+
+        var error = Assert.Throws<KnownErrorException>(() => RabobankCsvReader.Parse(Encoding.UTF8.GetBytes(text)));
+
+        Assert.Equal(ErrorKind.NotARabobankCsv, error.Kind);
+    }
+
+    [Fact]
     public void Parse_BadDate_RefusesTheFile()
     {
         var text = File.ReadAllText(TestFiles.PathOf("rabobank.csv")).Replace("2026-01-02", "2026-13-02", StringComparison.Ordinal);
