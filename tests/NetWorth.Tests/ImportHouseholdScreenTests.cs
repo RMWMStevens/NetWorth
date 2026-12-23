@@ -68,6 +68,13 @@ public sealed class ImportHouseholdScreenTests
         Assert.Equal((int)AccountLevel.AmountsAndCategories, household.LevelIndex);
         Assert.Equal((int)AccountLevel.AmountsAndCategories, householdView.FindControl<ComboBox>("LevelBox")!.SelectedIndex);
 
+        // The account rows are drawn in the new language, and the selection is still there.
+        var accountId = session.FindAccount("NL00TEST0000000001", "EUR")!.Id;
+        Assert.True(household.HasSelection);
+        Assert.Equal(accountId, household.Selected!.Id);
+        var drawn = householdView.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text).ToList();
+        Assert.Contains(drawn, text => text is not null && text.Contains("Ik, Alles", StringComparison.Ordinal));
+
         // Import: pick a file with a second, new account, choose for it, and switch back.
         main.Selected = main.Screens.Single(item => item.Screen == Screen.Import);
         Dispatcher.UIThread.RunJobs();

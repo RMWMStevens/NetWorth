@@ -193,7 +193,13 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
         // The new name lists clear the combo boxes; push the kept indices back into them.
         Changed(nameof(OwnerIndex));
         Changed(nameof(LevelIndex));
+        // New rows carry the new language; the same list instance would leave the old words drawn.
+        var previousId = Selected?.Id;
+        Accounts = Accounts.Select(row => new AccountRow(row.Account, () => Texts)).ToList();
         Changed(nameof(Accounts));
+        _selected = Accounts.FirstOrDefault(row => row.Id == previousId) ?? Accounts.FirstOrDefault();
+        Changed(nameof(Selected));
+        Changed(nameof(HasSelection));
         UpdateNote();
     }
 
