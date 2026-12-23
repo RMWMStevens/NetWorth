@@ -33,6 +33,11 @@ public sealed class AccountPreview : INotifyPropertyChanged
 
     public IReadOnlyList<string> LevelNames => [Texts.LevelEverything, Texts.LevelAmountsAndCategories, Texts.LevelBalancesOnly];
 
+    // The screen reader reads these names; with several new accounts the IBAN says which one.
+    public string OwnerBoxName => string.Create(CultureInfo.InvariantCulture, $"{Texts.OwnerLabel} ({Account.Iban})");
+
+    public string LevelBoxName => string.Create(CultureInfo.InvariantCulture, $"{Texts.LevelLabel} ({Account.Iban})");
+
     public int OwnerIndex
     {
         get => _ownerIndex;
@@ -72,6 +77,8 @@ public sealed class AccountPreview : INotifyPropertyChanged
         Changed(nameof(Summary));
         Changed(nameof(OwnerNames));
         Changed(nameof(LevelNames));
+        Changed(nameof(OwnerBoxName));
+        Changed(nameof(LevelBoxName));
         // The new name lists clear the combo boxes; push the kept indices back into them.
         Changed(nameof(OwnerIndex));
         Changed(nameof(LevelIndex));

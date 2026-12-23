@@ -32,13 +32,13 @@
                             MinHeight="44" MinWidth="144"
                             ItemsSource="{Binding OwnerNames}"
                             SelectedIndex="{Binding OwnerIndex}"
-                            AutomationProperties.Name="{Binding Texts.OwnerLabel}" />
+                            AutomationProperties.Name="{Binding OwnerBoxName}" />
                   <Label Content="{Binding Texts.LevelLabel}" Target="LevelBox" VerticalAlignment="Center" Foreground="{StaticResource Muted}" />
                   <ComboBox x:Name="LevelBox"
                             MinHeight="44" MinWidth="240"
                             ItemsSource="{Binding LevelNames}"
                             SelectedIndex="{Binding LevelIndex}"
-                            AutomationProperties.Name="{Binding Texts.LevelLabel}" />
+                            AutomationProperties.Name="{Binding LevelBoxName}" />
                 </StackPanel>
               </StackPanel>
             </DataTemplate>
