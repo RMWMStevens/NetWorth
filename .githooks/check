@@ -17,6 +17,7 @@ cd "$(git rev-parse --show-toplevel)" || fail "no git working tree"
 # needs a new hash here, in the same commit.
 icon_path="src/NetWorth.App/logo.ico"
 icon_sha256="aad5de0573b7bee59d78c98f984904f97b7d9071b0f88bd12585bce64cec1602"
+icon_changed="$icon_path: not the app icon this check knows. For a new icon, put its SHA-256 in icon_sha256 in .githooks/check, in the same commit"
 
 case $mode in
   staged)
@@ -57,7 +58,7 @@ icon_bad=""
 if [ "$mode" = staged ]; then
   if git cat-file -e ":$icon_path" 2>/dev/null; then
     actual=$(git show ":$icon_path" | sha256sum | awk '{print $1}')
-    [ "$actual" = "$icon_sha256" ] || icon_bad="$icon_path: the app icon changed (its SHA-256 does not match)"
+    [ "$actual" = "$icon_sha256" ] || icon_bad="$icon_changed"
   fi
 else
   for commit in $(git rev-list "${range[@]}"); do
@@ -65,7 +66,7 @@ else
     pinned=$(git show "$commit:.githooks/check" 2>/dev/null | sed -n 's/^icon_sha256="\([0-9a-f]*\)".*/\1/p')
     actual=$(git show "$commit:$icon_path" | sha256sum | awk '{print $1}')
     if [ "$actual" != "$pinned" ]; then
-      icon_bad="$icon_path: the app icon changed (its SHA-256 does not match)"
+      icon_bad="$icon_changed"
       break
     fi
   done

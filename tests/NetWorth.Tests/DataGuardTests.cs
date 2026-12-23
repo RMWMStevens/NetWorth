@@ -221,7 +221,7 @@ public sealed class DataGuardTests : IClassFixture<GuardRepository>
         var (exitCode, output) = _repository.Git("commit", "--quiet", "--message=Add");
 
         Assert.NotEqual(0, exitCode);
-        Assert.Contains("the app icon changed", output, StringComparison.Ordinal);
+        Assert.Contains("not the app icon this check knows", output, StringComparison.Ordinal);
     }
 
     [Fact]
