@@ -165,6 +165,21 @@ public sealed class OverviewViewModelTests : IDisposable
         Assert.Equal("02-02-2026", Assert.Single(model.Accounts).DataUpTo);
     }
 
+    [Theory]
+    [InlineData(0, 13)]
+    [InlineData(1, 12)]
+    [InlineData(2, 6)]
+    public void Refresh_WithEachPeriod_ShowsTheDifferenceAgainstTwelveMonthsBack(int periodIndex, int chartMonths)
+    {
+        ImportRabobankWithFebruary();
+        var (model, filters) = NewModel(new DateTimeOffset(2027, 1, 15, 12, 0, 0, TimeSpan.Zero));
+
+        filters.PeriodIndex = periodIndex;
+
+        Assert.Equal(AmountText.SignedEuros(10000), model.In12MonthsText);
+        Assert.Equal(chartMonths, model.Series.Count);
+    }
+
     [Fact]
     public void Refresh_WithAPersonPicked_HalvesTheJointAccount()
     {

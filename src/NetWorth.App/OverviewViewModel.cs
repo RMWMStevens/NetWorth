@@ -71,7 +71,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         var currentMonth = BalanceSeries.MonthOf(DateOnly.FromDateTime(_clock.GetLocalNow().DateTime));
         var period = _filters.PeriodMonths;
         // Twelve months back always stays in reach, for the comparison of the strip.
-        var firstMonth = BalanceSeries.MonthsBefore(currentMonth, Math.Max(period, 12) - 1);
+        var firstMonth = BalanceSeries.MonthsBefore(currentMonth, Math.Max(period - 1, 12));
         var chartFirst = BalanceSeries.MonthsBefore(currentMonth, period - 1);
         var picked = _filters.AccountId;
 
