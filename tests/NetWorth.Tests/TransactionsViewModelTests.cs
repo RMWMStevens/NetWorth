@@ -9,7 +9,7 @@ public sealed class TransactionsViewModelTests : IDisposable
 {
     private readonly TempFolder _temp = new();
     private readonly FakeKeyProtector _protector = new();
-    private readonly Texts _texts = Texts.For(Language.English);
+    private Texts _texts = Texts.For(Language.English);
     private VaultSession? _session;
 
     public void Dispose()
@@ -251,24 +251,67 @@ public sealed class TransactionsViewModelTests : IDisposable
     }
 
     [Fact]
-    public void RefreshTexts_InDutch_RebuildsTheWords()
+    public void RefreshTexts_AfterALanguageSwitch_RebuildsTheRowsThePreviewAndThePicker()
     {
         ImportTwoAccounts();
-        var dutch = Texts.For(Language.Dutch);
-        var filters = new FiltersViewModel(() => Session, () => dutch);
-        var model = new TransactionsViewModel(() => Session, () => dutch, filters, new FixedClock(2026, 3, 15));
-        filters.Refresh();
-        model.Refresh();
+        var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
         model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000001");
-        model.CategoryIndex = PickerIndex(model, dutch.CategoryGroceries);
+        model.CategoryIndex = PickerIndex(model, _texts.CategoryGroceries);
         model.ApplyOnlyThisOne();
+        // One payment keeps its manual choice, so the rule would change the other shop row only.
+        Assert.Equal(string.Format(_texts.PaymentsChange, 1), model.PreviewText);
+        var raised = new List<string>();
+        model.PropertyChanged += (_, args) => raised.Add(args.PropertyName!);
+        var dutch = Texts.For(Language.Dutch);
 
+        _texts = dutch;
         model.RefreshTexts();
 
         var corrected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000001");
         Assert.Equal(dutch.CategoryGroceries, corrected.Category);
         Assert.Equal(dutch.WhyManual, corrected.Why);
+        Assert.Equal(string.Format(dutch.PaymentsChange, 1), model.PreviewText);
         Assert.Contains(dutch.CategoryHousing, model.PickerNames);
+        Assert.Contains(nameof(TransactionsViewModel.CategoryIndex), raised);
+        Assert.Contains(nameof(TransactionsViewModel.PreviewText), raised);
+    }
+
+    [Fact]
+    public void ApplyOnlyThisOne_WhenTheSaveFails_ShowsTheErrorAndNoNote()
+    {
+        ImportTwoAccounts();
+        var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
+        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000001");
+        model.CategoryIndex = PickerIndex(model, _texts.CategoryGroceries);
+        var vault = new Vault(_temp.PathTo("data"), _protector);
+        _session = DamagedDatabase.ReopenWithTableDamaged(vault, Session, _temp.PathTo("data/networth.db"), "Transactions");
+
+        model.ApplyOnlyThisOne();
+
+        Assert.True(model.HasError);
+        Assert.NotNull(model.Error);
+        Assert.StartsWith(_texts.ErrorUnexpected, model.Error);
+        Assert.False(model.HasNote);
+        Assert.Null(model.Note);
+    }
+
+    [Fact]
+    public void ApplyAlways_WhenTheSaveFails_ShowsTheErrorAndNoNote()
+    {
+        ImportTwoAccounts();
+        var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
+        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000001");
+        model.CategoryIndex = PickerIndex(model, _texts.CategoryGroceries);
+        var vault = new Vault(_temp.PathTo("data"), _protector);
+        _session = DamagedDatabase.ReopenWithTableDamaged(vault, Session, _temp.PathTo("data/networth.db"), "CategoryRules");
+
+        model.ApplyAlways();
+
+        Assert.True(model.HasError);
+        Assert.NotNull(model.Error);
+        Assert.StartsWith(_texts.ErrorUnexpected, model.Error);
+        Assert.False(model.HasNote);
+        Assert.Null(model.Note);
     }
 
     [Fact]
