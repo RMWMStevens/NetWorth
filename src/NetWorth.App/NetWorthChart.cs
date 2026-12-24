@@ -96,8 +96,9 @@ public sealed class NetWorthChart : Control
 
         context.DrawGeometry(Resource("Soft"), new Pen(Resource("Accent"), 2), geometry);
 
-        // The month labels, every so many months so they do not overlap.
-        var every = Math.Max(1, points.Count / Math.Max(1, (int)(plotWidth / 64)));
+        // The month labels, every so many months so they do not overlap: round up, so the labels
+        // sit at least 64 px apart instead of slipping under it.
+        var every = Math.Max(1, (int)Math.Ceiling(points.Count * 64.0 / plotWidth));
         for (var index = 0; index < points.Count; index += every)
         {
             var label = new FormattedText(MonthLabel(points[index].Month, index == 0), CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface, 11, muted);
