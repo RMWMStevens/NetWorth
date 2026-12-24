@@ -22,9 +22,11 @@ public class NetWorthChartTests
     public void LabelInterval_KeepsLabelsAtLeast64PxApart(int pointCount, double plotWidth)
     {
         var every = NetWorthChart.LabelInterval(pointCount, plotWidth);
+        // The chart spaces its points by plotWidth / (pointCount - 1); a single point has one label.
+        var labelGap = pointCount > 1 ? every * plotWidth / (pointCount - 1) : plotWidth;
         Assert.True(
             every * plotWidth >= 64.0 * pointCount,
-            $"{pointCount} points on {plotWidth} px: an interval of {every} puts the labels {every * plotWidth / pointCount:0.0} px apart");
+            $"{pointCount} points on {plotWidth} px: an interval of {every} puts the labels {labelGap:0.0} px apart");
     }
 
     [Theory]
