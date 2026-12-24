@@ -1,0 +1,45 @@
+namespace NetWorth.Lib;
+
+/// <summary>
+/// The key a correction "always for this payee" saves: the most specific field the payment has. A
+/// payment processor's IBAN never becomes a key, because one IBAN serves many shops; on such a
+/// payment the rule keys on the shop name, else on the description as a keyword.
+/// </summary>
+public static class RuleKey
+{
+    // The processors the app knows by name. Real IBANs stay out of the repo (the data guard refuses
+    // them), so the name in the counterparty or the description is what gives a processor payment away.
+    private static readonly string[] ProcessorNames = ["mollie", "adyen", "buckaroo"];
+
+    public static bool IsProcessorPayment(PaymentFields fields) =>
+        ContainsProcessor(fields.CounterpartyName) || ContainsProcessor(fields.Description);
+
+    /// <summary>The kind and key for a new rule, or null when the payment holds nothing a rule can key on.</summary>
+    public static RuleKeyMatch? For(PaymentFields fields)
+    {
+        if (fields.CreditorId is { Length: > 0 } creditorId)
+        {
+            return new RuleKeyMatch(RuleKind.CreditorId, creditorId);
+        }
+
+        if (!IsProcessorPayment(fields) && fields.CounterpartyIban is { Length: > 0 } iban)
+        {
+            return new RuleKeyMatch(RuleKind.Iban, iban);
+        }
+
+        if (fields.CounterpartyName is { Length: > 0 } name && !ContainsProcessor(name))
+        {
+            return new RuleKeyMatch(RuleKind.Name, name);
+        }
+
+        if (fields.Description is { Length: > 0 } description)
+        {
+            return new RuleKeyMatch(RuleKind.Keyword, description);
+        }
+
+        return null;
+    }
+
+    private static bool ContainsProcessor(string? text) =>
+        text is not null && ProcessorNames.Any(name => text.Contains(name, StringComparison.OrdinalIgnoreCase));
+}

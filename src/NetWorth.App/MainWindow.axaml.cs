@@ -13,6 +13,7 @@ public partial class MainWindow : Window
     private OverviewViewModel? _overview;
     private ImportViewModel? _import;
     private HouseholdViewModel? _household;
+    private TransactionsViewModel? _transactions;
     private bool _wired;
 
     // Without a vault, as the tests build the window: the data menu stays disabled.
@@ -52,10 +53,12 @@ public partial class MainWindow : Window
         _overview = new OverviewViewModel(() => _session, () => main.Texts, _filters);
         _import = new ImportViewModel(() => _session, () => main.Texts);
         _household = new HouseholdViewModel(() => _session, () => main.Texts);
+        _transactions = new TransactionsViewModel(() => _session, () => main.Texts, _filters);
         FiltersView.DataContext = _filters;
         OverviewView.DataContext = _overview;
         ImportView.DataContext = _import;
         HouseholdView.DataContext = _household;
+        TransactionsView.DataContext = _transactions;
         main.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(MainViewModel.Selected))
@@ -68,6 +71,7 @@ public partial class MainWindow : Window
                 _overview.RefreshTexts();
                 _import.RefreshTexts();
                 _household.RefreshTexts();
+                _transactions.RefreshTexts();
             }
         };
         ShowScreen(main.Selected.Screen);
@@ -76,16 +80,30 @@ public partial class MainWindow : Window
     private void ShowScreen(Screen screen)
     {
         var overview = screen == Screen.Overview;
-        PlaceholderView.IsVisible = screen is not Screen.Overview and not Screen.Import and not Screen.Household;
+        var transactions = screen == Screen.Transactions;
+        PlaceholderView.IsVisible = screen is not Screen.Overview and not Screen.Import and not Screen.Household and not Screen.Transactions;
         OverviewView.IsVisible = overview;
         ImportView.IsVisible = screen == Screen.Import;
         HouseholdView.IsVisible = screen == Screen.Household;
-        // The filter bar shows only on a screen that uses the filters.
-        FiltersView.IsVisible = overview;
+        TransactionsView.IsVisible = transactions;
+        // The filter bar shows only on a screen that uses the filters; the category filter only on
+        // a screen that reads categories.
+        FiltersView.IsVisible = overview || transactions;
+        if (_filters is not null)
+        {
+            _filters.CategoryFilterVisible = transactions;
+        }
+
         if (overview)
         {
             _filters?.Refresh();
             _overview?.Refresh();
+        }
+
+        if (transactions)
+        {
+            _filters?.Refresh();
+            _transactions?.Refresh();
         }
 
         if (screen == Screen.Household)
@@ -124,6 +142,7 @@ public partial class MainWindow : Window
         _overview?.Refresh();
         _household?.Refresh();
         _import?.Clear();
+        _transactions?.Refresh();
     }
 
     private async void RestoreBackupClick(object? sender, RoutedEventArgs e)

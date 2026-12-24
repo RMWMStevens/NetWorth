@@ -1,3 +1,5 @@
+using NetWorth.Lib;
+
 namespace NetWorth.DAL;
 
 /// <summary>
@@ -31,4 +33,7 @@ public sealed class Transaction
     public string? CreditorId { get; set; }
 
     public string? Description { get; set; }
+
+    /// <summary>The category a correction gave this one payment; null while no correction touches it. A rule never overrules it.</summary>
+    public Category? ManualCategory { get; set; }
 }

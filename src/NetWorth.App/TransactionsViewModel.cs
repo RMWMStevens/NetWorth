@@ -1,0 +1,391 @@
+using System.ComponentModel;
+using System.Globalization;
+using NetWorth.DAL;
+using NetWorth.Lib;
+
+namespace NetWorth.App;
+
+/// <summary>
+/// The Transactions screen: every payment under the filters, with its category and the step that
+/// gave it, and the correction panel. A correction saves a choice for one payment or a learned rule
+/// for its payee. The panel first shows how many payments the rule changes, and a rule never
+/// overrules a choice made by hand.
+/// </summary>
+public sealed class TransactionsViewModel : INotifyPropertyChanged
+{
+    // Own transfer is missing on purpose: the app detects it itself, it is not a choice.
+    private static readonly Category[] PickerCategories = Categories.All.Where(category => category != Category.OwnTransfer).ToArray();
+
+    private readonly Func<VaultSession?> _session;
+    private readonly Func<Texts> _texts;
+    private readonly FiltersViewModel _filters;
+    private readonly TimeProvider _clock;
+    private List<TransactionRow> _read = [];
+    private string _searchText = "";
+    private TransactionRow? _selected;
+    private int _categoryIndex;
+    private string? _error;
+    private string? _note;
+    private string? _previewText;
+    private bool _canAlways;
+
+    public TransactionsViewModel(Func<VaultSession?> session, Func<Texts> texts, FiltersViewModel filters, TimeProvider? clock = null)
+    {
+        _session = session;
+        _texts = texts;
+        _filters = filters;
+        _clock = clock ?? TimeProvider.System;
+        _filters.Changed += Refresh;
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public Texts Texts => _texts();
+
+    public IReadOnlyList<TransactionRow> Rows { get; private set; } = [];
+
+    public bool HasRows => Rows.Count > 0;
+
+    public bool ShowPickHint => HasRows && !HasSelection;
+
+    public string SearchText
+    {
+        get => _searchText;
+        set
+        {
+            if (value == _searchText)
+                return;
+
+            _searchText = value;
+            Changed(nameof(SearchText));
+            ApplySearchAndCategory();
+        }
+    }
+
+    public TransactionRow? Selected
+    {
+        get => _selected;
+        set
+        {
+            _selected = value;
+            // The picker starts at the row's own category, else at the first one.
+            _categoryIndex = value?.CurrentCategory is { } current ? Math.Max(0, Array.IndexOf(PickerCategories, current)) : 0;
+            Changed(nameof(Selected));
+            Changed(nameof(HasSelection));
+            Changed(nameof(ShowPickHint));
+            Changed(nameof(CategoryIndex));
+            UpdatePreview();
+        }
+    }
+
+    public bool HasSelection => Selected is not null;
+
+    public IReadOnlyList<string> PickerNames => PickerCategories.Select(category => CategoryNames.Of(Texts, category)).ToList();
+
+    public int CategoryIndex
+    {
+        get => _categoryIndex;
+        set
+        {
+            if (value < 0 || value == _categoryIndex)
+                return;
+
+            _categoryIndex = value;
+            Changed(nameof(CategoryIndex));
+            UpdatePreview();
+        }
+    }
+
+    public Category? PickedCategory => _categoryIndex >= 0 && _categoryIndex < PickerCategories.Length ? PickerCategories[_categoryIndex] : null;
+
+    public string? PreviewText
+    {
+        get => _previewText;
+        private set
+        {
+            _previewText = value;
+            Changed(nameof(PreviewText));
+            Changed(nameof(HasPreview));
+        }
+    }
+
+    public bool HasPreview => PreviewText is not null;
+
+    public bool CanAlways
+    {
+        get => _canAlways;
+        private set
+        {
+            _canAlways = value;
+            Changed(nameof(CanAlways));
+        }
+    }
+
+    public string? Error
+    {
+        get => _error;
+        private set
+        {
+            _error = value;
+            Changed(nameof(Error));
+            Changed(nameof(HasError));
+        }
+    }
+
+    public bool HasError => Error is not null;
+
+    public string? Note
+    {
+        get => _note;
+        private set
+        {
+            _note = value;
+            Changed(nameof(Note));
+            Changed(nameof(HasNote));
+        }
+    }
+
+    public bool HasNote => Note is not null;
+
+    /// <summary>Reads the database and rebuilds the rows for the current filters.</summary>
+    public void Refresh()
+    {
+        Error = null;
+        Note = null;
+        try
+        {
+            ReadAll();
+        }
+        catch (Exception error)
+        {
+            // A damaged data page must not stop the app: the screen shows the error and the Data
+            // menu with Restore stays reachable.
+            Error = ErrorText.For(Texts, error);
+            _read = [];
+        }
+
+        ApplySearchAndCategory();
+    }
+
+    /// <summary>Saves the picked category for the selected payment only.</summary>
+    public void ApplyOnlyThisOne()
+    {
+        var row = Selected;
+        var category = PickedCategory;
+        var session = _session();
+        if (row is null || category is null || session is null)
+        {
+            return;
+        }
+
+        Exception? failed = null;
+        try
+        {
+            session.SetManualCategory(row.Id, category);
+        }
+        catch (Exception error)
+        {
+            failed = error;
+        }
+
+        Refresh();
+        Report(failed, row.Id);
+    }
+
+    /// <summary>Saves the picked category as a learned rule for the payee of the selected payment.</summary>
+    public void ApplyAlways()
+    {
+        var row = Selected;
+        var category = PickedCategory;
+        var session = _session();
+        if (row is null || category is null || session is null)
+        {
+            return;
+        }
+
+        var key = RuleKey.For(row.Fields);
+        if (key is null)
+        {
+            return;
+        }
+
+        Exception? failed = null;
+        try
+        {
+            using var transaction = session.BeginTransaction();
+            session.AddOrUpdateRule(row.AccountId, key.Kind, key.Key, category.Value);
+            transaction.Commit();
+        }
+        catch (Exception error)
+        {
+            failed = error;
+        }
+
+        Refresh();
+        Report(failed, row.Id);
+    }
+
+    /// <summary>Re-builds every text after a language switch.</summary>
+    public void RefreshTexts()
+    {
+        Changed(nameof(Texts));
+        Changed(nameof(PickerNames));
+        Refresh();
+    }
+
+    private void Report(Exception? failed, long rowId)
+    {
+        if (failed is not null)
+        {
+            Error = ErrorText.For(Texts, failed);
+        }
+        else
+        {
+            Note = Texts.SavedNote;
+        }
+
+        Selected = Rows.FirstOrDefault(row => row.Id == rowId);
+    }
+
+    private void ReadAll()
+    {
+        var session = _session();
+        var accounts = session?.ListAccounts() ?? [];
+        var ibanKeys = new HashSet<string>(accounts.Select(account => Ibans.KeyOf(account.Iban)), StringComparer.Ordinal);
+        var rules = session?.ListRules() ?? [];
+        var currentMonth = BalanceSeries.MonthOf(DateOnly.FromDateTime(_clock.GetLocalNow().DateTime));
+        var firstMonth = BalanceSeries.MonthsBefore(currentMonth, _filters.PeriodMonths - 1);
+        var pickedAccount = _filters.AccountId;
+
+        var read = new List<TransactionRow>();
+        foreach (var account in accounts)
+        {
+            if (Shares.Of(account.Owner, _filters.Person) == 0 || (pickedAccount is { } id && account.Id != id))
+            {
+                continue;
+            }
+
+            foreach (var transaction in session!.ListTransactions(account.Id))
+            {
+                if (string.CompareOrdinal(BalanceSeries.MonthOf(transaction.BookingDate), firstMonth) < 0)
+                {
+                    continue;
+                }
+
+                var fields = new PaymentFields(transaction.CounterpartyIban, transaction.CounterpartyName, transaction.CreditorId, transaction.Description);
+                var categorization = Categorizer.Of(fields, ibanKeys, rules, transaction.ManualCategory);
+                read.Add(new TransactionRow(
+                    transaction.Id,
+                    account.Id,
+                    transaction.BookingDate.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture),
+                    transaction.CounterpartyName ?? "-",
+                    account.Iban,
+                    categorization.Category is { } category ? CategoryNames.Of(Texts, category) : "-",
+                    categorization.Why is { } why ? CategoryNames.WhyOf(Texts, why) : "-",
+                    AmountText.InCurrency(account.Currency, transaction.AmountCents, withCents: true),
+                    transaction.BookingDate,
+                    fields,
+                    categorization.Category));
+            }
+        }
+
+        _read = read.OrderByDescending(row => row.BookingDate).ThenByDescending(row => row.Id).ToList();
+    }
+
+    private void ApplySearchAndCategory()
+    {
+        var filter = _filters.SelectedCategoryFilter;
+        var search = _searchText.Trim();
+        Rows = _read.Where(row => MatchesCategory(row, filter) && MatchesSearch(row, search)).ToList();
+        Changed(nameof(Rows));
+        Changed(nameof(HasRows));
+        Changed(nameof(ShowPickHint));
+
+        // Keep the selection on the rebuilt row, and drop it when the filters hide the row. The
+        // re-point keeps the picker and the preview: the row's data did not change.
+        if (Selected is { } selected)
+        {
+            var kept = Rows.FirstOrDefault(row => row.Id == selected.Id);
+            if (kept is null)
+            {
+                Selected = null;
+            }
+            else if (!ReferenceEquals(kept, selected))
+            {
+                _selected = kept;
+                Changed(nameof(Selected));
+            }
+        }
+    }
+
+    private static bool MatchesCategory(TransactionRow row, CategoryFilter filter)
+    {
+        if (filter.Group is { } group)
+        {
+            return row.CurrentCategory is { } category && Categories.GroupOf(category) == group;
+        }
+
+        return filter.Category is null || row.CurrentCategory == filter.Category;
+    }
+
+    private static bool MatchesSearch(TransactionRow row, string search) =>
+        search.Length == 0
+        || (row.Fields.CounterpartyName?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false)
+        || (row.Fields.Description?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false);
+
+    // The count the panel shows before a rule is saved: how many payments would get another
+    // category, over every account, because a rule works everywhere. Choices made by hand and own
+    // transfers never change, so the categorizer itself keeps them out of the count.
+    private void UpdatePreview()
+    {
+        var row = Selected;
+        var category = PickedCategory;
+        CanAlways = false;
+        PreviewText = null;
+        if (row is null || category is null)
+        {
+            return;
+        }
+
+        var key = RuleKey.For(row.Fields);
+        CanAlways = key is not null;
+        if (key is { } ruleKey)
+        {
+            PreviewText = string.Format(Texts.PaymentsChange, CountChanges(row.AccountId, ruleKey.Kind, ruleKey.Key, category.Value));
+        }
+    }
+
+    private int CountChanges(long accountId, RuleKind kind, string key, Category category)
+    {
+        var session = _session();
+        if (session is null)
+        {
+            return 0;
+        }
+
+        var accounts = session.ListAccounts();
+        var ibanKeys = new HashSet<string>(accounts.Select(account => Ibans.KeyOf(account.Iban)), StringComparer.Ordinal);
+        var rules = session.ListRules();
+        var withRule = rules.Where(rule => !(rule.Kind == kind && string.Equals(rule.Key, key, StringComparison.OrdinalIgnoreCase))).ToList();
+        withRule.Add(new CategoryRule(0, accountId, kind, key, category));
+
+        var changed = 0;
+        foreach (var account in accounts)
+        {
+            foreach (var transaction in session.ListTransactions(account.Id))
+            {
+                var fields = new PaymentFields(transaction.CounterpartyIban, transaction.CounterpartyName, transaction.CreditorId, transaction.Description);
+                var before = Categorizer.Of(fields, ibanKeys, rules, transaction.ManualCategory).Category;
+                var after = Categorizer.Of(fields, ibanKeys, withRule, transaction.ManualCategory).Category;
+                if (before != after)
+                {
+                    changed++;
+                }
+            }
+        }
+
+        return changed;
+    }
+
+    private void Changed(string property) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
+}

@@ -225,4 +225,54 @@ public sealed class FiltersViewModelTests : IDisposable
         Assert.True(model.HasJointNote);
         Assert.Equal((int)PersonFilter.Me, model.PersonIndex);
     }
+
+    [Fact]
+    public void CategoryItems_ListsTheTreeWithItsGroupsAndTheCategoriesOutsideIt()
+    {
+        var model = NewModel();
+
+        var names = model.CategoryItems.Select(item => item.Name).ToList();
+
+        Assert.Equal(_texts.AllCategories, names[0]);
+        Assert.Contains(_texts.FixedCosts, names);
+        Assert.Contains(_texts.CategoryHousing, names);
+        Assert.Contains(_texts.GroupReserveCosts, names);
+        Assert.Contains(_texts.GroupHouseholdCosts, names);
+        Assert.Contains(_texts.CategoryIncome, names);
+        Assert.Contains(_texts.CategoryOwnTransfer, names);
+        // All categories, the three groups and the "all" line.
+        Assert.Equal(Enum.GetValues<Category>().Length + Enum.GetValues<CategoryGroup>().Length + 1, names.Count);
+        Assert.False(model.CategoryFilterVisible);
+        Assert.Equal(CategoryFilter.All, model.SelectedCategoryFilter);
+    }
+
+    [Fact]
+    public void CategoryIndex_Pick_ChangesTheFilterAndRaisesChanged()
+    {
+        var model = NewModel();
+        var raised = 0;
+        model.Changed += () => raised++;
+        var index = model.CategoryItems.ToList().FindIndex(item => item.Filter.Category == Category.Groceries);
+
+        model.CategoryIndex = index;
+
+        Assert.Equal(Category.Groceries, model.SelectedCategoryFilter.Category);
+        Assert.Null(model.SelectedCategoryFilter.Group);
+        Assert.Equal(1, raised);
+    }
+
+    [Fact]
+    public void RefreshTexts_InDutch_KeepsTheCategoryPickAndRebuildsItsName()
+    {
+        var language = Language.English;
+        var model = new FiltersViewModel(() => Session, () => Texts.For(language));
+        model.CategoryIndex = model.CategoryItems.ToList().FindIndex(item => item.Filter.Category == Category.Groceries);
+
+        language = Language.Dutch;
+        model.RefreshTexts();
+
+        var dutch = Texts.For(Language.Dutch);
+        Assert.Equal(dutch.CategoryGroceries, model.CategoryItems[model.CategoryIndex].Name);
+        Assert.Equal(Category.Groceries, model.SelectedCategoryFilter.Category);
+    }
 }

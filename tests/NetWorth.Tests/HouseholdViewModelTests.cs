@@ -274,4 +274,26 @@ public sealed class HouseholdViewModelTests : IDisposable
         Assert.All(Session.ListTransactions(id), transaction => Assert.Null(transaction.Description));
         Assert.Equal(AccountLevel.Everything, Session.FindAccount("NL00TEST0000000001", "EUR")!.Level);
     }
+
+    [Fact]
+    public void Save_StricterLevel_DeletesTheRulesThatHoldThisAccountsTexts()
+    {
+        var id = ImportRabobank();
+        Session.AddOrUpdateRule(id, RuleKind.Name, "Supermarkt Voorbeeld", Category.Groceries);
+        // A rule from a correction on another account stays: its texts are not hidden.
+        var other = new Account { Iban = "NL00TEST0000000002", Currency = "EUR", Owner = AccountOwner.Me, Level = AccountLevel.Everything };
+        Session.AddAccount(other);
+        Session.AddOrUpdateRule(other.Id, RuleKind.Name, "Energie Voorbeeld NV", Category.Energy);
+        var model = NewModel();
+        model.Refresh();
+        model.Selected = model.Accounts[0];
+        model.LevelIndex = (int)AccountLevel.AmountsAndCategories;
+
+        model.Save();
+
+        Assert.Null(model.Error);
+        var rule = Assert.Single(Session.ListRules());
+        Assert.Equal(other.Id, rule.AccountId);
+        Assert.Equal("Energie Voorbeeld NV", rule.Key);
+    }
 }

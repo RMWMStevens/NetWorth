@@ -151,6 +151,9 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
             using var transaction = session.BeginTransaction();
             if ((int)newLevel > (int)oldLevel)
             {
+                // The rules that came from this account's corrections key on the texts the stricter
+                // level hides, and what the level hides is not saved.
+                session.DeleteRulesOfAccount(account.Id);
                 if (newLevel == AccountLevel.BalancesOnly)
                 {
                     KeepMonthlyBalances(session, account.Id);

@@ -341,6 +341,69 @@ public class MainWindowTests
     private static ContentPresenter BarOf(ListBox list, int index) =>
         list.ContainerFromIndex(index)!.GetVisualDescendants().OfType<ContentPresenter>().First(presenter => presenter.Name == "PART_ContentPresenter");
 
+    [AvaloniaFact]
+    public void TransactionsScreen_Open_ShowsTheRowsAndTheCategoryFilter()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        vault.Create(RecoveryKey.Generate());
+        using var session = vault.OpenWithWindowsKey();
+        var csv = temp.PathTo("rabobank.csv");
+        File.Copy(TestFiles.PathOf("rabobank.csv"), csv);
+        new RabobankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
+        var window = new MainWindow(session, vault, Language.English, _ => { });
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var main = (MainViewModel)window.DataContext!;
+
+        main.Selected = main.Screens.Single(item => item.Screen == Screen.Transactions);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(window.FindControl<TransactionsView>("TransactionsView")!.IsVisible);
+        Assert.True(window.FindControl<FiltersView>("FiltersView")!.IsVisible);
+        var filters = (FiltersViewModel)window.FindControl<FiltersView>("FiltersView")!.DataContext!;
+        Assert.True(filters.CategoryFilterVisible);
+        var drawn = window.FindControl<TransactionsView>("TransactionsView")!.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text).ToList();
+        Assert.Contains("Supermarkt Voorbeeld", drawn);
+
+        // Another screen hides the category filter again.
+        main.Selected = main.Screens.Single(item => item.Screen == Screen.Overview);
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(filters.CategoryFilterVisible);
+
+        window.Close();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    [AvaloniaFact]
+    public void TransactionsScreen_InDutch_ShowsItsOwnWords()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        vault.Create(RecoveryKey.Generate());
+        using var session = vault.OpenWithWindowsKey();
+        var csv = temp.PathTo("rabobank.csv");
+        File.Copy(TestFiles.PathOf("rabobank.csv"), csv);
+        new RabobankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
+        var window = new MainWindow(session, vault, Language.English, _ => { });
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var main = (MainViewModel)window.DataContext!;
+        main.Selected = main.Screens.Single(item => item.Screen == Screen.Transactions);
+        Dispatcher.UIThread.RunJobs();
+
+        window.FindControl<ComboBox>("LanguageBox")!.SelectedIndex = (int)Language.Dutch;
+        Dispatcher.UIThread.RunJobs();
+
+        var drawn = TextsOf(window);
+        Assert.Contains("Transacties", drawn);
+        Assert.Contains("Categorie", drawn);
+        Assert.Contains("Supermarkt Voorbeeld", drawn);
+
+        window.Close();
+        Dispatcher.UIThread.RunJobs();
+    }
+
     private static List<string> TextsOf(Window window) =>
         [.. window.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text ?? "")
             .Concat(window.GetVisualDescendants().OfType<Label>().Select(label => label.Content as string ?? ""))];

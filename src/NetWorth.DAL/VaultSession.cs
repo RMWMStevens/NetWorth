@@ -208,6 +208,81 @@ public sealed class VaultSession : IDisposable
         command.ExecuteNonQuery();
     }
 
+    /// <summary>Every learned rule, in insertion order.</summary>
+    public IReadOnlyList<CategoryRule> ListRules()
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = "SELECT Id, AccountId, Kind, Key, Category FROM CategoryRules ORDER BY Id";
+        using var reader = command.ExecuteReader();
+        var rules = new List<CategoryRule>();
+        while (reader.Read())
+        {
+            rules.Add(new CategoryRule(
+                reader.GetInt64(0),
+                reader.GetInt64(1),
+                (RuleKind)reader.GetInt64(2),
+                reader.GetString(3),
+                (Category)reader.GetInt64(4)));
+        }
+
+        return rules;
+    }
+
+    /// <summary>
+    /// Saves a learned rule. A rule with the same kind and key (case ignored) gets the new category
+    /// instead of a second row, so a correction can move a payee to another category.
+    /// </summary>
+    public void AddOrUpdateRule(long accountId, RuleKind kind, string key, Category category)
+    {
+        using (var find = _connection.CreateCommand())
+        {
+            find.CommandText = "SELECT Id FROM CategoryRules WHERE Kind = $kind AND Key = $key COLLATE NOCASE";
+            find.Parameters.AddWithValue("$kind", (long)kind);
+            find.Parameters.AddWithValue("$key", key);
+            var existing = find.ExecuteScalar();
+            if (existing is not null)
+            {
+                using var update = _connection.CreateCommand();
+                update.CommandText = "UPDATE CategoryRules SET AccountId = $accountId, Category = $category WHERE Id = $id";
+                update.Parameters.AddWithValue("$accountId", accountId);
+                update.Parameters.AddWithValue("$category", (long)category);
+                update.Parameters.AddWithValue("$id", Convert.ToInt64(existing, CultureInfo.InvariantCulture));
+                update.ExecuteNonQuery();
+                return;
+            }
+        }
+
+        using var command = _connection.CreateCommand();
+        command.CommandText = "INSERT INTO CategoryRules (AccountId, Kind, Key, Category) VALUES ($accountId, $kind, $key, $category)";
+        command.Parameters.AddWithValue("$accountId", accountId);
+        command.Parameters.AddWithValue("$kind", (long)kind);
+        command.Parameters.AddWithValue("$key", key);
+        command.Parameters.AddWithValue("$category", (long)category);
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>
+    /// Deletes the rules that came from corrections on one account. A stricter level on that account
+    /// hides the texts those rules key on, and what the level hides is not saved.
+    /// </summary>
+    public void DeleteRulesOfAccount(long accountId)
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = "DELETE FROM CategoryRules WHERE AccountId = $accountId";
+        command.Parameters.AddWithValue("$accountId", accountId);
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>Saves the category a correction gave one payment, or clears it with null.</summary>
+    public void SetManualCategory(long transactionId, Category? category)
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = "UPDATE Transactions SET ManualCategory = $category WHERE Id = $id";
+        command.Parameters.AddWithValue("$category", category is { } value ? (long)value : DBNull.Value);
+        command.Parameters.AddWithValue("$id", transactionId);
+        command.ExecuteNonQuery();
+    }
+
     /// <summary>
     /// Saves the balance of a month. When the month is already there, the row with the later date
     /// wins, so importing an overlap cannot move a balance back to an earlier row.
@@ -250,7 +325,7 @@ public sealed class VaultSession : IDisposable
     /// <summary>Closes the connection and releases the lock on the database file.</summary>
     public void Dispose() => _connection.Dispose();
 
-    private const string TransactionColumns = "Id, AccountId, DedupKey, ContentHash, BookingDate, ValueDate, AmountCents, BalanceAfterCents, Volgnr, CounterpartyIban, CounterpartyName, CreditorId, Description";
+    private const string TransactionColumns = "Id, AccountId, DedupKey, ContentHash, BookingDate, ValueDate, AmountCents, BalanceAfterCents, Volgnr, CounterpartyIban, CounterpartyName, CreditorId, Description, ManualCategory";
 
     private long ReadLastId()
     {
@@ -283,6 +358,7 @@ public sealed class VaultSession : IDisposable
         CounterpartyName = reader.IsDBNull(10) ? null : reader.GetString(10),
         CreditorId = reader.IsDBNull(11) ? null : reader.GetString(11),
         Description = reader.IsDBNull(12) ? null : reader.GetString(12),
+        ManualCategory = reader.IsDBNull(13) ? null : (Category)reader.GetInt64(13),
     };
 
     private static string TextOf(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
