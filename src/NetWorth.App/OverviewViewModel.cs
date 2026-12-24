@@ -135,7 +135,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
                 : "-";
             rows.Add(new OverviewAccountRow(
                 account.Iban,
-                OwnerNames.Of(account.Owner, Texts),
+                account.Owner.NameIn(Texts),
                 dataUpTo?.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture) ?? "-",
                 balance));
         }

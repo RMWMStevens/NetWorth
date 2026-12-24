@@ -20,7 +20,7 @@ public sealed class AccountRow
 
     public string DisplayLine => $"{Account.Iban} ({Account.Currency}), {OwnerName}, {LevelName}";
 
-    public string OwnerName => OwnerNames.Of(Account.Owner, _texts());
+    public string OwnerName => Account.Owner.NameIn(_texts());
 
     public string LevelName => NameOf(Account.Level);
 
