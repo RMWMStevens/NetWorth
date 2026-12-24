@@ -74,8 +74,7 @@
                                     AverageCents="{Binding AverageCents}"
                                     MinHeight="200"
                                     AutomationProperties.Name="{Binding DetailTitle}" />
-              <TextBlock x:Name="AverageNote"
-                         Text="{Binding Texts.AverageLineNote}"
+              <TextBlock Text="{Binding Texts.AverageLineNote}"
                          IsVisible="{Binding HasAverage}"
                          Foreground="{StaticResource Muted}" />
               <Button Content="{Binding TableButtonText}"

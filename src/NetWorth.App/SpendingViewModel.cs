@@ -106,8 +106,11 @@ public sealed class SpendingViewModel : INotifyPropertyChanged
 
     public long? AverageCents { get; private set; }
 
-    /// <summary>Whether the chart has a dashed line: not without a month before the shown one.</summary>
-    public bool HasAverage => AverageCents is not null;
+    /// <summary>
+    /// Whether the chart has a dashed line: not without a month before the shown one, and not when
+    /// the picked period has no month to draw.
+    /// </summary>
+    public bool HasAverage => AverageCents is not null && Bars.Count > 0;
 
     public IReadOnlyList<MonthRow> DetailMonths { get; private set; } = [];
 

@@ -261,6 +261,21 @@ public sealed class SpendingViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Refresh_WhenThePeriodHasNoMonthWithData_HasNoAverageLine()
+    {
+        var account = Session.AddAccount(1);
+        Session.Pay(account, new DateOnly(2026, 3, 10), -23_000, Category.Groceries);
+        var (model, filters) = NewModel();
+
+        // The last 6 months start in June, after the newest payment; the average still has March.
+        filters.PeriodIndex = 2;
+
+        Assert.Empty(model.Bars);
+        Assert.NotNull(model.AverageCents);
+        Assert.False(model.HasAverage);
+    }
+
+    [Fact]
     public void Refresh_WithPaymentsAfterTheShownMonthOnly_HasNoYearTotal()
     {
         var account = Session.AddAccount(1);
