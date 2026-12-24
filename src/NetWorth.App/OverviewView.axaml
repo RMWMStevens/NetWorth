@@ -25,9 +25,9 @@
           </StackPanel>
         </Border>
 
-        <Grid ColumnDefinitions="3*,2*" ColumnSpacing="12">
+        <Grid x:Name="ChartsAndAccounts" ColumnDefinitions="3*,2*" ColumnSpacing="12" RowSpacing="12">
           <!-- The chart, with its table behind a button (R15: a table next to each chart). -->
-          <Border Grid.Column="0"
+          <Border x:Name="ChartPanel" Grid.Column="0"
                   Background="{StaticResource Surface}"
                   BorderBrush="{StaticResource Line}"
                   BorderThickness="1"
@@ -73,16 +73,23 @@
             </StackPanel>
           </Border>
 
-          <!-- The accounts with their balances. -->
-          <Border Grid.Column="1"
+          <!-- The accounts with their balances. On a narrow window the code-behind stacks this
+               panel under the chart. -->
+          <Border x:Name="AccountsPanel" Grid.Column="1"
                   Background="{StaticResource Surface}"
                   BorderBrush="{StaticResource Line}"
                   BorderThickness="1"
                   CornerRadius="5"
                   Padding="16,12">
-            <StackPanel Spacing="8">
+            <StackPanel Spacing="8" Grid.IsSharedSizeScope="True">
               <TextBlock Text="{Binding Texts.Accounts}" FontSize="16" FontWeight="SemiBold" AutomationProperties.HeadingLevel="2" />
-              <Grid ColumnDefinitions="4*,2*,2*,3*" MinHeight="30">
+              <Grid MinHeight="30">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="4*" />
+                  <ColumnDefinition Width="2*" />
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="DataUpTo" />
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="Balance" />
+                </Grid.ColumnDefinitions>
                 <TextBlock Text="{Binding Texts.Account}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                 <TextBlock Grid.Column="1" Text="{Binding Texts.Of}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="2" Text="{Binding Texts.DataUpTo}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
@@ -91,7 +98,13 @@
               <ItemsControl ItemsSource="{Binding Accounts}" AutomationProperties.Name="{Binding Texts.Accounts}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="local:OverviewAccountRow">
-                    <Grid ColumnDefinitions="4*,2*,2*,3*" MinHeight="30">
+                    <Grid MinHeight="30">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="4*" />
+                        <ColumnDefinition Width="2*" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="DataUpTo" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="Balance" />
+                      </Grid.ColumnDefinitions>
                       <TextBlock Text="{Binding Iban}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                       <TextBlock Grid.Column="1" Text="{Binding OwnerName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                       <TextBlock Grid.Column="2" Text="{Binding DataUpTo}" VerticalAlignment="Center" />

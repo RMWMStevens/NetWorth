@@ -1,8 +1,10 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using NetWorth.App;
@@ -128,6 +130,54 @@ public class OverviewWindowTests
     }
 
     [AvaloniaFact]
+    public void Overview_At680_StacksTheAccountsAndNoCellIsNarrowerThanItsText()
+    {
+        using var temp = new TempFolder();
+        var (vault, session) = OpenWithData(temp);
+        var window = new MainWindow(session, vault, Language.Dutch, _ => { });
+        try
+        {
+            window.Show();
+            window.Width = 680;
+            window.Height = 800;
+            Dispatcher.UIThread.RunJobs();
+
+            var overview = Find<OverviewView>(window, "OverviewView");
+            var panels = overview.GetVisualDescendants().OfType<Border>().ToList();
+            var chart = panels.Single(border => border.Name == "ChartPanel");
+            var accounts = panels.Single(border => border.Name == "AccountsPanel");
+
+            // The accounts panel sits below the chart, not next to it.
+            Assert.True(accounts.Bounds.Top >= chart.Bounds.Bottom, $"the accounts panel starts at {accounts.Bounds.Top}, the chart ends at {chart.Bounds.Bottom}");
+
+            // No cell is narrower than its text.
+            foreach (var block in accounts.GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsVisible && !string.IsNullOrEmpty(block.Text)))
+            {
+                var needed = TextWidth(block);
+                Assert.True(block.Bounds.Width + 1 >= needed, $"'{block.Text}' needs {needed:0} px but its cell has {block.Bounds.Width:0} px");
+            }
+
+            // The header and the rows share their column widths, so the columns line up.
+            var rows = accounts.GetVisualDescendants().OfType<Grid>().Where(grid => grid.ColumnDefinitions.Count == 4).ToList();
+            Assert.NotEmpty(rows);
+            var first = rows[0].ColumnDefinitions.Select(column => column.ActualWidth).ToList();
+            foreach (var grid in rows)
+            {
+                var widths = grid.ColumnDefinitions.Select(column => column.ActualWidth).ToList();
+                for (var index = 0; index < first.Count; index++)
+                {
+                    Assert.True(Math.Abs(widths[index] - first[index]) < 0.5, $"column {index} is {widths[index]:0.0} px in one row and {first[index]:0.0} px in another");
+                }
+            }
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
     public void Chart_HasAnImagePeerThatCarriesItsName()
     {
         using var temp = new TempFolder();
@@ -186,6 +236,14 @@ public class OverviewWindowTests
 
     private static T Find<T>(Visual root, string name) where T : Control =>
         root.GetVisualDescendants().OfType<T>().First(control => control.Name == name);
+
+    // The width the text needs without trimming, measured the way the chart measures its labels.
+    private static double TextWidth(TextBlock block)
+    {
+        var typeface = new Typeface(block.FontFamily, block.FontStyle, block.FontWeight, block.FontStretch);
+        var text = new FormattedText(block.Text!, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface, block.FontSize, Brushes.Black);
+        return text.Width;
+    }
 
     private static (Vault Vault, VaultSession Session) OpenWithData(TempFolder temp)
     {
