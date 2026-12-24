@@ -394,16 +394,18 @@ public sealed class TransactionsViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Refresh_WithADamagedDataPage_ShowsTheErrorAndKeepsTheScreenEmpty()
+    public void Refresh_WithADamagedDataPage_ShowsTheReadErrorAndKeepsTheScreenEmpty()
     {
         ImportTwoAccounts();
         var vault = new Vault(_temp.PathTo("data"), _protector);
         _session = DamagedDatabase.ReopenWithTableDamaged(vault, Session, _temp.PathTo("data/networth.db"), "Transactions");
         var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
 
-        Assert.True(model.HasError);
-        Assert.NotNull(model.Error);
-        Assert.StartsWith(_texts.ErrorUnexpected, model.Error);
+        Assert.True(model.HasReadError);
+        Assert.NotNull(model.ReadError);
+        Assert.StartsWith(_texts.ErrorUnexpected, model.ReadError);
         Assert.Empty(model.Rows);
+        // The empty text may not claim there are no payments while the read failed.
+        Assert.False(model.ShowNoTransactions);
     }
 }

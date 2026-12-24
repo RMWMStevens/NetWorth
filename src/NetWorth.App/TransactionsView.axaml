@@ -28,6 +28,17 @@
             <TextBlock Grid.Column="4" Text="{Binding Texts.Why}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0" />
             <TextBlock Grid.Column="5" Text="{Binding Texts.Amount}" Foreground="{StaticResource Muted}" HorizontalAlignment="Right" VerticalAlignment="Center" />
           </Grid>
+          <TextBlock DockPanel.Dock="Top"
+                     Text="{Binding Texts.NoTransactions}"
+                     IsVisible="{Binding ShowNoTransactions}"
+                     TextWrapping="Wrap"
+                     Foreground="{StaticResource Muted}" />
+          <TextBlock DockPanel.Dock="Top"
+                     Text="{Binding ReadError}"
+                     IsVisible="{Binding HasReadError}"
+                     TextWrapping="Wrap"
+                     Foreground="{StaticResource Muted}"
+                     AutomationProperties.LiveSetting="Polite" />
           <ListBox ItemsSource="{Binding Rows}"
                    SelectedItem="{Binding Selected}"
                    IsVisible="{Binding HasRows}"
@@ -45,10 +56,6 @@
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
-          <TextBlock Text="{Binding Texts.NoTransactions}"
-                     IsVisible="{Binding !HasRows}"
-                     TextWrapping="Wrap"
-                     Foreground="{StaticResource Muted}" />
         </DockPanel>
       </Border>
 

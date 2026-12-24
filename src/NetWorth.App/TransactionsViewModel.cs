@@ -25,6 +25,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
     private TransactionRow? _selected;
     private int _categoryIndex = -1;
     private string? _error;
+    private string? _readError;
     private string? _note;
     private string? _previewText;
     private bool _canAlways;
@@ -47,6 +48,10 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
     public IReadOnlyList<TransactionRow> Rows { get; private set; } = [];
 
     public bool HasRows => Rows.Count > 0;
+
+    // The empty text shows only when no error hides the rows: after a failed read the table would
+    // otherwise claim there are no payments.
+    public bool ShowNoTransactions => !HasRows && Error is null && ReadError is null;
 
     public bool ShowPickHint => HasRows && !HasSelection;
 
@@ -153,10 +158,26 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
             _error = value;
             Changed(nameof(Error));
             Changed(nameof(HasError));
+            Changed(nameof(ShowNoTransactions));
         }
     }
 
     public bool HasError => Error is not null;
+
+    /// <summary>The error of reading the rows, shown in the table panel, not the correction panel.</summary>
+    public string? ReadError
+    {
+        get => _readError;
+        private set
+        {
+            _readError = value;
+            Changed(nameof(ReadError));
+            Changed(nameof(HasReadError));
+            Changed(nameof(ShowNoTransactions));
+        }
+    }
+
+    public bool HasReadError => ReadError is not null;
 
     public string? Note
     {
@@ -176,15 +197,16 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
     {
         Error = null;
         Note = null;
+        ReadError = null;
         try
         {
             ReadAll();
         }
         catch (Exception error)
         {
-            // A damaged data page must not stop the app: the screen shows the error and the Data
+            // A damaged data page must not stop the app: the table shows the error and the Data
             // menu with Restore stays reachable.
-            Error = ErrorText.For(Texts, error);
+            ReadError = ErrorText.For(Texts, error);
             _read = [];
         }
 
@@ -333,6 +355,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         Rows = _read.Where(row => MatchesCategory(row, filter) && MatchesSearch(row, search)).ToList();
         Changed(nameof(Rows));
         Changed(nameof(HasRows));
+        Changed(nameof(ShowNoTransactions));
         Changed(nameof(ShowPickHint));
 
         // Keep the selection on the rebuilt row, and drop it when the filters hide the row. The
