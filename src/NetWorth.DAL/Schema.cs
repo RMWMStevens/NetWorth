@@ -22,6 +22,7 @@ internal static class Schema
         "CREATE TABLE MonthlyBalances (AccountId INTEGER NOT NULL CONSTRAINT FK_MonthlyBalances_Accounts REFERENCES Accounts (Id), Month TEXT NOT NULL, BalanceDate TEXT NOT NULL, BalanceCents INTEGER NOT NULL, CONSTRAINT PK_MonthlyBalances PRIMARY KEY (AccountId, Month))",
         "ALTER TABLE Transactions ADD COLUMN ManualCategory INTEGER NULL",
         "CREATE TABLE CategoryRules (Id INTEGER NOT NULL CONSTRAINT PK_CategoryRules PRIMARY KEY AUTOINCREMENT, AccountId INTEGER NOT NULL CONSTRAINT FK_CategoryRules_Accounts REFERENCES Accounts (Id), Kind INTEGER NOT NULL, Key TEXT NOT NULL, Category INTEGER NOT NULL)",
+        "ALTER TABLE Transactions ADD COLUMN SavedCategory INTEGER NULL",
     ];
 
     /// <summary>Runs the scripts that <c>PRAGMA user_version</c> says have not run yet, in one transaction.</summary>

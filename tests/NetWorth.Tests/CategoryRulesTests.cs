@@ -104,6 +104,29 @@ public sealed class CategoryRulesTests : IDisposable
     }
 
     [Fact]
+    public void SetSavedCategory_SavesAndClearsTheComputedCategory()
+    {
+        var accountId = AccountId("NL00TEST0000000001");
+        var transaction = new Transaction
+        {
+            AccountId = accountId,
+            DedupKey = "key-1",
+            ContentHash = "hash-1",
+            BookingDate = new DateOnly(2026, 1, 5),
+            AmountCents = -1000,
+        };
+        Session.AddTransaction(transaction);
+        Assert.Null(Session.FindTransaction(accountId, "key-1")!.SavedCategory);
+
+        Session.SetSavedCategory(transaction.Id, Category.Groceries);
+        Assert.Equal(Category.Groceries, Session.FindTransaction(accountId, "key-1")!.SavedCategory);
+
+        // A wider level fills the texts in again and clears the saved category.
+        Session.SetSavedCategory(transaction.Id, null);
+        Assert.Null(Session.FindTransaction(accountId, "key-1")!.SavedCategory);
+    }
+
+    [Fact]
     public void DeleteRulesOfAccount_RemovesOnlyThatAccountsRules()
     {
         Session.AddOrUpdateRule(AccountId("NL00TEST0000000001"), RuleKind.Name, "Winkel Voorbeeld", Category.Groceries);

@@ -111,8 +111,8 @@ public sealed class VaultSession : IDisposable
     public void AddTransaction(Transaction transaction)
     {
         using var command = _connection.CreateCommand();
-        command.CommandText = "INSERT INTO Transactions (AccountId, DedupKey, ContentHash, BookingDate, ValueDate, AmountCents, BalanceAfterCents, Volgnr, CounterpartyIban, CounterpartyName, CreditorId, Description) " +
-            "VALUES ($accountId, $key, $hash, $bookingDate, $valueDate, $amount, $balance, $volgnr, $counterpartyIban, $counterpartyName, $creditorId, $description)";
+        command.CommandText = "INSERT INTO Transactions (AccountId, DedupKey, ContentHash, BookingDate, ValueDate, AmountCents, BalanceAfterCents, Volgnr, CounterpartyIban, CounterpartyName, CreditorId, Description, ManualCategory, SavedCategory) " +
+            "VALUES ($accountId, $key, $hash, $bookingDate, $valueDate, $amount, $balance, $volgnr, $counterpartyIban, $counterpartyName, $creditorId, $description, $manualCategory, $savedCategory)";
         command.Parameters.AddWithValue("$accountId", transaction.AccountId);
         command.Parameters.AddWithValue("$key", transaction.DedupKey);
         command.Parameters.AddWithValue("$hash", transaction.ContentHash);
@@ -125,6 +125,8 @@ public sealed class VaultSession : IDisposable
         command.Parameters.AddWithValue("$counterpartyName", transaction.CounterpartyName is { } counterpartyName ? counterpartyName : DBNull.Value);
         command.Parameters.AddWithValue("$creditorId", transaction.CreditorId is { } creditorId ? creditorId : DBNull.Value);
         command.Parameters.AddWithValue("$description", transaction.Description is { } description ? description : DBNull.Value);
+        command.Parameters.AddWithValue("$manualCategory", transaction.ManualCategory is { } manualCategory ? (long)manualCategory : DBNull.Value);
+        command.Parameters.AddWithValue("$savedCategory", transaction.SavedCategory is { } savedCategory ? (long)savedCategory : DBNull.Value);
         command.ExecuteNonQuery();
         transaction.Id = ReadLastId();
     }
@@ -185,17 +187,32 @@ public sealed class VaultSession : IDisposable
         command.ExecuteNonQuery();
     }
 
-    /// <summary>Fills in the fields a wider level saves again, with the new content hash.</summary>
+    /// <summary>Fills in the fields a wider level saves again, with the new content hash. The saved
+    /// category goes too: with the texts back, the category is computed on read again.</summary>
     public void FillInDetails(Transaction transaction)
     {
         using var command = _connection.CreateCommand();
-        command.CommandText = "UPDATE Transactions SET ContentHash = $hash, CounterpartyIban = $counterpartyIban, CounterpartyName = $counterpartyName, CreditorId = $creditorId, Description = $description WHERE Id = $id";
+        command.CommandText = "UPDATE Transactions SET ContentHash = $hash, CounterpartyIban = $counterpartyIban, CounterpartyName = $counterpartyName, CreditorId = $creditorId, Description = $description, SavedCategory = $savedCategory WHERE Id = $id";
         command.Parameters.AddWithValue("$hash", transaction.ContentHash);
         command.Parameters.AddWithValue("$counterpartyIban", transaction.CounterpartyIban is { } counterpartyIban ? counterpartyIban : DBNull.Value);
         command.Parameters.AddWithValue("$counterpartyName", transaction.CounterpartyName is { } counterpartyName ? counterpartyName : DBNull.Value);
         command.Parameters.AddWithValue("$creditorId", transaction.CreditorId is { } creditorId ? creditorId : DBNull.Value);
         command.Parameters.AddWithValue("$description", transaction.Description is { } description ? description : DBNull.Value);
+        command.Parameters.AddWithValue("$savedCategory", transaction.SavedCategory is { } savedCategory ? (long)savedCategory : DBNull.Value);
         command.Parameters.AddWithValue("$id", transaction.Id);
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>
+    /// Saves the category computed for a row at a level that hides the texts, or clears it with
+    /// null when a wider level fills the texts in again.
+    /// </summary>
+    public void SetSavedCategory(long transactionId, Category? category)
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = "UPDATE Transactions SET SavedCategory = $category WHERE Id = $id";
+        command.Parameters.AddWithValue("$category", category is { } value ? (long)value : DBNull.Value);
+        command.Parameters.AddWithValue("$id", transactionId);
         command.ExecuteNonQuery();
     }
 
@@ -320,7 +337,7 @@ public sealed class VaultSession : IDisposable
     /// <summary>Closes the connection and releases the lock on the database file.</summary>
     public void Dispose() => _connection.Dispose();
 
-    private const string TransactionColumns = "Id, AccountId, DedupKey, ContentHash, BookingDate, ValueDate, AmountCents, BalanceAfterCents, Volgnr, CounterpartyIban, CounterpartyName, CreditorId, Description, ManualCategory";
+    private const string TransactionColumns = "Id, AccountId, DedupKey, ContentHash, BookingDate, ValueDate, AmountCents, BalanceAfterCents, Volgnr, CounterpartyIban, CounterpartyName, CreditorId, Description, ManualCategory, SavedCategory";
 
     private long ReadLastId()
     {
@@ -354,6 +371,7 @@ public sealed class VaultSession : IDisposable
         CreditorId = reader.IsDBNull(11) ? null : reader.GetString(11),
         Description = reader.IsDBNull(12) ? null : reader.GetString(12),
         ManualCategory = reader.IsDBNull(13) ? null : (Category)reader.GetInt64(13),
+        SavedCategory = reader.IsDBNull(14) ? null : (Category)reader.GetInt64(14),
     };
 
     private static string TextOf(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);

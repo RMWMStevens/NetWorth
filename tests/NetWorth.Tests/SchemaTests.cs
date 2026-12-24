@@ -36,8 +36,8 @@ public sealed class SchemaTests
 
         Schema.Apply(connection);
 
-        // Six scripts today; the count is pinned so a new script updates this test on purpose.
-        Assert.Equal(6, ReadVersion(connection));
+        // Seven scripts today; the count is pinned so a new script updates this test on purpose.
+        Assert.Equal(7, ReadVersion(connection));
         Assert.True(TableExists(connection, "MetaValues"));
         Assert.True(TableExists(connection, "Accounts"));
         Assert.True(TableExists(connection, "Transactions"));
@@ -83,7 +83,7 @@ public sealed class SchemaTests
         // A reopen runs this again; the script must not run a second time.
         Schema.Apply(connection);
 
-        Assert.Equal(6, ReadVersion(connection));
+        Assert.Equal(7, ReadVersion(connection));
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT Value FROM MetaValues WHERE Key = 'mark'";
         Assert.Equal("Jane Example", command.ExecuteScalar());
@@ -143,7 +143,7 @@ public sealed class SchemaTests
         using var connection = OpenNew();
         using (var set = connection.CreateCommand())
         {
-            set.CommandText = "PRAGMA user_version = 7";
+            set.CommandText = "PRAGMA user_version = 8";
             set.ExecuteNonQuery();
         }
 
@@ -151,7 +151,7 @@ public sealed class SchemaTests
 
         Assert.Equal(ErrorKind.DatabaseNewerThanApp, error.Kind);
         Assert.Equal("This database was made by a newer version of NetWorth. Update the app.", error.Message);
-        Assert.Equal(7, ReadVersion(connection));
+        Assert.Equal(8, ReadVersion(connection));
     }
 
     [Fact]
@@ -171,10 +171,10 @@ public sealed class SchemaTests
 
         Schema.Apply(connection);
 
-        Assert.Equal(6, ReadVersion(connection));
+        Assert.Equal(7, ReadVersion(connection));
         Assert.True(TableExists(connection, "CategoryRules"));
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT count(*) FROM pragma_table_info('Transactions') WHERE name = 'ManualCategory'";
-        Assert.Equal(1L, command.ExecuteScalar());
+        command.CommandText = "SELECT count(*) FROM pragma_table_info('Transactions') WHERE name IN ('ManualCategory', 'SavedCategory')";
+        Assert.Equal(2L, command.ExecuteScalar());
     }
 }
