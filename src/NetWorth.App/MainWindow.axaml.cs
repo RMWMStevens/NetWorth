@@ -133,8 +133,10 @@ public partial class MainWindow : Window
     }
 
     // The screens held rows of the old database; read them again from the restored one, so Save
-    // does not run by an old Id and a picked preview does not keep its old IsNew. Internal so a
-    // headless test can drive a restore over an open window without the file picker.
+    // does not run by an old Id and a picked preview does not keep its old IsNew. The Transactions
+    // screen drops its selection first: the same Id can be a different payment in the restored
+    // database. Internal so a headless test can drive a restore over an open window without the
+    // file picker.
     internal void UseRestoredSession(VaultSession opened)
     {
         _session = opened;
@@ -142,7 +144,11 @@ public partial class MainWindow : Window
         _overview?.Refresh();
         _household?.Refresh();
         _import?.Clear();
-        _transactions?.Refresh();
+        if (_transactions is not null)
+        {
+            _transactions.Selected = null;
+            _transactions.Refresh();
+        }
     }
 
     private async void RestoreBackupClick(object? sender, RoutedEventArgs e)

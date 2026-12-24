@@ -230,6 +230,8 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
     {
         Changed(nameof(Texts));
         Changed(nameof(PickerNames));
+        // The new name list clears the combo box; push the kept index back into it.
+        Changed(nameof(CategoryIndex));
         Refresh();
     }
 
@@ -310,7 +312,8 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         Changed(nameof(ShowPickHint));
 
         // Keep the selection on the rebuilt row, and drop it when the filters hide the row. The
-        // re-point keeps the picker and the preview: the row's data did not change.
+        // rebuilt row is a new instance and can hold new data (an import, a level change), so the
+        // preview is computed again for it.
         if (Selected is { } selected)
         {
             var kept = Rows.FirstOrDefault(row => row.Id == selected.Id);
@@ -322,6 +325,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
             {
                 _selected = kept;
                 Changed(nameof(Selected));
+                UpdatePreview();
             }
         }
     }
