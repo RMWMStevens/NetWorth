@@ -5,6 +5,7 @@ public enum CategoryWhy
 {
     OwnTransfer,
     Manual,
+    Saved,
     RuleCreditorId,
     RuleIban,
     RuleName,

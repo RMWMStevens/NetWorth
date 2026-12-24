@@ -15,7 +15,7 @@ public sealed class CategorizerTests
     {
         var rules = new List<CategoryRule> { new(1, 1, RuleKind.Name, "Werkgever Voorbeeld BV", Category.Income) };
 
-        var result = Categorizer.Of(Fields(iban: "NL00 TEST 0000 0000 02", name: "Werkgever Voorbeeld BV"), Household, rules, Category.Groceries);
+        var result = Categorizer.Of(Fields(iban: "NL00 TEST 0000 0000 02", name: "Werkgever Voorbeeld BV"), Household, rules, Category.Groceries, null);
 
         Assert.Equal(Category.OwnTransfer, result.Category);
         Assert.Equal(CategoryWhy.OwnTransfer, result.Why);
@@ -26,7 +26,7 @@ public sealed class CategorizerTests
     {
         var rules = new List<CategoryRule> { new(1, 1, RuleKind.Name, "Winkel Voorbeeld", Category.Groceries) };
 
-        var result = Categorizer.Of(Fields(name: "Winkel Voorbeeld"), Household, rules, Category.Transport);
+        var result = Categorizer.Of(Fields(name: "Winkel Voorbeeld"), Household, rules, Category.Transport, null);
 
         Assert.Equal(Category.Transport, result.Category);
         Assert.Equal(CategoryWhy.Manual, result.Why);
@@ -44,7 +44,7 @@ public sealed class CategorizerTests
         };
         var fields = Fields(iban: "NL00TEST0000000005", name: "Winkel Voorbeeld", creditorId: "NL00ZZZ012345670000", description: "Boodschappen bij de winkel");
 
-        var result = Categorizer.Of(fields, Household, rules, null);
+        var result = Categorizer.Of(fields, Household, rules, null, null);
 
         Assert.Equal(Category.Insurance, result.Category);
         Assert.Equal(CategoryWhy.RuleCreditorId, result.Why);
@@ -59,7 +59,7 @@ public sealed class CategorizerTests
             new(2, 1, RuleKind.Iban, "NL00TEST0000000005", Category.Transport),
         };
 
-        var result = Categorizer.Of(Fields(iban: "nl00test0000000005", name: "Winkel Voorbeeld"), Household, rules, null);
+        var result = Categorizer.Of(Fields(iban: "nl00test0000000005", name: "Winkel Voorbeeld"), Household, rules, null, null);
 
         Assert.Equal(Category.Transport, result.Category);
         Assert.Equal(CategoryWhy.RuleIban, result.Why);
@@ -70,7 +70,7 @@ public sealed class CategorizerTests
     {
         var rules = new List<CategoryRule> { new(1, 1, RuleKind.Keyword, "BOODSCHAPPEN", Category.Groceries) };
 
-        var result = Categorizer.Of(Fields(description: "Boodschappen bij de winkel"), Household, rules, null);
+        var result = Categorizer.Of(Fields(description: "Boodschappen bij de winkel"), Household, rules, null, null);
 
         Assert.Equal(Category.Groceries, result.Category);
         Assert.Equal(CategoryWhy.RuleKeyword, result.Why);
@@ -88,7 +88,7 @@ public sealed class CategorizerTests
         };
         var fields = Fields(iban: "NL00TEST0000000009", name: "Webwinkel Alles", description: "iDEAL via Mollie, order 123");
 
-        var result = Categorizer.Of(fields, Household, rules, null);
+        var result = Categorizer.Of(fields, Household, rules, null, null);
 
         Assert.Equal(Category.Groceries, result.Category);
         Assert.Equal(CategoryWhy.RuleName, result.Why);
@@ -104,7 +104,7 @@ public sealed class CategorizerTests
         };
         var fields = Fields(name: "Webwinkel Alles", creditorId: "NL00ZZZ012345670000", description: "Incasso via Mollie");
 
-        var result = Categorizer.Of(fields, Household, rules, null);
+        var result = Categorizer.Of(fields, Household, rules, null, null);
 
         Assert.Equal(Category.Groceries, result.Category);
         Assert.Equal(CategoryWhy.RuleName, result.Why);
@@ -113,7 +113,7 @@ public sealed class CategorizerTests
     [Fact]
     public void Of_WithNothingMatching_HasNoCategory()
     {
-        var result = Categorizer.Of(Fields(name: "Iemand Voorbeeld"), Household, [], null);
+        var result = Categorizer.Of(Fields(name: "Iemand Voorbeeld"), Household, [], null, null);
 
         Assert.Null(result.Category);
         Assert.Null(result.Why);

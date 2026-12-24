@@ -2,17 +2,19 @@ namespace NetWorth.Lib;
 
 /// <summary>
 /// Gives a payment its category, in this order: own transfer, the manual choice for the one
-/// payment, then the learned rules from the most specific key to the least, then nothing. Pure:
-/// every input comes in as a parameter.
+/// payment, the category saved with the row at a level that hides the texts, then the learned
+/// rules from the most specific key to the least, then nothing. Pure: every input comes in as a
+/// parameter.
 /// </summary>
 public static class Categorizer
 {
     /// <summary>
     /// The category of one payment. <paramref name="householdIbanKeys"/> holds the
     /// <see cref="Ibans.KeyOf"/> of every account in the household; a payment to one of them is an
-    /// own transfer.
+    /// own transfer. <paramref name="saved"/> is the category computed when the row was saved at a
+    /// level that hides the texts; it ranks above the rules, because those texts are gone.
     /// </summary>
-    public static Categorization Of(PaymentFields fields, ISet<string> householdIbanKeys, IReadOnlyList<CategoryRule> rules, Category? manual)
+    public static Categorization Of(PaymentFields fields, ISet<string> householdIbanKeys, IReadOnlyList<CategoryRule> rules, Category? manual, Category? saved)
     {
         if (fields.CounterpartyIban is { } iban && householdIbanKeys.Contains(Ibans.KeyOf(iban)))
         {
@@ -22,6 +24,11 @@ public static class Categorizer
         if (manual is { } choice)
         {
             return new Categorization(choice, CategoryWhy.Manual);
+        }
+
+        if (saved is { } kept)
+        {
+            return new Categorization(kept, CategoryWhy.Saved);
         }
 
         var processor = RuleKey.IsProcessorPayment(fields);

@@ -358,7 +358,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
                 }
 
                 var fields = FieldsOf(transaction);
-                var categorization = Categorizer.Of(fields, ibanKeys, rules, transaction.ManualCategory);
+                var categorization = Categorizer.Of(fields, ibanKeys, rules, transaction.ManualCategory, transaction.SavedCategory);
                 // The same share and rounding as the overview: with one person picked, a joint
                 // account counts for that person's half.
                 var amount = (long)Math.Round(share * transaction.AmountCents, MidpointRounding.AwayFromZero);
@@ -489,8 +489,8 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
             foreach (var transaction in session.ListTransactions(account.Id))
             {
                 var fields = FieldsOf(transaction);
-                var before = Categorizer.Of(fields, ibanKeys, rules, transaction.ManualCategory).Category;
-                var after = Categorizer.Of(fields, ibanKeys, withRule, transaction.ManualCategory).Category;
+                var before = Categorizer.Of(fields, ibanKeys, rules, transaction.ManualCategory, transaction.SavedCategory).Category;
+                var after = Categorizer.Of(fields, ibanKeys, withRule, transaction.ManualCategory, transaction.SavedCategory).Category;
                 if (before != after)
                 {
                     changed++;

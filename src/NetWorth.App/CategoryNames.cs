@@ -35,6 +35,7 @@ public static class CategoryNames
     {
         CategoryWhy.OwnTransfer => texts.CategoryOwnTransfer,
         CategoryWhy.Manual => texts.WhyManual,
+        CategoryWhy.Saved => texts.WhySaved,
         CategoryWhy.RuleCreditorId => texts.WhyRuleCreditorId,
         CategoryWhy.RuleIban => texts.WhyRuleIban,
         CategoryWhy.RuleName => texts.WhyRuleName,
