@@ -351,7 +351,8 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
                 AmountText.InCurrency(account.Currency, amount, withCents: true),
                 transaction.BookingDate,
                 fields,
-                categorization.Category));
+                categorization.Category,
+                transaction.SavedCategory is not null));
         }
 
         _read = read.OrderByDescending(row => row.BookingDate).ThenByDescending(row => row.Id).ToList();
@@ -434,7 +435,8 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         CanOnlyThisOne = true;
         try
         {
-            var key = RuleKey.For(row.Fields);
+            // A rule never overrules a saved category, so it could not change this payment.
+            var key = row.HasSavedCategory ? null : RuleKey.For(row.Fields);
             CanAlways = key is not null;
             if (key is { } ruleKey)
             {

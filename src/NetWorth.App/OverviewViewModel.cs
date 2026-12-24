@@ -7,9 +7,9 @@ namespace NetWorth.App;
 
 /// <summary>
 /// The Overview screen: the net worth now and against 12 months ago, the net worth per month as a
-/// chart with its table, the accounts with their balances, what was left over in the last full month,
-/// the savings rate, income against spending, and that month's spending per category. The filters
-/// decide which accounts count and for how much; the month math is in NetWorth.Lib.
+/// chart with its table, the accounts and typed values with their balances, what was left over in
+/// the last full month, the savings rate, income against spending, and that month's spending per
+/// category. The filters decide what counts and for how much; the month math is in NetWorth.Lib.
 /// </summary>
 public sealed class OverviewViewModel : INotifyPropertyChanged
 {
@@ -191,7 +191,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
                 continue;
             }
 
-            var (balances, dataUpTo) = BalancesOf(session!, account);
+            var (balances, dataUpTo) = AccountBalances.Of(session!, account);
             var carried = BalanceSeries.CarryForward(balances, firstMonth, currentMonth);
             // Only euros count in the total; another currency would add apples and pears. The
             // account stays in the list, with its own currency on its balance.
@@ -208,6 +208,40 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
                 account.Owner.NameIn(Texts),
                 dataUpTo?.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture) ?? "-",
                 balance));
+        }
+
+        // Values typed by hand belong to no account, so a picked account leaves them out. A pension
+        // is an amount per year and never counts.
+        var typed = session is null || _filters.AccountId is not null
+            ? []
+            : session.ListHandValues().Where(value => HandValues.CountsInNetWorth(value.Kind)).ToList();
+        // A house and the mortgage of the same owner share one row.
+        var typedRows = typed
+            .GroupBy(value => (Kind: value.Kind == HandValueKind.Mortgage ? HandValueKind.House : value.Kind, value.Owner))
+            .OrderBy(row => row.Key.Kind).ThenBy(row => row.Key.Owner);
+        foreach (var row in typedRows)
+        {
+            var share = Shares.Of(row.Key.Owner, _filters.Person);
+            if (share == 0)
+            {
+                continue;
+            }
+
+            var last = 0L;
+            var items = row.GroupBy(value => value.Kind).ToList();
+            foreach (var item in items)
+            {
+                var carried = BalanceSeries.CarryForward(HandValues.PerMonth(item), firstMonth, currentMonth);
+                series.Add(new AccountSeries(carried, share));
+                last += carried[^1].BalanceCents;
+            }
+
+            rows.Add(new OverviewAccountRow(
+                items.Count > 1 ? Texts.HouseMinusMortgage : HandValueNames.Of(Texts, items[0].Key),
+                row.Key.Owner.NameIn(Texts),
+                row.Max(value => value.Date).ToString("dd-MM-yyyy", CultureInfo.InvariantCulture),
+                AmountText.Euros((long)Math.Round(share * last, MidpointRounding.AwayFromZero), withCents: true)));
+            HasAccounts = true;
         }
 
         // One total over the whole reach; the chart and its table take the tail the period asks for.
@@ -304,36 +338,6 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         Changed(nameof(TableButtonText));
         Changed(nameof(FlowTableButtonText));
         Refresh();
-    }
-
-    // The month balances of one account, from both sources: its payments and the saved monthly
-    // balances. Per month the row with the later date wins, so a re-import at a wider level cannot
-    // move a balance back. Also how far its data goes.
-    private static (List<MonthBalance> Balances, DateOnly? DataUpTo) BalancesOf(VaultSession session, Account account)
-    {
-        var rows = session.ListBalanceRows(account.Id);
-        var monthly = session.ListMonthlyBalances(account.Id);
-        var byMonth = new Dictionary<string, (DateOnly Date, long Cents)>();
-        foreach (var row in MonthlyBalanceRows.LastWithBalancePerMonth(rows))
-        {
-            byMonth[BalanceSeries.MonthOf(row.Date)] = (row.Date, row.BalanceAfterCents!.Value);
-        }
-
-        foreach (var balance in monthly)
-        {
-            if (!byMonth.TryGetValue(balance.Month, out var existing) || balance.BalanceDate > existing.Date)
-            {
-                byMonth[balance.Month] = (balance.BalanceDate, balance.BalanceCents);
-            }
-        }
-
-        var balances = byMonth.OrderBy(pair => pair.Key, StringComparer.Ordinal)
-            .Select(pair => new MonthBalance(pair.Key, pair.Value.Cents))
-            .ToList();
-        var dataUpTo = rows.Select(row => (DateOnly?)row.Date)
-            .Concat(monthly.Select(balance => (DateOnly?)balance.BalanceDate))
-            .Max();
-        return (balances, dataUpTo);
     }
 
     private void Changed(string property) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));

@@ -279,7 +279,7 @@ public class OverviewWindowTests
         var session = vault.OpenWithWindowsKey();
         var csv = temp.PathTo("rabobank.csv");
         File.Copy(TestFiles.PathOf("rabobank.csv"), csv);
-        new RabobankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
+        new BankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
         return (vault, session);
     }
 }

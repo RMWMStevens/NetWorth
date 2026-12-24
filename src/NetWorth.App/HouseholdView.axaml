@@ -5,8 +5,20 @@
              x:DataType="local:HouseholdViewModel">
 
   <DockPanel>
-    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,12">
-      <Button Content="{Binding Texts.SaveButton}" Click="SaveClick" IsEnabled="{Binding HasSelection}" />
+    <!-- The note and the error stay above the scrolling form: a warning shows before Save is pressed. -->
+    <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,12">
+      <Button Content="{Binding Texts.SaveButton}" Click="SaveClick" IsEnabled="{Binding HasSelection}" HorizontalAlignment="Left" />
+      <TextBlock x:Name="NoteText"
+                 Text="{Binding Note}"
+                 IsVisible="{Binding HasNote}"
+                 TextWrapping="Wrap"
+                 Foreground="{StaticResource Muted}"
+                 AutomationProperties.LiveSetting="Polite" />
+      <TextBlock Text="{Binding Error}"
+                 IsVisible="{Binding HasError}"
+                 TextWrapping="Wrap"
+                 Foreground="{StaticResource Muted}"
+                 AutomationProperties.LiveSetting="Polite" />
     </StackPanel>
 
     <Grid ColumnDefinitions="360,*" RowDefinitions="*">
@@ -20,32 +32,37 @@
         </ListBox.ItemTemplate>
       </ListBox>
 
-      <StackPanel Grid.Column="1" Margin="16,0,0,0" Spacing="8" IsVisible="{Binding HasSelection}">
-        <Label Content="{Binding Texts.OwnerLabel}" Target="OwnerBox" Foreground="{StaticResource Muted}" />
-        <ComboBox x:Name="OwnerBox"
-                  MinHeight="44"
-                  HorizontalAlignment="Left" MinWidth="240"
-                  ItemsSource="{Binding OwnerNames}"
-                  SelectedIndex="{Binding OwnerIndex}"
-                  AutomationProperties.Name="{Binding Texts.OwnerLabel}" />
-        <Label Content="{Binding Texts.LevelLabel}" Target="LevelBox" Foreground="{StaticResource Muted}" />
-        <ComboBox x:Name="LevelBox"
-                  MinHeight="44"
-                  HorizontalAlignment="Left" MinWidth="240"
-                  ItemsSource="{Binding LevelNames}"
-                  SelectedIndex="{Binding LevelIndex}"
-                  AutomationProperties.Name="{Binding Texts.LevelLabel}" />
-        <TextBlock Text="{Binding Note}"
-                   IsVisible="{Binding HasNote}"
-                   TextWrapping="Wrap"
-                   Foreground="{StaticResource Muted}"
-                   AutomationProperties.LiveSetting="Polite" />
-        <TextBlock Text="{Binding Error}"
-                   IsVisible="{Binding HasError}"
-                   TextWrapping="Wrap"
-                   Foreground="{StaticResource Muted}"
-                   AutomationProperties.LiveSetting="Polite" />
-      </StackPanel>
+      <ScrollViewer x:Name="AccountForm" Grid.Column="1" Margin="16,0,0,0" IsVisible="{Binding HasSelection}">
+        <StackPanel Spacing="8">
+          <Label Content="{Binding Texts.OwnerLabel}" Target="OwnerBox" Foreground="{StaticResource Muted}" />
+          <ComboBox x:Name="OwnerBox"
+                    MinHeight="44"
+                    HorizontalAlignment="Left" MinWidth="240"
+                    ItemsSource="{Binding OwnerNames}"
+                    SelectedIndex="{Binding OwnerIndex}"
+                    AutomationProperties.Name="{Binding Texts.OwnerLabel}" />
+          <Label Content="{Binding Texts.LevelLabel}" Target="LevelBox" Foreground="{StaticResource Muted}" />
+          <ComboBox x:Name="LevelBox"
+                    MinHeight="44"
+                    HorizontalAlignment="Left" MinWidth="240"
+                    ItemsSource="{Binding LevelNames}"
+                    SelectedIndex="{Binding LevelIndex}"
+                    AutomationProperties.Name="{Binding Texts.LevelLabel}" />
+          <StackPanel Spacing="8" IsVisible="{Binding AsksTransferIban}">
+            <Label Content="{Binding Texts.TransferIbanLabel}" Target="IbanBox" Foreground="{StaticResource Muted}" />
+            <!-- The box comes last: Tab scrolls to the focused control, so the note is then in view too. -->
+            <TextBlock x:Name="IbanNoteText"
+                       Text="{Binding Texts.TransferIbanNote}"
+                       TextWrapping="Wrap"
+                       Foreground="{StaticResource Muted}" />
+            <TextBox x:Name="IbanBox"
+                     MinHeight="44"
+                     HorizontalAlignment="Left" MinWidth="240"
+                     Text="{Binding TransferIban}"
+                     AutomationProperties.Name="{Binding Texts.TransferIbanLabel}" />
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
     </Grid>
   </DockPanel>
 </UserControl>

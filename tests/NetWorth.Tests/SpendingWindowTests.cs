@@ -149,6 +149,19 @@ public class SpendingWindowTests
         try
         {
             var overview = Find<OverviewView>(window, "OverviewView");
+            // The household's full account list: a third account and every value typed by hand.
+            session.AddAccount(new Account { Iban = "Trade Republic", Currency = "EUR", Owner = AccountOwner.Me, Level = AccountLevel.Everything, Bank = Bank.TradeRepublic });
+            foreach (var kind in Enum.GetValues<HandValueKind>())
+            {
+                session.SetHandValue(new HandValue(kind, AccountOwner.Both, DateOnly.FromDateTime(DateTime.Today), 41_200_000));
+            }
+
+            session.SetHandValue(new HandValue(HandValueKind.Investments, AccountOwner.Partner, DateOnly.FromDateTime(DateTime.Today), 1_000_000));
+            ((OverviewViewModel)overview.DataContext!).Refresh();
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(6, ((OverviewViewModel)overview.DataContext!).Accounts.Count);
             Assert.Equal(12, ((OverviewViewModel)overview.DataContext!).SpendingRows.Count);
             var scroll = overview.GetVisualDescendants().OfType<ScrollViewer>().Single();
             Assert.True(

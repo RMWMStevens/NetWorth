@@ -58,7 +58,7 @@ public sealed class HouseholdViewModelTests : IDisposable
         {
             [new AccountKey("NL00TEST0000000001", "EUR")] = new(AccountOwner.Me, level),
         };
-        new RabobankImporter().ImportFile(Session, path, choices);
+        new BankImporter().ImportFile(Session, path, choices);
         return path;
     }
 
@@ -158,6 +158,7 @@ public sealed class HouseholdViewModelTests : IDisposable
         model.Save();
 
         Assert.NotNull(model.Error);
+        Assert.Equal(_texts.LevelStricterNote, model.Note);
 
         using (var command = Session.Connection.CreateCommand())
         {
@@ -184,7 +185,7 @@ public sealed class HouseholdViewModelTests : IDisposable
         model.Save();
         Assert.Null(model.Error);
 
-        var report = new RabobankImporter().ImportFile(Session, path, new Dictionary<AccountKey, NewAccountChoice>());
+        var report = new BankImporter().ImportFile(Session, path, new Dictionary<AccountKey, NewAccountChoice>());
 
         Assert.False(report.Stopped);
         var account = Assert.Single(report.Accounts);
@@ -205,7 +206,7 @@ public sealed class HouseholdViewModelTests : IDisposable
         model.Save();
         Assert.Null(model.Error);
 
-        var report = new RabobankImporter().ImportFile(Session, path, new Dictionary<AccountKey, NewAccountChoice>());
+        var report = new BankImporter().ImportFile(Session, path, new Dictionary<AccountKey, NewAccountChoice>());
 
         Assert.False(report.Stopped);
         var account = Assert.Single(report.Accounts);
@@ -226,7 +227,7 @@ public sealed class HouseholdViewModelTests : IDisposable
         model.Save();
         Assert.Null(model.Error);
 
-        var report = new RabobankImporter().ImportFile(Session, path, new Dictionary<AccountKey, NewAccountChoice>());
+        var report = new BankImporter().ImportFile(Session, path, new Dictionary<AccountKey, NewAccountChoice>());
 
         Assert.False(report.Stopped);
         var account = Assert.Single(report.Accounts);
@@ -247,7 +248,7 @@ public sealed class HouseholdViewModelTests : IDisposable
         model.Save();
         Assert.Null(model.Error);
 
-        var report = new RabobankImporter().ImportFile(Session, path, new Dictionary<AccountKey, NewAccountChoice>());
+        var report = new BankImporter().ImportFile(Session, path, new Dictionary<AccountKey, NewAccountChoice>());
 
         Assert.False(report.Stopped);
         var account = Assert.Single(report.Accounts);
@@ -314,7 +315,7 @@ public sealed class HouseholdViewModelTests : IDisposable
         model.Save();
         Assert.Null(model.Error);
 
-        var report = new RabobankImporter().ImportFile(Session, path, new Dictionary<AccountKey, NewAccountChoice>());
+        var report = new BankImporter().ImportFile(Session, path, new Dictionary<AccountKey, NewAccountChoice>());
 
         Assert.False(report.Stopped);
         var filled = Session.ListTransactions(id).Single(transaction => transaction.AmountCents == -4217);

@@ -50,7 +50,7 @@ public sealed class VaultSession : IDisposable
     public Account? FindAccount(string iban, string currency)
     {
         using var command = _connection.CreateCommand();
-        command.CommandText = "SELECT Id, Iban, Currency, Owner, Level FROM Accounts WHERE Iban = $iban AND Currency = $currency";
+        command.CommandText = $"SELECT {AccountColumns} FROM Accounts WHERE Iban = $iban AND Currency = $currency";
         command.Parameters.AddWithValue("$iban", iban);
         command.Parameters.AddWithValue("$currency", currency);
         using var reader = command.ExecuteReader();
@@ -61,11 +61,12 @@ public sealed class VaultSession : IDisposable
     public void AddAccount(Account account)
     {
         using var command = _connection.CreateCommand();
-        command.CommandText = "INSERT INTO Accounts (Iban, Currency, Owner, Level) VALUES ($iban, $currency, $owner, $level)";
+        command.CommandText = "INSERT INTO Accounts (Iban, Currency, Owner, Level, Bank) VALUES ($iban, $currency, $owner, $level, $bank)";
         command.Parameters.AddWithValue("$iban", account.Iban);
         command.Parameters.AddWithValue("$currency", account.Currency);
         command.Parameters.AddWithValue("$owner", (long)account.Owner);
         command.Parameters.AddWithValue("$level", (long)account.Level);
+        command.Parameters.AddWithValue("$bank", (long)account.Bank);
         command.ExecuteNonQuery();
         account.Id = ReadLastId();
     }
@@ -74,7 +75,7 @@ public sealed class VaultSession : IDisposable
     public IReadOnlyList<Account> ListAccounts()
     {
         using var command = _connection.CreateCommand();
-        command.CommandText = "SELECT Id, Iban, Currency, Owner, Level FROM Accounts ORDER BY Iban, Currency";
+        command.CommandText = $"SELECT {AccountColumns} FROM Accounts ORDER BY Iban, Currency";
         using var reader = command.ExecuteReader();
         var accounts = new List<Account>();
         while (reader.Read())
@@ -85,13 +86,14 @@ public sealed class VaultSession : IDisposable
         return accounts;
     }
 
-    /// <summary>Saves the owner and the level of an account. Deleting what a stricter level hides is separate.</summary>
+    /// <summary>Saves the owner, the level and the transfer IBAN of an account. Deleting what a stricter level hides is separate.</summary>
     public void UpdateAccount(Account account)
     {
         using var command = _connection.CreateCommand();
-        command.CommandText = "UPDATE Accounts SET Owner = $owner, Level = $level WHERE Id = $id";
+        command.CommandText = "UPDATE Accounts SET Owner = $owner, Level = $level, TransferIban = $transferIban WHERE Id = $id";
         command.Parameters.AddWithValue("$owner", (long)account.Owner);
         command.Parameters.AddWithValue("$level", (long)account.Level);
+        command.Parameters.AddWithValue("$transferIban", account.TransferIban is { } iban ? iban : DBNull.Value);
         command.Parameters.AddWithValue("$id", account.Id);
         command.ExecuteNonQuery();
     }
@@ -111,8 +113,9 @@ public sealed class VaultSession : IDisposable
     public void AddTransaction(Transaction transaction)
     {
         using var command = _connection.CreateCommand();
-        command.CommandText = "INSERT INTO Transactions (AccountId, DedupKey, ContentHash, BookingDate, ValueDate, AmountCents, BalanceAfterCents, Volgnr, CounterpartyIban, CounterpartyName, CreditorId, Description) " +
-            "VALUES ($accountId, $key, $hash, $bookingDate, $valueDate, $amount, $balance, $volgnr, $counterpartyIban, $counterpartyName, $creditorId, $description)";
+        command.CommandText = "INSERT INTO Transactions (AccountId, DedupKey, ContentHash, BookingDate, ValueDate, AmountCents, BalanceAfterCents, Volgnr, CounterpartyIban, CounterpartyName, CreditorId, Description, SavedCategory) " +
+            "VALUES ($accountId, $key, $hash, $bookingDate, $valueDate, $amount, $balance, $volgnr, $counterpartyIban, $counterpartyName, $creditorId, $description, $savedCategory)";
+        command.Parameters.AddWithValue("$savedCategory", transaction.SavedCategory is { } saved ? (long)saved : DBNull.Value);
         command.Parameters.AddWithValue("$accountId", transaction.AccountId);
         command.Parameters.AddWithValue("$key", transaction.DedupKey);
         command.Parameters.AddWithValue("$hash", transaction.ContentHash);
@@ -145,8 +148,14 @@ public sealed class VaultSession : IDisposable
         return transactions;
     }
 
-    /// <summary>The date and balance of every payment of an account, for the month balances of the overview.</summary>
-    public IReadOnlyList<BalanceRow> ListBalanceRows(long accountId)
+    /// <summary>
+    /// The date and balance of every payment of an account, for the month balances of the overview.
+    /// Trade Republic gives no balance, so there it is the sum of the rows.
+    /// </summary>
+    public IReadOnlyList<BalanceRow> ListBalanceRows(Account account) =>
+        account.Bank == Bank.TradeRepublic ? RunningBalances.Of(ListStoredBalanceRows(account.Id)) : ListStoredBalanceRows(account.Id);
+
+    private List<BalanceRow> ListStoredBalanceRows(long accountId)
     {
         using var command = _connection.CreateCommand();
         command.CommandText = "SELECT BookingDate, AmountCents, BalanceAfterCents, Volgnr, Id FROM Transactions WHERE AccountId = $accountId ORDER BY Id";
@@ -186,11 +195,13 @@ public sealed class VaultSession : IDisposable
     }
 
     /// <summary>Fills in the fields a wider level saves again, with the new content hash. The saved
-    /// category goes too: with the texts back, the category is computed on read again.</summary>
+    /// category becomes the one the payment carries: null, so it is computed on read again, unless
+    /// the row's type settles it.</summary>
     public void FillInDetails(Transaction transaction)
     {
         using var command = _connection.CreateCommand();
-        command.CommandText = "UPDATE Transactions SET ContentHash = $hash, CounterpartyIban = $counterpartyIban, CounterpartyName = $counterpartyName, CreditorId = $creditorId, Description = $description, SavedCategory = NULL WHERE Id = $id";
+        command.CommandText = "UPDATE Transactions SET ContentHash = $hash, CounterpartyIban = $counterpartyIban, CounterpartyName = $counterpartyName, CreditorId = $creditorId, Description = $description, SavedCategory = $savedCategory WHERE Id = $id";
+        command.Parameters.AddWithValue("$savedCategory", transaction.SavedCategory is { } saved ? (long)saved : DBNull.Value);
         command.Parameters.AddWithValue("$hash", transaction.ContentHash);
         command.Parameters.AddWithValue("$counterpartyIban", transaction.CounterpartyIban is { } counterpartyIban ? counterpartyIban : DBNull.Value);
         command.Parameters.AddWithValue("$counterpartyName", transaction.CounterpartyName is { } counterpartyName ? counterpartyName : DBNull.Value);
@@ -331,8 +342,49 @@ public sealed class VaultSession : IDisposable
         return balances;
     }
 
+    /// <summary>Saves a value typed by hand; a value of the same item on the same date is replaced.</summary>
+    public void SetHandValue(HandValue value)
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = "INSERT INTO HandValues (Kind, Owner, Date, Cents) VALUES ($kind, $owner, $date, $cents) " +
+            "ON CONFLICT (Kind, Owner, Date) DO UPDATE SET Cents = excluded.Cents";
+        command.Parameters.AddWithValue("$kind", (long)value.Kind);
+        command.Parameters.AddWithValue("$owner", (long)value.Owner);
+        command.Parameters.AddWithValue("$date", TextOf(value.Date));
+        command.Parameters.AddWithValue("$cents", value.Cents);
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>Every value typed by hand, oldest first.</summary>
+    public IReadOnlyList<HandValue> ListHandValues()
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = "SELECT Kind, Owner, Date, Cents FROM HandValues ORDER BY Date, Kind, Owner";
+        using var reader = command.ExecuteReader();
+        var values = new List<HandValue>();
+        while (reader.Read())
+        {
+            values.Add(new HandValue((HandValueKind)reader.GetInt64(0), (AccountOwner)reader.GetInt64(1), DateOf(reader.GetString(2)), reader.GetInt64(3)));
+        }
+
+        return values;
+    }
+
+    /// <summary>Deletes one value typed by hand.</summary>
+    public void DeleteHandValue(HandValue value)
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = "DELETE FROM HandValues WHERE Kind = $kind AND Owner = $owner AND Date = $date";
+        command.Parameters.AddWithValue("$kind", (long)value.Kind);
+        command.Parameters.AddWithValue("$owner", (long)value.Owner);
+        command.Parameters.AddWithValue("$date", TextOf(value.Date));
+        command.ExecuteNonQuery();
+    }
+
     /// <summary>Closes the connection and releases the lock on the database file.</summary>
     public void Dispose() => _connection.Dispose();
+
+    private const string AccountColumns = "Id, Iban, Currency, Owner, Level, Bank, TransferIban";
 
     private const string TransactionColumns = "Id, AccountId, DedupKey, ContentHash, BookingDate, ValueDate, AmountCents, BalanceAfterCents, Volgnr, CounterpartyIban, CounterpartyName, CreditorId, Description, ManualCategory, SavedCategory";
 
@@ -350,6 +402,8 @@ public sealed class VaultSession : IDisposable
         Currency = reader.GetString(2),
         Owner = (AccountOwner)reader.GetInt64(3),
         Level = (AccountLevel)reader.GetInt64(4),
+        Bank = (Bank)reader.GetInt64(5),
+        TransferIban = reader.IsDBNull(6) ? null : reader.GetString(6),
     };
 
     private static Transaction ReadTransaction(SqliteDataReader reader) => new()

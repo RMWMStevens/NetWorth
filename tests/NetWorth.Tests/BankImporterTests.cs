@@ -8,7 +8,7 @@ using NetWorth.Lib;
 namespace NetWorth.Tests;
 
 /// <summary>The import of one file into the real encrypted database: dedup, conflicts, levels, guards.</summary>
-public sealed class RabobankImporterTests : IDisposable
+public sealed class BankImporterTests : IDisposable
 {
     private readonly TempFolder _temp = new();
     private readonly FakeKeyProtector _protector = new();
@@ -36,7 +36,7 @@ public sealed class RabobankImporterTests : IDisposable
     {
         using var session = OpenSession();
 
-        var report = new RabobankImporter().ImportFile(session, CopyOf("rabobank.csv"), NoChoices());
+        var report = new BankImporter().ImportFile(session, CopyOf("rabobank.csv"), NoChoices());
 
         Assert.False(report.Stopped);
         var account = Assert.Single(report.Accounts);
@@ -54,7 +54,7 @@ public sealed class RabobankImporterTests : IDisposable
     public void ImportFile_EnglishFile_GivesTheSameRowsAsTheDutchFile()
     {
         using var session = OpenSession();
-        var importer = new RabobankImporter();
+        var importer = new BankImporter();
 
         importer.ImportFile(session, CopyOf("rabobank.csv"), NoChoices());
         var dutch = Dump(session);
@@ -69,7 +69,7 @@ public sealed class RabobankImporterTests : IDisposable
     public void ImportFile_SameFileAgain_SkipsEveryRow()
     {
         using var session = OpenSession();
-        var importer = new RabobankImporter();
+        var importer = new BankImporter();
         var path = CopyOf("rabobank.csv");
         importer.ImportFile(session, path, NoChoices());
 
@@ -91,7 +91,7 @@ public sealed class RabobankImporterTests : IDisposable
         var year = CopyOf("rabobank.csv");
 
         using var first = OpenSession("first");
-        var importer = new RabobankImporter();
+        var importer = new BankImporter();
         importer.ImportFile(first, month, NoChoices());
         importer.ImportFile(first, year, NoChoices());
         importer.ImportFile(first, month, NoChoices());
@@ -111,7 +111,7 @@ public sealed class RabobankImporterTests : IDisposable
     public void ImportFile_SameKeyWithOtherContent_StopsTheFileAndSavesNothing()
     {
         using var session = OpenSession();
-        var importer = new RabobankImporter();
+        var importer = new BankImporter();
         importer.ImportFile(session, CopyOf("rabobank.csv"), NoChoices());
         var changed = _temp.PathTo("changed.csv");
         File.WriteAllText(changed, File.ReadAllText(TestFiles.PathOf("rabobank.csv")).Replace("-42,17", "-43,17", StringComparison.Ordinal));
@@ -128,7 +128,7 @@ public sealed class RabobankImporterTests : IDisposable
     public void ImportFile_ConflictInOneAccount_RollsBackTheWholeFile()
     {
         using var session = OpenSession();
-        var importer = new RabobankImporter();
+        var importer = new BankImporter();
         // Only the second account is in the database, so the next file conflicts on it after
         // inserting the first account: the rollback must take those inserts back.
         var lines = File.ReadAllLines(TestFiles.PathOf("rabobank-two-accounts.csv"));
@@ -155,7 +155,7 @@ public sealed class RabobankImporterTests : IDisposable
             [new AccountKey("NL00TEST0000000001", "EUR")] = new(AccountOwner.Partner, AccountLevel.AmountsAndCategories),
         };
 
-        new RabobankImporter().ImportFile(session, CopyOf("rabobank.csv"), choices);
+        new BankImporter().ImportFile(session, CopyOf("rabobank.csv"), choices);
 
         var account = session.FindAccount("NL00TEST0000000001", "EUR")!;
         Assert.Equal(AccountOwner.Partner, account.Owner);
@@ -185,7 +185,7 @@ public sealed class RabobankImporterTests : IDisposable
             [new AccountKey("NL00TEST0000000001", "EUR")] = new(AccountOwner.Me, AccountLevel.AmountsAndCategories),
         };
 
-        new RabobankImporter().ImportFile(session, CopyOf("rabobank.csv"), choices);
+        new BankImporter().ImportFile(session, CopyOf("rabobank.csv"), choices);
 
         var account = session.FindAccount("NL00TEST0000000001", "EUR")!;
         var transactions = session.ListTransactions(account.Id);
@@ -206,7 +206,7 @@ public sealed class RabobankImporterTests : IDisposable
             [new AccountKey("NL00TEST0000000001", "EUR")] = new(AccountOwner.Me, AccountLevel.BalancesOnly),
         };
 
-        var report = new RabobankImporter().ImportFile(session, CopyOf("rabobank.csv"), choices);
+        var report = new BankImporter().ImportFile(session, CopyOf("rabobank.csv"), choices);
 
         var accountReport = Assert.Single(report.Accounts);
         Assert.True(accountReport.NoPaymentsSaved);
@@ -223,7 +223,7 @@ public sealed class RabobankImporterTests : IDisposable
     {
         using var session = OpenSession();
 
-        var report = new RabobankImporter().ImportFile(session, CopyOf("rabobank-two-accounts.csv"), NoChoices());
+        var report = new BankImporter().ImportFile(session, CopyOf("rabobank-two-accounts.csv"), NoChoices());
 
         Assert.Equal(2, report.Accounts.Count);
         Assert.Equal(2, session.ListAccounts().Count);
@@ -237,7 +237,7 @@ public sealed class RabobankImporterTests : IDisposable
         var changed = _temp.PathTo("changed.csv");
         File.WriteAllText(changed, File.ReadAllText(TestFiles.PathOf("rabobank.csv")).Replace("+832,33", "+800,00", StringComparison.Ordinal));
 
-        var report = new RabobankImporter().ImportFile(session, changed, NoChoices());
+        var report = new BankImporter().ImportFile(session, changed, NoChoices());
 
         var account = Assert.Single(report.Accounts);
         Assert.Contains(new DateOnly(2026, 1, 10), account.BalanceGaps);
@@ -254,7 +254,7 @@ public sealed class RabobankImporterTests : IDisposable
         var changed = _temp.PathTo("changed.csv");
         File.WriteAllText(changed, File.ReadAllText(TestFiles.PathOf("rabobank.csv")).Replace("+832,33", "+800,00", StringComparison.Ordinal));
 
-        var report = new RabobankImporter().ImportFile(session, changed, choices);
+        var report = new BankImporter().ImportFile(session, changed, choices);
 
         var account = Assert.Single(report.Accounts);
         Assert.True(account.NoPaymentsSaved);
@@ -268,7 +268,7 @@ public sealed class RabobankImporterTests : IDisposable
         var path = CopyOf("rabobank.csv");
         var before = SHA256.HashData(File.ReadAllBytes(path));
 
-        new RabobankImporter().ImportFile(session, path, NoChoices());
+        new BankImporter().ImportFile(session, path, NoChoices());
 
         Assert.Equal(before, SHA256.HashData(File.ReadAllBytes(path)));
         using (File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
@@ -286,7 +286,7 @@ public sealed class RabobankImporterTests : IDisposable
         var path = Path.Combine(folder, "rabobank.csv");
         File.Copy(TestFiles.PathOf("rabobank.csv"), path);
 
-        var error = Assert.Throws<KnownErrorException>(() => new RabobankImporter().ImportFile(session, path, NoChoices()));
+        var error = Assert.Throws<KnownErrorException>(() => new BankImporter().ImportFile(session, path, NoChoices()));
 
         Assert.Equal(ErrorKind.InsideGitFolder, error.Kind);
         Assert.Empty(session.ListAccounts());
@@ -300,7 +300,7 @@ public sealed class RabobankImporterTests : IDisposable
         Directory.CreateDirectory(stack);
         var path = Path.Combine(stack, "rabobank.csv");
         File.Copy(TestFiles.PathOf("rabobank.csv"), path);
-        var importer = new RabobankImporter(p => DataPath.OutsideStack(p, new[] { stack }));
+        var importer = new BankImporter(p => DataPath.OutsideStack(p, new[] { stack }));
 
         var error = Assert.Throws<KnownErrorException>(() => importer.ImportFile(session, path, NoChoices()));
 
@@ -315,7 +315,7 @@ public sealed class RabobankImporterTests : IDisposable
         var path = GenerateBigFile();
 
         var started = Stopwatch.StartNew();
-        var report = new RabobankImporter().ImportFile(session, path, NoChoices());
+        var report = new BankImporter().ImportFile(session, path, NoChoices());
         started.Stop();
 
         var account = Assert.Single(report.Accounts);

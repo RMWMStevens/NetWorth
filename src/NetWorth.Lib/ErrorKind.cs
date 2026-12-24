@@ -10,4 +10,5 @@ public enum ErrorKind
     InsideStackFolder,
     NotARabobankCsv,
     MissingColumns,
+    NotATradeRepublicCsv,
 }

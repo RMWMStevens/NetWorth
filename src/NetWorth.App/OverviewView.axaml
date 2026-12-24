@@ -159,14 +159,15 @@
                 <ItemsControl ItemsSource="{Binding Accounts}" AutomationProperties.Name="{Binding Texts.Accounts}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="local:OverviewAccountRow">
-                      <Grid MinHeight="30">
+                      <!-- Text rows, low enough for a household's accounts and typed values to fit one screen. -->
+                      <Grid MinHeight="24">
                         <Grid.ColumnDefinitions>
                           <ColumnDefinition Width="4*" />
                           <ColumnDefinition Width="2*" />
                           <ColumnDefinition Width="Auto" SharedSizeGroup="DataUpTo" />
                           <ColumnDefinition Width="Auto" SharedSizeGroup="Balance" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="{Binding Iban}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                         <TextBlock Grid.Column="1" Text="{Binding OwnerName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                         <TextBlock Grid.Column="2" Text="{Binding DataUpTo}" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="3" Text="{Binding Balance}" HorizontalAlignment="Right" VerticalAlignment="Center" />

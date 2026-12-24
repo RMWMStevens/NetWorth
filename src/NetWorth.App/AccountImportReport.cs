@@ -11,5 +11,11 @@ public sealed class AccountImportReport
 
     public bool NoPaymentsSaved { get; set; }
 
+    /// <summary>The bank gives no balance, so it is the sum of all rows.</summary>
+    public bool SumsAllRows { get; init; }
+
+    /// <summary>The account's IBAN is not typed in, so money sent to it counts as spending.</summary>
+    public bool AsksTransferIban { get; init; }
+
     public IReadOnlyList<DateOnly> BalanceGaps { get; set; } = [];
 }

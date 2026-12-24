@@ -51,7 +51,7 @@ public sealed class TransactionsViewModelTests : IDisposable
             [new AccountKey("NL00TEST0000000001", "EUR")] = new(owner, AccountLevel.Everything),
             [new AccountKey("NL00TEST0000000002", "EUR")] = new(owner, AccountLevel.Everything),
         };
-        new RabobankImporter().ImportFile(Session, path, choices);
+        new BankImporter().ImportFile(Session, path, choices);
     }
 
     // The same file, but the shop payment of the first account goes to the second account, and the
@@ -75,7 +75,7 @@ public sealed class TransactionsViewModelTests : IDisposable
             [new AccountKey("NL00TEST0000000001", "EUR")] = new(AccountOwner.Me, level),
             [new AccountKey("NL00TEST0000000002", "EUR")] = new(AccountOwner.Me, level),
         };
-        new RabobankImporter().ImportFile(Session, path, choices);
+        new BankImporter().ImportFile(Session, path, choices);
     }
 
     private static int PickerIndex(TransactionsViewModel model, string name) => model.PickerNames.ToList().IndexOf(name);
@@ -205,6 +205,24 @@ public sealed class TransactionsViewModelTests : IDisposable
         model.Selected = model.Rows.First(row => row.Account == "NL00TEST0000000002");
 
         Assert.False(model.HasNote);
+    }
+
+    [Fact]
+    public void Selected_OnARowWithASavedCategory_OffersNoRuleAlsoAfterAChoice()
+    {
+        var dividend = TradeRepublicFile.Row(1, new DateOnly(2026, 3, 1), "DIVIDEND", "12.00", name: "Voorbeeld Fonds");
+        new BankImporter().ImportFile(Session, TradeRepublicFile.Write(_temp, "dividend.csv", dividend), new Dictionary<AccountKey, NewAccountChoice>());
+        var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
+        model.Selected = Assert.Single(model.Rows);
+        model.CategoryIndex = PickerIndex(model, _texts.CategoryGroceries);
+
+        Assert.True(model.CanOnlyThisOne);
+        Assert.False(model.CanAlways);
+        Assert.Null(model.PreviewText);
+
+        model.ApplyOnlyThisOne();
+
+        Assert.False(model.CanAlways);
     }
 
     [Fact]
@@ -456,7 +474,7 @@ public sealed class TransactionsViewModelTests : IDisposable
             [new AccountKey("NL00TEST0000000001", "EUR")] = new(AccountOwner.Me, AccountLevel.Everything),
             [new AccountKey("NL00TEST0000000002", "EUR")] = new(AccountOwner.Me, AccountLevel.Everything),
         };
-        new RabobankImporter().ImportFile(Session, path, choices);
+        new BankImporter().ImportFile(Session, path, choices);
 
         model.CategoryIndex = PickerIndex(model, _texts.CategoryHousing);
 
@@ -476,7 +494,7 @@ public sealed class TransactionsViewModelTests : IDisposable
             .Replace("\"Boodschappen\"", "\"\"", StringComparison.Ordinal);
         var path = _temp.PathTo("rabobank-no-key.csv");
         File.WriteAllLines(path, lines);
-        new RabobankImporter().ImportFile(Session, path, new Dictionary<AccountKey, NewAccountChoice>());
+        new BankImporter().ImportFile(Session, path, new Dictionary<AccountKey, NewAccountChoice>());
         var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
         model.Selected = model.Rows.First(row => row.Payee == "Werkgever Voorbeeld BV");
         model.CategoryIndex = PickerIndex(model, _texts.CategoryGroceries);

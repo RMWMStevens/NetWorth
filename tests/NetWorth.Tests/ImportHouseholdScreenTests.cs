@@ -1,6 +1,8 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using NetWorth.App;
@@ -46,7 +48,7 @@ public sealed class ImportHouseholdScreenTests
         using var session = vault.OpenWithWindowsKey();
         var path = temp.PathTo("rabobank.csv");
         File.Copy(TestFiles.PathOf("rabobank.csv"), path);
-        new RabobankImporter().ImportFile(session, path, new Dictionary<AccountKey, NewAccountChoice>());
+        new BankImporter().ImportFile(session, path, new Dictionary<AccountKey, NewAccountChoice>());
         var window = new MainWindow(session, vault, Language.English, _ => { });
         window.Show();
         Dispatcher.UIThread.RunJobs();
@@ -95,6 +97,58 @@ public sealed class ImportHouseholdScreenTests
         Dispatcher.UIThread.RunJobs();
     }
 
+    // 960 by 520 is a full screen of 1920 by 1080 at 200% zoom.
+    [AvaloniaFact]
+    public void Household_WithATradeRepublicAccountAtDoubleZoom_ScrollsToTheEndOfTheForm()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        vault.Create(RecoveryKey.Generate());
+        using var session = vault.OpenWithWindowsKey();
+        session.AddAccount(new Account { Iban = "Trade Republic", Currency = "EUR", Bank = Bank.TradeRepublic });
+        var window = new MainWindow(session, vault, Language.Dutch, _ => { });
+        window.Show();
+        window.Width = 960;
+        window.Height = 520;
+        var main = (MainViewModel)window.DataContext!;
+
+        main.Selected = main.Screens.Single(item => item.Screen == Screen.Household);
+        Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Dispatcher.UIThread.RunJobs();
+
+        var view = window.FindControl<HouseholdView>("HouseholdView")!;
+        var form = view.FindControl<ScrollViewer>("AccountForm")!;
+        Assert.True(form.Extent.Height > form.Viewport.Height, $"the form is {form.Extent.Height} high in {form.Viewport.Height}");
+        Assert.True(Bottom(form, view) <= view.Bounds.Height, "the scroll area runs off the screen");
+
+        // Tab to the last control: the form scrolls, and the IBAN note is in view with it.
+        view.FindControl<TextBox>("IbanBox")!.Focus(NavigationMethod.Tab);
+        Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Dispatcher.UIThread.RunJobs();
+        var ibanNote = view.FindControl<TextBlock>("IbanNoteText")!;
+        var ibanNoteTop = ibanNote.TranslatePoint(new Point(0, 0), form)!.Value.Y;
+        Assert.True(ibanNoteTop >= 0, $"the IBAN note starts at {ibanNoteTop}");
+        Assert.True(Bottom(ibanNote, form) <= form.Bounds.Height, $"the IBAN note ends at {Bottom(ibanNote, form)} in {form.Bounds.Height}");
+
+        // The warning before a Save that deletes details is in view without scrolling.
+        var model = (HouseholdViewModel)view.DataContext!;
+        model.LevelIndex = (int)AccountLevel.BalancesOnly;
+        Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Dispatcher.UIThread.RunJobs();
+        var warning = view.FindControl<TextBlock>("NoteText")!;
+        Assert.Equal(model.Texts.LevelStricterNote, warning.Text);
+        Assert.True(warning.Bounds.Height > 0 && Bottom(warning, view) <= form.TranslatePoint(new Point(0, 0), view)!.Value.Y,
+            "the warning is not above the scroll area");
+        window.Close();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static double Bottom(Control control, Visual root) =>
+        control.TranslatePoint(new Point(0, control.Bounds.Height), root)!.Value.Y;
+
     [AvaloniaFact]
     public void Navigation_ToHousehold_ShowsTheAccountsAndTheEditor()
     {
@@ -104,7 +158,7 @@ public sealed class ImportHouseholdScreenTests
         using var session = vault.OpenWithWindowsKey();
         var path = temp.PathTo("rabobank.csv");
         File.Copy(TestFiles.PathOf("rabobank.csv"), path);
-        new RabobankImporter().ImportFile(session, path, new Dictionary<AccountKey, NewAccountChoice>());
+        new BankImporter().ImportFile(session, path, new Dictionary<AccountKey, NewAccountChoice>());
         var window = new MainWindow(session, vault, Language.English, _ => { });
         window.Show();
         Dispatcher.UIThread.RunJobs();

@@ -16,6 +16,7 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
     private AccountRow? _selected;
     private int _ownerIndex;
     private int _levelIndex;
+    private string _transferIban = "";
     private string? _error;
     private string? _note;
 
@@ -43,19 +44,36 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
             {
                 _ownerIndex = (int)value.Account.Owner;
                 _levelIndex = (int)value.Account.Level;
+                _transferIban = value.Account.TransferIban ?? "";
             }
 
             _note = null;
+            Error = null;
             Changed(nameof(Selected));
             Changed(nameof(HasSelection));
             Changed(nameof(OwnerIndex));
             Changed(nameof(LevelIndex));
+            Changed(nameof(TransferIban));
+            Changed(nameof(AsksTransferIban));
             Changed(nameof(Note));
             Changed(nameof(HasNote));
         }
     }
 
     public bool HasSelection => Selected is not null;
+
+    /// <summary>A Trade Republic file names no IBAN, so it is typed here.</summary>
+    public bool AsksTransferIban => Selected?.Account.Bank == Bank.TradeRepublic;
+
+    public string TransferIban
+    {
+        get => _transferIban;
+        set
+        {
+            _transferIban = value ?? "";
+            Changed(nameof(TransferIban));
+        }
+    }
 
     public IReadOnlyList<string> OwnerNames => [Texts.OwnerMe, Texts.OwnerPartner, Texts.OwnerBoth];
 
@@ -119,7 +137,6 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
     /// <summary>Reads the accounts from the database, keeping the selection when it still exists.</summary>
     public void Refresh()
     {
-        Error = null;
         var session = _session();
         var previousId = Selected?.Id;
         Accounts = session is null
@@ -146,6 +163,20 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
         var newOwner = (AccountOwner)_ownerIndex;
         var newLevel = (AccountLevel)_levelIndex;
         var oldLevel = account.Level;
+        var transferIban = account.TransferIban;
+        if (AsksTransferIban)
+        {
+            var typed = Ibans.KeyOf(_transferIban);
+            if (typed.Length > 0 && !LooksLikeIban(typed))
+            {
+                Error = Texts.NotAnIban;
+                UpdateNote();
+                return;
+            }
+
+            transferIban = typed.Length == 0 ? null : typed;
+        }
+
         try
         {
             using var transaction = session.BeginTransaction();
@@ -153,7 +184,7 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
             {
                 if (newLevel == AccountLevel.BalancesOnly)
                 {
-                    KeepMonthlyBalances(session, account.Id);
+                    KeepMonthlyBalances(session, account);
                     session.DeleteTransactions(account.Id);
                 }
                 else
@@ -178,6 +209,8 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
                 Currency = account.Currency,
                 Owner = newOwner,
                 Level = newLevel,
+                Bank = account.Bank,
+                TransferIban = transferIban,
             });
             transaction.Commit();
             Refresh();
@@ -186,6 +219,7 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
         catch (Exception error)
         {
             Error = ErrorText.For(Texts, error);
+            UpdateNote();
         }
     }
 
@@ -229,7 +263,7 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
     {
         foreach (var transaction in session.ListTransactions(account.Id))
         {
-            var row = new RabobankRow
+            var row = new ImportRow
             {
                 Iban = account.Iban,
                 Currency = account.Currency,
@@ -249,19 +283,27 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
 
     // One balance per month before the payments go: the balance after the last row of that month
     // that has one, so a month whose last row has no balance keeps its balance.
-    private static void KeepMonthlyBalances(VaultSession session, long accountId)
+    private static void KeepMonthlyBalances(VaultSession session, Account account)
     {
-        foreach (var row in MonthlyBalanceRows.LastWithBalancePerMonth(session.ListBalanceRows(accountId)))
+        foreach (var row in MonthlyBalanceRows.LastWithBalancePerMonth(session.ListBalanceRows(account)))
         {
             session.SetMonthlyBalance(new MonthlyBalance
             {
-                AccountId = accountId,
+                AccountId = account.Id,
                 Month = BalanceSeries.MonthOf(row.Date),
                 BalanceDate = row.Date,
                 BalanceCents = row.BalanceAfterCents!.Value,
             });
         }
     }
+
+    // Two letters, two digits, then letters and digits. The check digits are not tested: a wrong
+    // IBAN only fails to match, and the made-up ones never pass.
+    private static bool LooksLikeIban(string key) =>
+        key.Length is >= 15 and <= 34
+        && char.IsAsciiLetter(key[0]) && char.IsAsciiLetter(key[1])
+        && char.IsAsciiDigit(key[2]) && char.IsAsciiDigit(key[3])
+        && key.All(char.IsAsciiLetterOrDigit);
 
     private void UpdateNote()
     {

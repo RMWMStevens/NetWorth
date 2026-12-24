@@ -38,8 +38,9 @@ public sealed class Transaction
     public Category? ManualCategory { get; set; }
 
     /// <summary>
-    /// The category computed when the row was saved at a level that hides the texts, so the level
-    /// can still show categories. Null while the texts are saved; a rule never overrules it.
+    /// The category saved with the row: the one a Trade Republic row type settles, or else the one
+    /// computed at a level that hides the texts, so that level can still show categories. A rule
+    /// never overrules it.
     /// </summary>
     public Category? SavedCategory { get; set; }
 }

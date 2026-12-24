@@ -1,56 +1,86 @@
+using System.Globalization;
 using NetWorth.DAL;
 using NetWorth.Lib;
 
 namespace NetWorth.App;
 
 /// <summary>
-/// Imports one Rabobank CSV file into the open database, all or nothing. The reader, the keys and
-/// the balance check are pure functions in NetWorth.Lib; this class composes them with the session.
-/// A row whose key is already there with other content stops the whole file, unless it was saved at
-/// a stricter level and the wider level fills in what it saves again.
+/// Imports one bank CSV file (Rabobank or Trade Republic) into the open database, all or nothing.
+/// The readers, the keys and the balance check are pure functions in NetWorth.Lib; this class
+/// composes them with the session. A row whose key is already there with other content stops the
+/// whole file, unless it was saved at a stricter level and the wider level fills in what it saves
+/// again.
 /// </summary>
-internal sealed class RabobankImporter
+internal sealed class BankImporter
 {
     private readonly Func<string, string> _pathGuard;
 
     // A test can hand in a guard with its own STACK folders; the app uses the real one.
-    public RabobankImporter(Func<string, string>? pathGuard = null) =>
+    public BankImporter(Func<string, string>? pathGuard = null) =>
         _pathGuard = pathGuard ?? (path => DataPath.OutsideStack(DataPath.OutsideGit(path)));
 
-    /// <summary>Validates the path and reads the rows, for the preview before the import.</summary>
-    public IReadOnlyList<RabobankRow> ReadRows(string path) => RabobankCsvReader.Read(_pathGuard(path));
+    /// <summary>Validates the path and reads the file, for the preview before the import.</summary>
+    public BankFile Read(string path) => BankCsv.Read(_pathGuard(path));
 
-    public FileImportReport ImportFile(VaultSession session, string path, IReadOnlyDictionary<AccountKey, NewAccountChoice> newAccounts)
+    /// <summary>
+    /// The Trade Republic account that already holds one of these rows. Its file names no account,
+    /// so the transaction ids are what tie a file to one.
+    /// </summary>
+    public static Account? HolderOf(VaultSession session, IReadOnlyList<ImportRow> rows, string currency)
     {
-        var rows = ReadRows(path);
+        var keys = rows.Select(row => row.TransactionId)
+            .OfType<string>()
+            .Select(ImportKey.OfTransactionId)
+            .ToList();
+        return session.ListAccounts().FirstOrDefault(account =>
+            account.Bank == Bank.TradeRepublic && account.Currency == currency
+            && keys.Any(key => session.FindTransaction(account.Id, key) is not null));
+    }
+
+    /// <summary>
+    /// <paramref name="newAccounts"/> holds the choice per new Rabobank account.
+    /// <paramref name="tradeRepublic"/> says whose Trade Republic account a file is, when no row of
+    /// it is there yet, and the level when that person has none.
+    /// </summary>
+    public FileImportReport ImportFile(
+        VaultSession session,
+        string path,
+        IReadOnlyDictionary<AccountKey, NewAccountChoice> newAccounts,
+        NewAccountChoice? tradeRepublic = null)
+    {
+        var (bank, rows) = Read(path);
         var report = new FileImportReport { FileName = Path.GetFileName(path) };
         var touched = new List<(Account Account, AccountImportReport Report)>();
         // New rows at the level that hides the texts: their category is computed after the whole
         // file is in, so an own transfer sees every account the file brings.
-        var savedCategoryRows = new List<(Transaction Transaction, RabobankRow Row)>();
+        var savedCategoryRows = new List<(Transaction Transaction, ImportRow Row)>();
         using var transaction = session.BeginTransaction();
         foreach (var group in rows.GroupBy(row => new AccountKey(row.Iban, row.Currency)))
         {
             var key = group.Key;
-            var account = session.FindAccount(key.Iban, key.Currency);
-            if (account is null)
-            {
-                var choice = newAccounts.TryGetValue(key, out var found) ? found : new NewAccountChoice(AccountOwner.Me, AccountLevel.Everything);
-                account = new Account { Iban = key.Iban, Currency = key.Currency, Owner = choice.Owner, Level = choice.Level };
-                session.AddAccount(account);
-            }
+            var account = bank == Bank.TradeRepublic
+                ? TradeRepublicAccount(session, group.ToList(), key.Currency, tradeRepublic ?? Default)
+                : session.FindAccount(key.Iban, key.Currency)
+                    ?? Add(session, key.Iban, key.Currency, bank, newAccounts.TryGetValue(key, out var found) ? found : Default);
 
-            var accountReport = new AccountImportReport { Account = key };
+            var accountReport = new AccountImportReport
+            {
+                Account = new AccountKey(account.Iban, account.Currency),
+                SumsAllRows = bank == Bank.TradeRepublic,
+                AsksTransferIban = bank == Bank.TradeRepublic && account.TransferIban is null,
+            };
             report.Accounts.Add(accountReport);
             touched.Add((account, accountReport));
             var keyed = ImportKey.Assign(group.ToList(), account.Level);
             if (account.Level == AccountLevel.BalancesOnly)
             {
                 accountReport.NoPaymentsSaved = true;
-                SaveMonthlyBalances(session, account.Id, keyed);
-                // The account holds no payments, so the completeness check runs over this file's
-                // own rows, which are in memory.
-                accountReport.BalanceGaps = BalanceCheck.FindGaps(keyed.Select((item, index) => BalanceRowOf(item.Row, index)).ToList());
+                // The account holds no payments, so the balances and the completeness check come
+                // from this file's own rows, which are in memory.
+                var balances = keyed.Select((item, index) => BalanceRowOf(item.Row, index)).ToList();
+                var complete = bank == Bank.TradeRepublic ? RunningBalances.Of(balances) : balances;
+                SaveMonthlyBalances(session, account.Id, complete);
+                accountReport.BalanceGaps = BalanceCheck.FindGaps(complete);
                 continue;
             }
 
@@ -61,7 +91,7 @@ internal sealed class RabobankImporter
                 {
                     var added = ToTransaction(account.Id, item, account.Level);
                     session.AddTransaction(added);
-                    if (account.Level == AccountLevel.AmountsAndCategories)
+                    if (account.Level == AccountLevel.AmountsAndCategories && item.Row.FixedCategory is null)
                     {
                         savedCategoryRows.Add((added, item.Row));
                     }
@@ -106,19 +136,52 @@ internal sealed class RabobankImporter
                 continue;
             }
 
-            accountReport.BalanceGaps = BalanceCheck.FindGaps(session.ListBalanceRows(account.Id));
+            accountReport.BalanceGaps = BalanceCheck.FindGaps(session.ListBalanceRows(account));
         }
 
         return report;
     }
 
-    private static BalanceRow BalanceRowOf(RabobankRow row, long id) =>
+    private static NewAccountChoice Default => new(AccountOwner.Me, AccountLevel.Everything);
+
+    // The account that holds the file's rows, else the one of the picked person, else a new one.
+    private static Account TradeRepublicAccount(VaultSession session, IReadOnlyList<ImportRow> rows, string currency, NewAccountChoice choice)
+    {
+        if (HolderOf(session, rows, currency) is { } holder)
+        {
+            return holder;
+        }
+
+        var own = session.ListAccounts().FirstOrDefault(account =>
+            account.Bank == Bank.TradeRepublic && account.Currency == currency && account.Owner == choice.Owner);
+        if (own is not null)
+        {
+            return own;
+        }
+
+        var name = TradeRepublicCsvReader.AccountName;
+        for (var number = 2; session.FindAccount(name, currency) is not null; number++)
+        {
+            name = string.Create(CultureInfo.InvariantCulture, $"{TradeRepublicCsvReader.AccountName} {number}");
+        }
+
+        return Add(session, name, currency, Bank.TradeRepublic, choice);
+    }
+
+    private static Account Add(VaultSession session, string iban, string currency, Bank bank, NewAccountChoice choice)
+    {
+        var account = new Account { Iban = iban, Currency = currency, Owner = choice.Owner, Level = choice.Level, Bank = bank };
+        session.AddAccount(account);
+        return account;
+    }
+
+    private static BalanceRow BalanceRowOf(ImportRow row, long id) =>
         new(row.BookingDate, row.AmountCents, row.BalanceAfterCents, BalanceRow.SequenceOf(row.Volgnr), id);
 
     // At the level that hides the texts, the category is computed now, from the full row, and saved
     // with the payment: on read the texts are gone, so no rule could find the row again. The
     // computation runs after the whole file is in, so an own transfer sees every account.
-    private static void SaveComputedCategories(VaultSession session, List<(Transaction Transaction, RabobankRow Row)> rows)
+    private static void SaveComputedCategories(VaultSession session, List<(Transaction Transaction, ImportRow Row)> rows)
     {
         if (rows.Count == 0)
         {
@@ -138,9 +201,8 @@ internal sealed class RabobankImporter
     }
 
     // One balance per month: the balance after the last row of that month that has one.
-    private static void SaveMonthlyBalances(VaultSession session, long accountId, IReadOnlyList<KeyedRow> keyed)
+    private static void SaveMonthlyBalances(VaultSession session, long accountId, IReadOnlyList<BalanceRow> rows)
     {
-        var rows = keyed.Select((item, index) => BalanceRowOf(item.Row, index)).ToList();
         foreach (var row in MonthlyBalanceRows.LastWithBalancePerMonth(rows))
         {
             session.SetMonthlyBalance(new MonthlyBalance
@@ -171,6 +233,7 @@ internal sealed class RabobankImporter
             CounterpartyName = everything ? row.CounterpartyName : null,
             CreditorId = everything ? row.CreditorId : null,
             Description = everything ? row.Description : null,
+            SavedCategory = row.FixedCategory,
         };
     }
 }
