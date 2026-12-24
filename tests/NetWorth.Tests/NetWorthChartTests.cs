@@ -11,8 +11,7 @@ namespace NetWorth.Tests;
 /// <summary>The chart's own math and pixels: the month-label interval and the open line.</summary>
 public class NetWorthChartTests
 {
-    // The old formula divided integers, which rounds down: 12 points on 700 px gave an interval
-    // of 1, so the labels sat 58 px apart, under the 64 px their widths need.
+    // LabelInterval rounds up, because integer division lets the labels slip under the 64 px they need.
     [Theory]
     [InlineData(12, 700.0)]
     [InlineData(13, 700.0)]
@@ -65,10 +64,8 @@ public class NetWorthChartTests
             var inChart = FramePixels.Count(frame, new Rect(origin.Value, bounds.Size), accent);
             Assert.True(inChart > 20, $"only {inChart} accent pixels inside the chart, so the line did not draw");
 
-            // Every balance is above zero, so the lowest value is 0 and the zero line is the
-            // plot's bottom edge, LabelHeight above the chart's bottom. The old closed figure
-            // stroked that line in Accent; the open line draws nothing along it. The band stays
-            // away from the first and last month, where the old verticals sat.
+            // Every balance is above zero, so the zero line is the plot's bottom edge; the open
+            // line draws nothing along it.
             var zeroY = bounds.Height - NetWorthChart.LabelHeight;
             var band = new Rect(
                 origin.Value.X + NetWorthChart.LabelWidth + 16,
