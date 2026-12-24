@@ -352,7 +352,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
                 transaction.BookingDate,
                 fields,
                 categorization.Category,
-                categorization.Why == CategoryWhy.Saved));
+                transaction.SavedCategory is not null));
         }
 
         _read = read.OrderByDescending(row => row.BookingDate).ThenByDescending(row => row.Id).ToList();

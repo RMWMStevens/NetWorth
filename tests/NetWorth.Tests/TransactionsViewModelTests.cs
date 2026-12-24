@@ -208,6 +208,24 @@ public sealed class TransactionsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Selected_OnARowWithASavedCategory_OffersNoRuleAlsoAfterAChoice()
+    {
+        var dividend = TradeRepublicFile.Row(1, new DateOnly(2026, 3, 1), "DIVIDEND", "12.00", name: "Voorbeeld Fonds");
+        new BankImporter().ImportFile(Session, TradeRepublicFile.Write(_temp, "dividend.csv", dividend), new Dictionary<AccountKey, NewAccountChoice>());
+        var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
+        model.Selected = Assert.Single(model.Rows);
+        model.CategoryIndex = PickerIndex(model, _texts.CategoryGroceries);
+
+        Assert.True(model.CanOnlyThisOne);
+        Assert.False(model.CanAlways);
+        Assert.Null(model.PreviewText);
+
+        model.ApplyOnlyThisOne();
+
+        Assert.False(model.CanAlways);
+    }
+
+    [Fact]
     public void ApplyAlways_ShowsTheCountAndMakesARuleForThePayee()
     {
         ImportTwoAccounts();

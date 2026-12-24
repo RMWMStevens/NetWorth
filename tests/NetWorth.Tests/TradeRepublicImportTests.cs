@@ -172,6 +172,22 @@ public sealed class TradeRepublicImportTests : IDisposable
     }
 
     [Fact]
+    public void Import_TheFileThatAskedTheLevelIsGone_KeepsThatLevelForTheNextOne()
+    {
+        var model = new ImportViewModel(() => _session, () => _texts);
+        var first = File("2025.csv", Deposit(1, January));
+        model.UseFiles([first, File("2026.csv", Deposit(2, February))]);
+        model.Accounts[0].LevelIndex = (int)AccountLevel.BalancesOnly;
+        System.IO.File.Delete(first);
+
+        model.Import();
+
+        var account = Assert.Single(_session.ListAccounts());
+        Assert.Equal(AccountLevel.BalancesOnly, account.Level);
+        Assert.Empty(_session.ListTransactions(account.Id));
+    }
+
+    [Fact]
     public void Preview_OfAnotherFile_StartsAtTheOwnerThereIsAndAsksALevelForANewOne()
     {
         Import(File("hers.csv", Deposit(1, January)), AccountOwner.Partner);
