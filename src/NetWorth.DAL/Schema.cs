@@ -23,6 +23,9 @@ internal static class Schema
         "ALTER TABLE Transactions ADD COLUMN ManualCategory INTEGER NULL",
         "CREATE TABLE CategoryRules (Id INTEGER NOT NULL CONSTRAINT PK_CategoryRules PRIMARY KEY AUTOINCREMENT, AccountId INTEGER NOT NULL CONSTRAINT FK_CategoryRules_Accounts REFERENCES Accounts (Id), Kind INTEGER NOT NULL, Key TEXT NOT NULL, Category INTEGER NOT NULL)",
         "ALTER TABLE Transactions ADD COLUMN SavedCategory INTEGER NULL",
+        "ALTER TABLE Accounts ADD COLUMN Bank INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE Accounts ADD COLUMN TransferIban TEXT NULL",
+        "CREATE TABLE HandValues (Kind INTEGER NOT NULL, Owner INTEGER NOT NULL, Date TEXT NOT NULL, Cents INTEGER NOT NULL, CONSTRAINT PK_HandValues PRIMARY KEY (Kind, Owner, Date))",
     ];
 
     /// <summary>Runs the scripts that <c>PRAGMA user_version</c> says have not run yet, in one transaction.</summary>

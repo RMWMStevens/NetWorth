@@ -182,7 +182,7 @@ public class MainWindowTests
         var session = vault.OpenWithWindowsKey();
         var csv = temp.PathTo("rabobank.csv");
         File.Copy(TestFiles.PathOf("rabobank.csv"), csv);
-        new RabobankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
+        new BankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
 
         // The database opens, but every read of the accounts fails, like a damaged data page.
         var opened = DamagedDatabase.ReopenWithTableDamaged(vault, session, temp.PathTo("data/networth.db"), "Accounts");
@@ -232,7 +232,7 @@ public class MainWindowTests
         var session = vault.OpenWithWindowsKey();
         var first = temp.PathTo("rabobank.csv");
         File.Copy(TestFiles.PathOf("rabobank.csv"), first);
-        new RabobankImporter().ImportFile(session, first, new Dictionary<AccountKey, NewAccountChoice>());
+        new BankImporter().ImportFile(session, first, new Dictionary<AccountKey, NewAccountChoice>());
         var backup = vault.Backup(temp.PathTo("backups"));
 
         // The live database moves on after the backup: a second account joins. The two-accounts
@@ -241,7 +241,7 @@ public class MainWindowTests
         temp.Write("rabobank-second-account.csv", string.Join("\n",
             File.ReadAllLines(TestFiles.PathOf("rabobank-two-accounts.csv"))
                 .Where(line => line.StartsWith("\"IBAN/BBAN\"", StringComparison.Ordinal) || line.StartsWith("\"NL00TEST0000000002\"", StringComparison.Ordinal))));
-        new RabobankImporter().ImportFile(session, second, new Dictionary<AccountKey, NewAccountChoice>());
+        new BankImporter().ImportFile(session, second, new Dictionary<AccountKey, NewAccountChoice>());
 
         var window = new MainWindow(session, vault, Language.English, _ => { });
         window.Show();
@@ -351,7 +351,7 @@ public class MainWindowTests
         using var session = vault.OpenWithWindowsKey();
         var csv = temp.PathTo("rabobank.csv");
         File.Copy(TestFiles.PathOf("rabobank.csv"), csv);
-        new RabobankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
+        new BankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
         var window = new MainWindow(session, vault, Language.English, _ => { });
         window.Show();
         Dispatcher.UIThread.RunJobs();
@@ -383,7 +383,7 @@ public class MainWindowTests
         using var session = vault.OpenWithWindowsKey();
         var csv = temp.PathTo("rabobank.csv");
         File.Copy(TestFiles.PathOf("rabobank.csv"), csv);
-        new RabobankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
+        new BankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
         var window = new MainWindow(session, vault, Language.English, _ => { });
         window.Show();
         Dispatcher.UIThread.RunJobs();
@@ -424,7 +424,7 @@ public class MainWindowTests
         using var session = vault.OpenWithWindowsKey();
         var csv = temp.PathTo("rabobank.csv");
         File.Copy(TestFiles.PathOf("rabobank.csv"), csv);
-        new RabobankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
+        new BankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
         var window = new MainWindow(session, vault, Language.English, _ => { });
         try
         {
@@ -466,7 +466,7 @@ public class MainWindowTests
         using var session = vault.OpenWithWindowsKey();
         var csv = temp.PathTo("rabobank.csv");
         File.Copy(TestFiles.PathOf("rabobank.csv"), csv);
-        new RabobankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
+        new BankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
         var window = new MainWindow(session, vault, Language.English, _ => { });
         try
         {
@@ -526,7 +526,7 @@ public class MainWindowTests
 
         var csv = temp.PathTo("rabobank-wide-amount.csv");
         File.WriteAllLines(csv, rows);
-        new RabobankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
+        new BankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
         var window = new MainWindow(session, vault, Language.English, _ => { });
         try
         {
@@ -588,7 +588,7 @@ public class MainWindowTests
         using var session = vault.OpenWithWindowsKey();
         var csv = temp.PathTo("rabobank.csv");
         File.Copy(TestFiles.PathOf("rabobank.csv"), csv);
-        new RabobankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
+        new BankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
         var window = new MainWindow(session, vault, Language.English, _ => { });
         try
         {
@@ -633,7 +633,7 @@ public class MainWindowTests
 
         var csv = temp.PathTo("rabobank-many.csv");
         File.WriteAllLines(csv, rows);
-        new RabobankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
+        new BankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
         var window = new MainWindow(session, vault, Language.English, _ => { });
         try
         {
@@ -705,7 +705,7 @@ public class MainWindowTests
         using var session = vault.OpenWithWindowsKey();
         var csv = temp.PathTo("rabobank.csv");
         File.Copy(TestFiles.PathOf("rabobank.csv"), csv);
-        new RabobankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
+        new BankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
         var window = new MainWindow(session, vault, Language.English, _ => { });
         try
         {
@@ -752,7 +752,7 @@ public class MainWindowTests
         using var session = vault.OpenWithWindowsKey();
         var csv = temp.PathTo("rabobank.csv");
         File.Copy(TestFiles.PathOf("rabobank.csv"), csv);
-        new RabobankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
+        new BankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
         var window = new MainWindow(session, vault, Language.English, _ => { });
         try
         {

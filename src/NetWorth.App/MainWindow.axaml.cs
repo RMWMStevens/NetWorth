@@ -15,6 +15,7 @@ public partial class MainWindow : Window
     private ImportViewModel? _import;
     private HouseholdViewModel? _household;
     private TransactionsViewModel? _transactions;
+    private ValuesViewModel? _values;
     private bool _wired;
 
     // Without a vault, as the tests build the window: the data menu stays disabled.
@@ -73,7 +74,9 @@ public partial class MainWindow : Window
         _import = new ImportViewModel(() => _session, () => main.Texts);
         _household = new HouseholdViewModel(() => _session, () => main.Texts);
         _transactions = new TransactionsViewModel(() => _session, () => main.Texts, _filters);
+        _values = new ValuesViewModel(() => _session, () => main.Texts, _filters);
         FiltersView.DataContext = _filters;
+        ValuesView.DataContext = _values;
         OverviewView.DataContext = _overview;
         SpendingView.DataContext = _spending;
         ImportView.DataContext = _import;
@@ -93,6 +96,7 @@ public partial class MainWindow : Window
                 _import.RefreshTexts();
                 _household.RefreshTexts();
                 _transactions.RefreshTexts();
+                _values.RefreshTexts();
             }
         };
         ShowScreen(main.Selected.Screen);
@@ -103,14 +107,16 @@ public partial class MainWindow : Window
         var overview = screen == Screen.Overview;
         var spending = screen == Screen.Spending;
         var transactions = screen == Screen.Transactions;
-        PlaceholderView.IsVisible = screen is not Screen.Overview and not Screen.Spending and not Screen.Import and not Screen.Household and not Screen.Transactions;
+        var values = screen == Screen.Values;
+        PlaceholderView.IsVisible = screen is not Screen.Overview and not Screen.Spending and not Screen.Import and not Screen.Household and not Screen.Transactions and not Screen.Values;
+        ValuesView.IsVisible = values;
         OverviewView.IsVisible = overview;
         SpendingView.IsVisible = spending;
         ImportView.IsVisible = screen == Screen.Import;
         HouseholdView.IsVisible = screen == Screen.Household;
         TransactionsView.IsVisible = transactions;
         // The filter bar shows only on a screen that uses the filters.
-        var filtered = overview || spending || transactions;
+        var filtered = overview || spending || transactions || values;
         FiltersView.IsVisible = filtered;
 
         // A filter pick refreshes only the visible screen; this method refreshes a screen when it
@@ -128,6 +134,11 @@ public partial class MainWindow : Window
         if (_transactions is not null)
         {
             _transactions.IsShown = transactions;
+        }
+
+        if (_values is not null)
+        {
+            _values.IsShown = values;
         }
 
         if (filtered)
@@ -148,6 +159,11 @@ public partial class MainWindow : Window
         if (transactions)
         {
             _transactions?.Refresh();
+        }
+
+        if (values)
+        {
+            _values?.Refresh();
         }
 
         if (screen == Screen.Household)
@@ -189,6 +205,12 @@ public partial class MainWindow : Window
         _spending?.Refresh();
         _household?.Refresh();
         _import?.Clear();
+        if (_values is not null)
+        {
+            _values.Selected = null;
+            _values.Refresh();
+        }
+
         if (_transactions is not null)
         {
             _transactions.Selected = null;

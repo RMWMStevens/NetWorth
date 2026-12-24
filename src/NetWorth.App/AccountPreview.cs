@@ -4,7 +4,11 @@ using NetWorth.Lib;
 
 namespace NetWorth.App;
 
-/// <summary>One account in the import preview: what the picked files hold for it, and for a new account the chosen owner and level.</summary>
+/// <summary>
+/// One account in the import preview: what the picked files hold for it, and for a new account the
+/// chosen owner and level. A Trade Republic file names no account, so each such file has its own
+/// entry and asks whose it is.
+/// </summary>
 public sealed class AccountPreview : INotifyPropertyChanged
 {
     private readonly Func<Texts> _texts;
@@ -23,11 +27,24 @@ public sealed class AccountPreview : INotifyPropertyChanged
 
     public int Rows { get; set; }
 
+    /// <summary>Whether the owner is asked: the file brings an account the app cannot tell yet.</summary>
     public bool IsNew { get; set; }
+
+    /// <summary>The path of a Trade Republic file, null for a Rabobank account.</summary>
+    public string? TradeRepublicPath { get; init; }
+
+    /// <summary>Who has a Trade Republic account already; its level is kept.</summary>
+    public IReadOnlySet<AccountOwner> OwnersWithAccount { get; init; } = new HashSet<AccountOwner>();
+
+    public bool AsksLevel => IsNew && !OwnersWithAccount.Contains(Owner);
+
+    public string NewAccountText => OwnersWithAccount.Count > 0 ? Texts.TradeRepublicWhose : Texts.NewAccount;
 
     public Texts Texts => _texts();
 
-    public string Summary => string.Create(CultureInfo.InvariantCulture, $"{Account.Iban} ({Account.Currency}): {string.Format(Texts.RowsCount, Rows)}");
+    public string Summary => TradeRepublicPath is { } path
+        ? string.Create(CultureInfo.InvariantCulture, $"{Path.GetFileName(path)}: {Account.Iban} ({Account.Currency}), {string.Format(Texts.RowsCount, Rows)}")
+        : string.Create(CultureInfo.InvariantCulture, $"{Account.Iban} ({Account.Currency}): {string.Format(Texts.RowsCount, Rows)}");
 
     public IReadOnlyList<string> OwnerNames => [Texts.OwnerMe, Texts.OwnerPartner, Texts.OwnerBoth];
 
@@ -49,6 +66,7 @@ public sealed class AccountPreview : INotifyPropertyChanged
 
             _ownerIndex = value;
             Changed(nameof(OwnerIndex));
+            Changed(nameof(AsksLevel));
         }
     }
 
@@ -75,6 +93,7 @@ public sealed class AccountPreview : INotifyPropertyChanged
     {
         Changed(nameof(Texts));
         Changed(nameof(Summary));
+        Changed(nameof(NewAccountText));
         Changed(nameof(OwnerNames));
         Changed(nameof(LevelNames));
         Changed(nameof(OwnerBoxName));

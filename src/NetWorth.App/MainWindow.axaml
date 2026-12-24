@@ -86,6 +86,7 @@
               <local:ImportView x:Name="ImportView" IsVisible="False" />
               <local:HouseholdView x:Name="HouseholdView" IsVisible="False" />
               <local:TransactionsView x:Name="TransactionsView" IsVisible="False" />
+              <local:ValuesView x:Name="ValuesView" IsVisible="False" />
             </Panel>
           </DockPanel>
         </ScrollViewer>

@@ -33,9 +33,9 @@ public static class RabobankCsvReader
     ];
 
     /// <summary>Reads a file that stays untouched: it opens read only.</summary>
-    public static IReadOnlyList<RabobankRow> Read(string path) => Parse(File.ReadAllBytes(path));
+    public static IReadOnlyList<ImportRow> Read(string path) => Parse(File.ReadAllBytes(path));
 
-    public static IReadOnlyList<RabobankRow> Parse(byte[] bytes)
+    public static IReadOnlyList<ImportRow> Parse(byte[] bytes)
     {
         var table = CsvParser.Parse(Decode(bytes));
         if (table.Count == 0)
@@ -45,7 +45,7 @@ public static class RabobankCsvReader
 
         var header = table[0];
         var positions = PositionsOf(header);
-        var rows = new List<RabobankRow>();
+        var rows = new List<ImportRow>();
         foreach (var fields in table.Skip(1))
         {
             // A row that holds nothing at all carries no data; a row with another shape than the
@@ -119,7 +119,7 @@ public static class RabobankCsvReader
         return positions;
     }
 
-    private static RabobankRow RowOf(string[] fields, int?[] positions)
+    private static ImportRow RowOf(string[] fields, int?[] positions)
     {
         string Text(int column) => positions[column] is { } at ? fields[at].Trim() : "";
 
@@ -137,7 +137,7 @@ public static class RabobankCsvReader
         }
 
         var description = string.Concat(Raw(11), Raw(12), Raw(13)).Trim();
-        return new RabobankRow
+        return new ImportRow
         {
             Iban = iban,
             Currency = currency,

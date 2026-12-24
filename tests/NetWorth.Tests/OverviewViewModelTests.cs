@@ -62,7 +62,7 @@ public sealed class OverviewViewModelTests : IDisposable
         {
             [new AccountKey("NL00TEST0000000001", "EUR")] = new(AccountOwner.Me, level),
         };
-        new RabobankImporter().ImportFile(Session, CopyOf("rabobank.csv"), choices);
+        new BankImporter().ImportFile(Session, CopyOf("rabobank.csv"), choices);
     }
 
     private void ImportTwoAccounts(AccountOwner first, AccountOwner second)
@@ -72,7 +72,7 @@ public sealed class OverviewViewModelTests : IDisposable
             [new AccountKey("NL00TEST0000000001", "EUR")] = new(first, AccountLevel.Everything),
             [new AccountKey("NL00TEST0000000002", "EUR")] = new(second, AccountLevel.Everything),
         };
-        new RabobankImporter().ImportFile(Session, CopyOf("rabobank-two-accounts.csv"), choices);
+        new BankImporter().ImportFile(Session, CopyOf("rabobank-two-accounts.csv"), choices);
     }
 
     // The same export with one more row, in February, so two months hold a balance.
@@ -88,7 +88,7 @@ public sealed class OverviewViewModelTests : IDisposable
         {
             [new AccountKey("NL00TEST0000000001", "EUR")] = new(AccountOwner.Me, AccountLevel.Everything),
         };
-        new RabobankImporter().ImportFile(Session, path, choices);
+        new BankImporter().ImportFile(Session, path, choices);
     }
 
     // The same export as a USD account, so the overview has a currency that is not euro.
@@ -104,7 +104,7 @@ public sealed class OverviewViewModelTests : IDisposable
         {
             [new AccountKey("NL00TEST0000000009", "USD")] = new(AccountOwner.Me, AccountLevel.Everything),
         };
-        new RabobankImporter().ImportFile(Session, path, choices);
+        new BankImporter().ImportFile(Session, path, choices);
     }
 
     // Widens the one account to Everything through the Household screen's own save.
@@ -129,7 +129,7 @@ public sealed class OverviewViewModelTests : IDisposable
         {
             [new AccountKey("NL00TEST0000000001", "EUR")] = new(AccountOwner.Me, AccountLevel.Everything),
         };
-        new RabobankImporter().ImportFile(Session, path, choices);
+        new BankImporter().ImportFile(Session, path, choices);
     }
 
     [Fact]
@@ -156,7 +156,7 @@ public sealed class OverviewViewModelTests : IDisposable
         Assert.Equal(AmountText.Euros(82575), model.Months[0].Amount);
 
         var row = Assert.Single(model.Accounts);
-        Assert.Equal("NL00TEST0000000001", row.Iban);
+        Assert.Equal("NL00TEST0000000001", row.Name);
         Assert.Equal(_texts.OwnerMe, row.OwnerName);
         Assert.Equal("31-01-2026", row.DataUpTo);
         Assert.Equal(AmountText.Euros(82575, withCents: true), row.Balance);
@@ -171,7 +171,7 @@ public sealed class OverviewViewModelTests : IDisposable
 
         Assert.Equal(AmountText.Euros(82575), model.NetWorthText);
         Assert.Equal(2, model.Accounts.Count);
-        var usd = model.Accounts.Single(row => row.Iban == "NL00TEST0000000009");
+        var usd = model.Accounts.Single(row => row.Name == "NL00TEST0000000009");
         Assert.Equal(AmountText.InCurrency("USD", 82575, withCents: true), usd.Balance);
         Assert.DoesNotContain("€", usd.Balance, StringComparison.Ordinal);
     }
@@ -230,7 +230,7 @@ public sealed class OverviewViewModelTests : IDisposable
 
         Assert.Equal(AmountText.Euros(47500), model.NetWorthText);
         var row = Assert.Single(model.Accounts);
-        Assert.Equal("NL00TEST0000000002", row.Iban);
+        Assert.Equal("NL00TEST0000000002", row.Name);
     }
 
     [Fact]
@@ -243,7 +243,7 @@ public sealed class OverviewViewModelTests : IDisposable
 
         Assert.Equal((long?)id, filters.AccountId);
         Assert.Equal(AmountText.Euros(14000), model.NetWorthText);
-        Assert.Equal("NL00TEST0000000001", Assert.Single(model.Accounts).Iban);
+        Assert.Equal("NL00TEST0000000001", Assert.Single(model.Accounts).Name);
     }
 
     [Fact]

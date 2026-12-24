@@ -42,6 +42,13 @@ public sealed class ImportViewModelTests : IDisposable
         return target;
     }
 
+    private string UnknownFile()
+    {
+        var path = _temp.PathTo("unknown.csv");
+        File.WriteAllText(path, "First,Second\nVoorbeeldregel,1\n");
+        return path;
+    }
+
     [Fact]
     public void UseFiles_DutchFile_ShowsOneNewAccountWithFiveRows()
     {
@@ -63,12 +70,12 @@ public sealed class ImportViewModelTests : IDisposable
     {
         var model = NewModel();
 
-        model.UseFiles([CopyOf("trade-republic.csv")]);
+        model.UseFiles([UnknownFile()]);
 
         Assert.NotNull(model.Error);
-        Assert.Contains("trade-republic.csv", model.Error, StringComparison.Ordinal);
+        Assert.Contains("unknown.csv", model.Error, StringComparison.Ordinal);
         Assert.Contains("misses these standard columns", model.Error, StringComparison.Ordinal);
-        Assert.DoesNotContain("CARD_TRANSACTION", model.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain("Voorbeeldregel", model.Error, StringComparison.Ordinal);
         Assert.False(model.CanImport);
     }
 
@@ -79,7 +86,7 @@ public sealed class ImportViewModelTests : IDisposable
         model.UseFiles([CopyOf("rabobank.csv")]);
         Assert.True(model.CanImport);
 
-        model.UseFiles([CopyOf("trade-republic.csv")]);
+        model.UseFiles([UnknownFile()]);
 
         Assert.NotNull(model.Error);
         Assert.False(model.CanImport);

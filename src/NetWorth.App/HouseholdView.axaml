@@ -35,6 +35,17 @@
                   ItemsSource="{Binding LevelNames}"
                   SelectedIndex="{Binding LevelIndex}"
                   AutomationProperties.Name="{Binding Texts.LevelLabel}" />
+        <StackPanel Spacing="8" IsVisible="{Binding AsksTransferIban}">
+          <Label Content="{Binding Texts.TransferIbanLabel}" Target="IbanBox" Foreground="{StaticResource Muted}" />
+          <TextBox x:Name="IbanBox"
+                   MinHeight="44"
+                   HorizontalAlignment="Left" MinWidth="240"
+                   Text="{Binding TransferIban}"
+                   AutomationProperties.Name="{Binding Texts.TransferIbanLabel}" />
+          <TextBlock Text="{Binding Texts.TransferIbanNote}"
+                     TextWrapping="Wrap"
+                     Foreground="{StaticResource Muted}" />
+        </StackPanel>
         <TextBlock Text="{Binding Note}"
                    IsVisible="{Binding HasNote}"
                    TextWrapping="Wrap"

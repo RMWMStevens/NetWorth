@@ -44,7 +44,7 @@ public sealed class FiltersViewModelTests : IDisposable
             [new AccountKey("NL00TEST0000000001", "EUR")] = new(first, AccountLevel.Everything),
             [new AccountKey("NL00TEST0000000002", "EUR")] = new(second, AccountLevel.Everything),
         };
-        new RabobankImporter().ImportFile(Session, path, choices);
+        new BankImporter().ImportFile(Session, path, choices);
     }
 
     // One account per owner: mine, joint, and the partner's own, which a person pick must leave out.
@@ -61,7 +61,7 @@ public sealed class FiltersViewModelTests : IDisposable
             [new AccountKey("NL00TEST0000000002", "EUR")] = new(AccountOwner.Both, AccountLevel.Everything),
             [new AccountKey("NL00TEST0000000003", "EUR")] = new(AccountOwner.Partner, AccountLevel.Everything),
         };
-        new RabobankImporter().ImportFile(Session, path, choices);
+        new BankImporter().ImportFile(Session, path, choices);
     }
 
     [Fact]

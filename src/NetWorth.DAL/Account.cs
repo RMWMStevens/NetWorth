@@ -14,4 +14,12 @@ public sealed class Account
     public AccountOwner Owner { get; set; }
 
     public AccountLevel Level { get; set; }
+
+    public Bank Bank { get; set; }
+
+    /// <summary>
+    /// The IBAN money is sent to, for an account whose files do not name it (Trade Republic), so a
+    /// transfer to it counts as an own transfer. Null when not typed in.
+    /// </summary>
+    public string? TransferIban { get; set; }
 }

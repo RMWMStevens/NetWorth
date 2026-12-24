@@ -5,7 +5,7 @@ namespace NetWorth.Tests;
 /// <summary>The dedup key of R3: the sequence number, or a content hash with a counter for equal rows.</summary>
 public sealed class ImportKeyTests
 {
-    private static RabobankRow Row(string? volgnr, long amountCents, string? description = null) => new()
+    private static ImportRow Row(string? volgnr, long amountCents, string? description = null) => new()
     {
         Iban = "NL00TEST0000000001",
         Currency = "EUR",

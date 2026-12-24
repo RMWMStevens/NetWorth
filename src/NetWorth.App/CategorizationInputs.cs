@@ -14,13 +14,16 @@ internal static class CategorizationInputs
     public static (IReadOnlyList<Account> Accounts, HashSet<string> IbanKeys, IReadOnlyList<CategoryRule> Rules) Of(VaultSession session)
     {
         var accounts = session.ListAccounts();
-        var ibanKeys = new HashSet<string>(accounts.Select(account => Ibans.KeyOf(account.Iban)), StringComparer.Ordinal);
+        // A Trade Republic account is named without an IBAN; its typed IBAN is what a bank transfer shows.
+        var ibanKeys = new HashSet<string>(
+            accounts.SelectMany(account => new[] { account.Iban, account.TransferIban }).OfType<string>().Select(Ibans.KeyOf),
+            StringComparer.Ordinal);
         return (accounts, ibanKeys, session.ListRules());
     }
 
     public static PaymentFields FieldsOf(Transaction transaction) =>
         new(transaction.CounterpartyIban, transaction.CounterpartyName, transaction.CreditorId, transaction.Description);
 
-    public static PaymentFields FieldsOf(RabobankRow row) =>
+    public static PaymentFields FieldsOf(ImportRow row) =>
         new(row.CounterpartyIban, row.CounterpartyName, row.CreditorId, row.Description);
 }

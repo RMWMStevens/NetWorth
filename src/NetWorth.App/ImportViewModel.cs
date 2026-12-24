@@ -6,7 +6,7 @@ using NetWorth.Lib;
 namespace NetWorth.App;
 
 /// <summary>
-/// The Import screen: pick one or more Rabobank CSV files, see what they hold per account, choose
+/// The Import screen: pick one or more bank CSV files, see what they hold per account, choose
 /// the owner and the level for accounts that are new, and import. The report says what each file
 /// gave and where the balance does not add up.
 /// </summary>
@@ -14,7 +14,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
 {
     private readonly Func<VaultSession?> _session;
     private readonly Func<Texts> _texts;
-    private readonly RabobankImporter _importer = new();
+    private readonly BankImporter _importer = new();
     private IReadOnlyList<string> _paths = [];
     private string? _error;
     private Exception? _lastError;
@@ -88,14 +88,14 @@ public sealed class ImportViewModel : INotifyPropertyChanged
 
         try
         {
-            var previews = new Dictionary<AccountKey, AccountPreview>();
+            var previews = new Dictionary<(AccountKey Account, string? TradeRepublicPath), AccountPreview>();
             var names = new List<string>();
             foreach (var path in paths)
             {
-                IReadOnlyList<RabobankRow> rows;
+                BankFile file;
                 try
                 {
-                    rows = _importer.ReadRows(path);
+                    file = _importer.Read(path);
                 }
                 catch (Exception error)
                 {
@@ -107,12 +107,15 @@ public sealed class ImportViewModel : INotifyPropertyChanged
                 }
 
                 names.Add(Path.GetFileName(path));
-                foreach (var group in rows.GroupBy(row => new AccountKey(row.Iban, row.Currency)))
+                var tradeRepublicPath = file.Bank == Bank.TradeRepublic ? path : null;
+                foreach (var group in file.Rows.GroupBy(row => new AccountKey(row.Iban, row.Currency)))
                 {
-                    if (!previews.TryGetValue(group.Key, out var preview))
+                    if (!previews.TryGetValue((group.Key, tradeRepublicPath), out var preview))
                     {
-                        preview = new AccountPreview(group.Key, () => Texts) { IsNew = session.FindAccount(group.Key.Iban, group.Key.Currency) is null };
-                        previews.Add(group.Key, preview);
+                        preview = tradeRepublicPath is null
+                            ? new AccountPreview(group.Key, () => Texts) { IsNew = session.FindAccount(group.Key.Iban, group.Key.Currency) is null }
+                            : TradeRepublicPreview(session, group.Key, tradeRepublicPath, group.ToList());
+                        previews.Add((group.Key, tradeRepublicPath), preview);
                     }
 
                     preview.Rows += group.Count();
@@ -146,13 +149,15 @@ public sealed class ImportViewModel : INotifyPropertyChanged
             return;
         }
 
-        var choices = Accounts.Where(preview => preview.IsNew).ToDictionary(preview => preview.Account, preview => new NewAccountChoice(preview.Owner, preview.Level));
+        var choices = Accounts.Where(preview => preview.IsNew && preview.TradeRepublicPath is null)
+            .ToDictionary(preview => preview.Account, ChoiceOf);
         var reports = new List<FileImportReport>();
         foreach (var path in _paths)
         {
             try
             {
-                reports.Add(_importer.ImportFile(session, path, choices));
+                var tradeRepublic = Accounts.FirstOrDefault(preview => preview.TradeRepublicPath == path);
+                reports.Add(_importer.ImportFile(session, path, choices, tradeRepublic is null ? null : ChoiceOf(tradeRepublic)));
             }
             catch (Exception error)
             {
@@ -207,6 +212,31 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         }
     }
 
+    private static NewAccountChoice ChoiceOf(AccountPreview preview) => new(preview.Owner, preview.Level);
+
+    // A file that holds rows of an account asks nothing. Otherwise the owner is asked, starting at
+    // the person who has a Trade Republic account already.
+    private AccountPreview TradeRepublicPreview(VaultSession session, AccountKey key, string path, IReadOnlyList<ImportRow> rows)
+    {
+        var held = BankImporter.HolderOf(session, rows, key.Currency) is not null;
+        var owners = session.ListAccounts()
+            .Where(account => account.Bank == Bank.TradeRepublic && account.Currency == key.Currency)
+            .Select(account => account.Owner)
+            .ToList();
+        var preview = new AccountPreview(key, () => Texts)
+        {
+            IsNew = !held,
+            TradeRepublicPath = path,
+            OwnersWithAccount = owners.ToHashSet(),
+        };
+        if (owners.Count > 0)
+        {
+            preview.OwnerIndex = (int)owners[0];
+        }
+
+        return preview;
+    }
+
     // The error in the current language, with the file name in front when a file caused it.
     private string TranslatedError() => _lastErrorFile is null
         ? ErrorText.For(Texts, _lastError!)
@@ -236,6 +266,16 @@ public sealed class ImportViewModel : INotifyPropertyChanged
                 foreach (var gap in account.BalanceGaps)
                 {
                     lines.Add(string.Format(Texts.BalanceGap, DateText(gap)));
+                }
+
+                if (account.SumsAllRows)
+                {
+                    lines.Add(Texts.TradeRepublicBalanceNote);
+                }
+
+                if (account.AsksTransferIban)
+                {
+                    lines.Add(Texts.TradeRepublicIbanNote);
                 }
             }
         }
