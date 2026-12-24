@@ -272,6 +272,28 @@ public sealed class TransactionsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void UpdatePreview_WithADamagedDataPage_ShowsTheErrorAndDisablesAlways()
+    {
+        ImportTwoAccounts();
+        var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
+        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000001");
+        model.CategoryIndex = PickerIndex(model, _texts.CategoryGroceries);
+        Assert.True(model.CanAlways);
+
+        // The database breaks after the rows were read; the preview count reads every account.
+        var vault = new Vault(_temp.PathTo("data"), _protector);
+        _session = DamagedDatabase.ReopenWithTableDamaged(vault, Session, _temp.PathTo("data/networth.db"), "Transactions");
+
+        model.CategoryIndex = PickerIndex(model, _texts.CategoryTransport);
+
+        Assert.True(model.HasError);
+        Assert.NotNull(model.Error);
+        Assert.StartsWith(_texts.ErrorUnexpected, model.Error);
+        Assert.False(model.CanAlways);
+        Assert.Null(model.PreviewText);
+    }
+
+    [Fact]
     public void Refresh_WithADamagedDataPage_ShowsTheErrorAndKeepsTheScreenEmpty()
     {
         ImportTwoAccounts();

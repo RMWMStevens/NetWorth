@@ -359,11 +359,21 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
             return;
         }
 
-        var key = RuleKey.For(row.Fields);
-        CanAlways = key is not null;
-        if (key is { } ruleKey)
+        try
         {
-            PreviewText = string.Format(Texts.PaymentsChange, CountChanges(row.AccountId, ruleKey.Kind, ruleKey.Key, category.Value));
+            var key = RuleKey.For(row.Fields);
+            CanAlways = key is not null;
+            if (key is { } ruleKey)
+            {
+                PreviewText = string.Format(Texts.PaymentsChange, CountChanges(row.AccountId, ruleKey.Kind, ruleKey.Key, category.Value));
+            }
+        }
+        catch (Exception error)
+        {
+            // A damaged data page must not stop the app: the count reads every account, also ones
+            // outside the filter. The panel shows the error and the save buttons stay reachable.
+            Error = ErrorText.For(Texts, error);
+            CanAlways = false;
         }
     }
 
