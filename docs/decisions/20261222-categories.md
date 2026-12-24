@@ -47,3 +47,14 @@ Source: the first design of the app. Only the owner's decisions are here.
 - Flat list as in the mockup: the eleven categories without groups; the split can come later.
 
 **Why:** the plan says the tree follows Nibud's split into fixed costs, reserve costs and household costs. **Undo:** easy, the groups are labels over the same categories.
+
+## 5. What happens to categories at the level Amounts and categories?
+
+**Decision:** that level saves no counterparty texts, so the category is computed when the row is saved and stored with it: at import, from the full row, and for the existing rows when the level becomes stricter. On read it ranks after the manual choice and before the rules, because a rule cannot reach a row whose texts are gone. A wider level fills the texts in and clears the saved category, so the category is computed on read again (the owner, 2026-12-24).
+
+**Alternatives**
+- **Save the computed category with each row (chosen):** as above.
+- Keep computing on read and rename the level, so it does not promise categories.
+- Leave the level showing amounts without categories.
+
+**Why:** the level's name promises categories, and an own transfer must stay marked on that side too, or a later analysis counts it as income or spending. **Undo:** easy, the saved category is one column and clears when the texts come back.
