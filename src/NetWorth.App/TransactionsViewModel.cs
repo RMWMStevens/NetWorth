@@ -250,9 +250,13 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
     private void ReadAll()
     {
         var session = _session();
-        var accounts = session?.ListAccounts() ?? [];
-        var ibanKeys = new HashSet<string>(accounts.Select(account => Ibans.KeyOf(account.Iban)), StringComparer.Ordinal);
-        var rules = session?.ListRules() ?? [];
+        if (session is null)
+        {
+            _read = [];
+            return;
+        }
+
+        var (accounts, ibanKeys, rules) = CategorizationInputs(session);
         var currentMonth = BalanceSeries.MonthOf(DateOnly.FromDateTime(_clock.GetLocalNow().DateTime));
         var firstMonth = BalanceSeries.MonthsBefore(currentMonth, _filters.PeriodMonths - 1);
         var pickedAccount = _filters.AccountId;
@@ -265,14 +269,14 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
                 continue;
             }
 
-            foreach (var transaction in session!.ListTransactions(account.Id))
+            foreach (var transaction in session.ListTransactions(account.Id))
             {
                 if (string.CompareOrdinal(BalanceSeries.MonthOf(transaction.BookingDate), firstMonth) < 0)
                 {
                     continue;
                 }
 
-                var fields = new PaymentFields(transaction.CounterpartyIban, transaction.CounterpartyName, transaction.CreditorId, transaction.Description);
+                var fields = FieldsOf(transaction);
                 var categorization = Categorizer.Of(fields, ibanKeys, rules, transaction.ManualCategory);
                 read.Add(new TransactionRow(
                     transaction.Id,
@@ -363,9 +367,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
             return 0;
         }
 
-        var accounts = session.ListAccounts();
-        var ibanKeys = new HashSet<string>(accounts.Select(account => Ibans.KeyOf(account.Iban)), StringComparer.Ordinal);
-        var rules = session.ListRules();
+        var (accounts, ibanKeys, rules) = CategorizationInputs(session);
         var withRule = rules.Where(rule => !(rule.Kind == kind && RuleKey.IsSame(kind, rule.Key, key))).ToList();
         withRule.Add(new CategoryRule(0, accountId, kind, key, category));
 
@@ -374,7 +376,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         {
             foreach (var transaction in session.ListTransactions(account.Id))
             {
-                var fields = new PaymentFields(transaction.CounterpartyIban, transaction.CounterpartyName, transaction.CreditorId, transaction.Description);
+                var fields = FieldsOf(transaction);
                 var before = Categorizer.Of(fields, ibanKeys, rules, transaction.ManualCategory).Category;
                 var after = Categorizer.Of(fields, ibanKeys, withRule, transaction.ManualCategory).Category;
                 if (before != after)
@@ -388,4 +390,16 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
     }
 
     private void Changed(string property) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
+
+    // What the categorizer needs besides the payment itself: the accounts, the household IBAN keys
+    // and the learned rules. The rows and the preview count share one read of them.
+    private static (IReadOnlyList<Account> Accounts, HashSet<string> IbanKeys, IReadOnlyList<CategoryRule> Rules) CategorizationInputs(VaultSession session)
+    {
+        var accounts = session.ListAccounts();
+        var ibanKeys = new HashSet<string>(accounts.Select(account => Ibans.KeyOf(account.Iban)), StringComparer.Ordinal);
+        return (accounts, ibanKeys, session.ListRules());
+    }
+
+    private static PaymentFields FieldsOf(Transaction transaction) =>
+        new(transaction.CounterpartyIban, transaction.CounterpartyName, transaction.CreditorId, transaction.Description);
 }

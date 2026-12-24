@@ -15,11 +15,16 @@ public static class Categories
     };
 
     /// <summary>The group of a category, or null for income and own transfer, which sit outside the tree.</summary>
-    public static CategoryGroup? GroupOf(Category category) => category switch
+    public static CategoryGroup? GroupOf(Category category)
     {
-        Category.Housing or Category.Energy or Category.Insurance or Category.Phone or Category.Tax => CategoryGroup.FixedCosts,
-        Category.Holiday or Category.Personal or Category.Gifts => CategoryGroup.ReserveCosts,
-        Category.Groceries or Category.Leisure or Category.Transport => CategoryGroup.HouseholdCosts,
-        _ => null,
-    };
+        foreach (var group in Enum.GetValues<CategoryGroup>())
+        {
+            if (Of(group).Contains(category))
+            {
+                return group;
+            }
+        }
+
+        return null;
+    }
 }
