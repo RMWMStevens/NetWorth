@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
@@ -340,6 +341,447 @@ public class MainWindowTests
     // What is drawn, not what the list item asks for: the theme decides which of the two shows.
     private static ContentPresenter BarOf(ListBox list, int index) =>
         list.ContainerFromIndex(index)!.GetVisualDescendants().OfType<ContentPresenter>().First(presenter => presenter.Name == "PART_ContentPresenter");
+
+    [AvaloniaFact]
+    public void TransactionsScreen_Open_ShowsTheRowsAndTheCategoryFilter()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        vault.Create(RecoveryKey.Generate());
+        using var session = vault.OpenWithWindowsKey();
+        var csv = temp.PathTo("rabobank.csv");
+        File.Copy(TestFiles.PathOf("rabobank.csv"), csv);
+        new RabobankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
+        var window = new MainWindow(session, vault, Language.English, _ => { });
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var main = (MainViewModel)window.DataContext!;
+
+        main.Selected = main.Screens.Single(item => item.Screen == Screen.Transactions);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(window.FindControl<TransactionsView>("TransactionsView")!.IsVisible);
+        Assert.True(window.FindControl<FiltersView>("FiltersView")!.IsVisible);
+        var filters = (FiltersViewModel)window.FindControl<FiltersView>("FiltersView")!.DataContext!;
+        Assert.True(filters.CategoryFilterVisible);
+        var drawn = window.FindControl<TransactionsView>("TransactionsView")!.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text).ToList();
+        Assert.Contains("Supermarkt Voorbeeld", drawn);
+
+        // Another screen hides the category filter again.
+        main.Selected = main.Screens.Single(item => item.Screen == Screen.Overview);
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(filters.CategoryFilterVisible);
+
+        window.Close();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    [AvaloniaFact]
+    public void TransactionsScreen_InDutch_ShowsItsOwnWords()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        vault.Create(RecoveryKey.Generate());
+        using var session = vault.OpenWithWindowsKey();
+        var csv = temp.PathTo("rabobank.csv");
+        File.Copy(TestFiles.PathOf("rabobank.csv"), csv);
+        new RabobankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
+        var window = new MainWindow(session, vault, Language.English, _ => { });
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var main = (MainViewModel)window.DataContext!;
+        main.Selected = main.Screens.Single(item => item.Screen == Screen.Transactions);
+        Dispatcher.UIThread.RunJobs();
+
+        // A picked payment and category stay through the switch, also with the real list box, which
+        // drops its selection when its list is replaced.
+        var model = (TransactionsViewModel)window.FindControl<TransactionsView>("TransactionsView")!.DataContext!;
+        model.Selected = model.Rows.First(row => row.Payee == "Supermarkt Voorbeeld");
+        model.CategoryIndex = 1;
+        Dispatcher.UIThread.RunJobs();
+        var picked = model.Selected.Id;
+
+        window.FindControl<ComboBox>("LanguageBox")!.SelectedIndex = (int)Language.Dutch;
+        Dispatcher.UIThread.RunJobs();
+
+        var drawn = TextsOf(window);
+        Assert.Contains("Transacties", drawn);
+        Assert.Contains("Categorie", drawn);
+        Assert.Contains("Supermarkt Voorbeeld", drawn);
+        Assert.Equal(picked, model.Selected?.Id);
+        Assert.Equal(1, model.CategoryIndex);
+        var list = window.FindControl<TransactionsView>("TransactionsView")!.GetVisualDescendants().OfType<ListBox>().Single();
+        Assert.Same(model.Selected, list.SelectedItem);
+
+        window.Close();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    [AvaloniaFact]
+    public void TransactionsScreen_SearchThatKeepsThePickedPayment_KeepsTheSelectionAndTheNote()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        vault.Create(RecoveryKey.Generate());
+        using var session = vault.OpenWithWindowsKey();
+        var csv = temp.PathTo("rabobank.csv");
+        File.Copy(TestFiles.PathOf("rabobank.csv"), csv);
+        new RabobankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
+        var window = new MainWindow(session, vault, Language.English, _ => { });
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            var main = (MainViewModel)window.DataContext!;
+            main.Selected = main.Screens.Single(item => item.Screen == Screen.Transactions);
+            Dispatcher.UIThread.RunJobs();
+            var view = window.FindControl<TransactionsView>("TransactionsView")!;
+            var model = (TransactionsViewModel)view.DataContext!;
+            var list = view.GetVisualDescendants().OfType<ListBox>().Single();
+            model.Selected = model.Rows.First(row => row.Payee == "Supermarkt Voorbeeld");
+            model.CategoryIndex = 1;
+            model.ApplyOnlyThisOne();
+            Dispatcher.UIThread.RunJobs();
+            var picked = model.Selected!.Id;
+            Assert.True(model.HasNote);
+
+            model.SearchText = "Supermarkt";
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(picked, model.Selected?.Id);
+            Assert.Same(model.Selected, list.SelectedItem);
+            Assert.True(model.HasNote);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public void TransactionsScreen_HeaderAndRows_LineUpTheirColumns()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        vault.Create(RecoveryKey.Generate());
+        using var session = vault.OpenWithWindowsKey();
+        var csv = temp.PathTo("rabobank.csv");
+        File.Copy(TestFiles.PathOf("rabobank.csv"), csv);
+        new RabobankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
+        var window = new MainWindow(session, vault, Language.English, _ => { });
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            var main = (MainViewModel)window.DataContext!;
+            main.Selected = main.Screens.Single(item => item.Screen == Screen.Transactions);
+            Dispatcher.UIThread.RunJobs();
+
+            var view = window.FindControl<TransactionsView>("TransactionsView")!;
+            var list = view.GetVisualDescendants().OfType<ListBox>().Single();
+            var header = view.GetVisualDescendants().OfType<Grid>()
+                .First(g => g.ColumnDefinitions.Count == 6 && g.Children.OfType<TextBlock>().Any(t => t.Text == "Date"));
+            var row = list.GetVisualDescendants().OfType<Grid>()
+                .First(g => g.ColumnDefinitions.Count == 6 && g.Children.OfType<TextBlock>().Count() == 6);
+            var headerCells = header.Children.OfType<TextBlock>().ToList();
+            var rowCells = row.Children.OfType<TextBlock>().ToList();
+
+            // The date columns start at the same x, the amount columns end at the same x.
+            var headDate = headerCells[0].TranslatePoint(new Point(0, 0), view)!.Value.X;
+            var rowDate = rowCells[0].TranslatePoint(new Point(0, 0), view)!.Value.X;
+            Assert.Equal(headDate, rowDate);
+            var headAmount = headerCells[5].TranslatePoint(new Point(headerCells[5].Bounds.Width, 0), view)!.Value.X;
+            var rowAmount = rowCells[5].TranslatePoint(new Point(rowCells[5].Bounds.Width, 0), view)!.Value.X;
+            Assert.Equal(headAmount, rowAmount);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public void TransactionsScreen_ScrolledToAWiderAmount_HeaderAndRowStillLineUp()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        vault.Create(RecoveryKey.Generate());
+        using var session = vault.OpenWithWindowsKey();
+        // 30 rows, so the list scrolls. The oldest row carries an amount far wider than the rest,
+        // and it sits at the bottom of the list, off screen until the list scrolls to it.
+        var lines = File.ReadAllLines(TestFiles.PathOf("rabobank.csv"));
+        var rows = new List<string> { lines[0] };
+        for (var i = 0; i < 30; i++)
+        {
+            var day = (i % 28) + 1;
+            var month = (i / 28) + 1;
+            var line = lines[2].Replace("\"2\",\"2026-01-05\"", $"\"{10 + i}\",\"2026-{month:00}-{day:00}\"", StringComparison.Ordinal);
+            if (i == 0)
+            {
+                line = line.Replace("\"-42,17\"", "\"-1234567,89\"", StringComparison.Ordinal);
+            }
+
+            rows.Add(line);
+        }
+
+        var csv = temp.PathTo("rabobank-wide-amount.csv");
+        File.WriteAllLines(csv, rows);
+        new RabobankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
+        var window = new MainWindow(session, vault, Language.English, _ => { });
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            var main = (MainViewModel)window.DataContext!;
+            main.Selected = main.Screens.Single(item => item.Screen == Screen.Transactions);
+            Dispatcher.UIThread.RunJobs();
+
+            var view = window.FindControl<TransactionsView>("TransactionsView")!;
+            var model = (TransactionsViewModel)view.DataContext!;
+            var list = view.GetVisualDescendants().OfType<ListBox>().Single();
+            var header = view.GetVisualDescendants().OfType<Grid>()
+                .First(g => g.ColumnDefinitions.Count == 6 && g.Children.OfType<TextBlock>().Any(t => t.Text == "Date"));
+            var headerCells = header.Children.OfType<TextBlock>().ToList();
+            var amountWidthBefore = header.ColumnDefinitions[5].ActualWidth;
+
+            // Scrolling realizes the wide row; the shared column sizes must follow it.
+            var last = model.Rows.Count - 1;
+            list.ScrollIntoView(last);
+            Dispatcher.UIThread.RunJobs();
+            Dispatcher.UIThread.RunJobs();
+
+            var scroll = list.GetVisualDescendants().OfType<ScrollViewer>().First();
+            Assert.True(scroll.Offset.Y > 0, "the list did not scroll to the wide row");
+            var container = list.ContainerFromIndex(last);
+            Assert.NotNull(container);
+            var rowGrid = container!.GetVisualDescendants().OfType<Grid>()
+                .First(g => g.ColumnDefinitions.Count == 6 && g.Children.OfType<TextBlock>().Count() == 6);
+            var rowCells = rowGrid.Children.OfType<TextBlock>().ToList();
+
+            // The amount column grew to the wide row's amount, in the header and the row alike.
+            Assert.True(
+                header.ColumnDefinitions[5].ActualWidth > amountWidthBefore,
+                $"the amount column did not follow the scrolled row: {amountWidthBefore} before, {header.ColumnDefinitions[5].ActualWidth} after");
+            Assert.Equal(header.ColumnDefinitions[5].ActualWidth, rowGrid.ColumnDefinitions[5].ActualWidth);
+
+            // The date columns start at the same x, the amount columns end at the same x.
+            var headDate = headerCells[0].TranslatePoint(new Point(0, 0), view)!.Value.X;
+            var rowDate = rowCells[0].TranslatePoint(new Point(0, 0), view)!.Value.X;
+            Assert.Equal(headDate, rowDate);
+            var headAmount = headerCells[5].TranslatePoint(new Point(headerCells[5].Bounds.Width, 0), view)!.Value.X;
+            var rowAmount = rowCells[5].TranslatePoint(new Point(rowCells[5].Bounds.Width, 0), view)!.Value.X;
+            Assert.Equal(headAmount, rowAmount);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public void TransactionsScreen_Row_HasAReadableAutomationName()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        vault.Create(RecoveryKey.Generate());
+        using var session = vault.OpenWithWindowsKey();
+        var csv = temp.PathTo("rabobank.csv");
+        File.Copy(TestFiles.PathOf("rabobank.csv"), csv);
+        new RabobankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
+        var window = new MainWindow(session, vault, Language.English, _ => { });
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            var main = (MainViewModel)window.DataContext!;
+            main.Selected = main.Screens.Single(item => item.Screen == Screen.Transactions);
+            Dispatcher.UIThread.RunJobs();
+
+            var view = window.FindControl<TransactionsView>("TransactionsView")!;
+            var model = (TransactionsViewModel)view.DataContext!;
+            var list = view.GetVisualDescendants().OfType<ListBox>().Single();
+            var item = (ListBoxItem)list.ContainerFromIndex(0)!;
+            var row = model.Rows[0];
+
+            // Not the record's ToString (a dump of every field), but date, payee, category, amount.
+            Assert.Equal($"{row.Date}, {row.Payee}, {row.Category}, {row.Amount}", AutomationProperties.GetName(item));
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public void TransactionsScreen_At900Px_StacksWithAScrollingListAndAReachablePanel()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        vault.Create(RecoveryKey.Generate());
+        using var session = vault.OpenWithWindowsKey();
+        // 30 rows, so the list must scroll at these heights. The Volgnr makes each row its own key.
+        var lines = File.ReadAllLines(TestFiles.PathOf("rabobank.csv"));
+        var rows = new List<string> { lines[0] };
+        for (var i = 0; i < 30; i++)
+        {
+            var day = (i % 28) + 1;
+            var month = (i / 28) + 1;
+            rows.Add(lines[2].Replace("\"2\",\"2026-01-05\"", $"\"{10 + i}\",\"2026-{month:00}-{day:00}\"", StringComparison.Ordinal));
+        }
+
+        var csv = temp.PathTo("rabobank-many.csv");
+        File.WriteAllLines(csv, rows);
+        new RabobankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
+        var window = new MainWindow(session, vault, Language.English, _ => { });
+        try
+        {
+            window.Show();
+            window.Width = 900;
+            Dispatcher.UIThread.RunJobs();
+            var main = (MainViewModel)window.DataContext!;
+            main.Selected = main.Screens.Single(item => item.Screen == Screen.Transactions);
+            Dispatcher.UIThread.RunJobs();
+            var view = window.FindControl<TransactionsView>("TransactionsView")!;
+            var model = (TransactionsViewModel)view.DataContext!;
+            model.Selected = model.Rows[0];
+
+            // At 800 high and at the window's own Minimum: the list scrolls in a bounded height, and
+            // the panel shows in full under it, reached with the page's scroll.
+            foreach (var height in new[] { 800.0, window.MinHeight })
+            {
+                window.Height = height;
+                Dispatcher.UIThread.RunJobs();
+                Dispatcher.UIThread.RunJobs();
+
+                var list = view.GetVisualDescendants().OfType<ListBox>().Single();
+                var listScroll = list.GetVisualDescendants().OfType<ScrollViewer>().First();
+                var panel = view.FindControl<Border>("CorrectionPanel")!;
+                var panelScroll = panel.GetVisualDescendants().OfType<ScrollViewer>().First();
+
+                Assert.True(
+                    listScroll.Extent.Height > listScroll.Viewport.Height,
+                    $"the list does not scroll at {height}: extent {listScroll.Extent.Height}, viewport {listScroll.Viewport.Height}");
+                Assert.True(
+                    panelScroll.Extent.Height <= panelScroll.Viewport.Height,
+                    $"the panel is cut off at {height}: extent {panelScroll.Extent.Height}, viewport {panelScroll.Viewport.Height}");
+
+                // The list stays inside its own row and does not draw over the panel.
+                var listBottom = list.TranslatePoint(new Point(0, list.Bounds.Height), window)!.Value.Y;
+                var panelTop = panel.TranslatePoint(new Point(0, 0), window)!.Value.Y;
+                Assert.True(
+                    listBottom <= panelTop,
+                    $"the list draws over the panel at {height}: the list ends at {listBottom}, the panel starts at {panelTop}");
+
+                // The save buttons are reachable: bringing the first one into view, as keyboard
+                // focus does, scrolls the page to it.
+                var save = panel.GetVisualDescendants().OfType<Button>().First();
+                save.BringIntoView();
+                Dispatcher.UIThread.RunJobs();
+                var saveTop = save.TranslatePoint(new Point(0, 0), window)!.Value.Y;
+                Assert.True(
+                    saveTop >= 0 && saveTop + save.Bounds.Height <= window.Bounds.Height,
+                    $"the save button sits at {saveTop} in a window of {window.Bounds.Height} high");
+                Assert.True(panel.Bounds.Width > 600, $"the stacked panel is {panel.Bounds.Width} wide");
+            }
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(640)]
+    [InlineData(900)]
+    [InlineData(1360)]
+    public void TransactionsScreen_AtTheSmallestHeight_KeepsTheListUsableUnderTheHeading(double width)
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        vault.Create(RecoveryKey.Generate());
+        using var session = vault.OpenWithWindowsKey();
+        var csv = temp.PathTo("rabobank.csv");
+        File.Copy(TestFiles.PathOf("rabobank.csv"), csv);
+        new RabobankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
+        var window = new MainWindow(session, vault, Language.English, _ => { });
+        try
+        {
+            window.Show();
+            window.Width = width;
+            window.Height = window.MinHeight;
+            Dispatcher.UIThread.RunJobs();
+            var main = (MainViewModel)window.DataContext!;
+            main.Selected = main.Screens.Single(item => item.Screen == Screen.Transactions);
+            Dispatcher.UIThread.RunJobs();
+
+            var view = window.FindControl<TransactionsView>("TransactionsView")!;
+            var heading = window.FindControl<TextBlock>("Heading")!;
+            var search = view.GetVisualDescendants().OfType<TextBox>().First();
+            var list = view.GetVisualDescendants().OfType<ListBox>().Single();
+
+            var searchTop = search.TranslatePoint(new Point(0, 0), window)!.Value.Y;
+            var headingBottom = heading.TranslatePoint(new Point(0, heading.Bounds.Height), window)!.Value.Y;
+            Assert.True(searchTop >= headingBottom, $"the search box starts at {searchTop}, the heading ends at {headingBottom}");
+
+            // Room for two payments of 44 px.
+            Assert.True(list.Bounds.Height >= 88, $"the list is {list.Bounds.Height} high");
+
+            // Another screen gets the window's height back, without the page's own scroll.
+            var page = window.FindControl<ScrollViewer>("PageScroll")!;
+            Assert.True(page.Extent.Height > page.Viewport.Height, "the page does not scroll to the rest of the screen");
+            main.Selected = main.Screens.Single(item => item.Screen == Screen.Overview);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(page.Viewport.Height, page.Extent.Height);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public void TransactionsScreen_SideBySideAfterATallerWindow_ShrinksThePageBack()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        vault.Create(RecoveryKey.Generate());
+        using var session = vault.OpenWithWindowsKey();
+        var csv = temp.PathTo("rabobank.csv");
+        File.Copy(TestFiles.PathOf("rabobank.csv"), csv);
+        new RabobankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
+        var window = new MainWindow(session, vault, Language.English, _ => { });
+        try
+        {
+            window.Show();
+            window.Width = 1400;
+            window.Height = 800;
+            Dispatcher.UIThread.RunJobs();
+            var main = (MainViewModel)window.DataContext!;
+            main.Selected = main.Screens.Single(item => item.Screen == Screen.Transactions);
+            Dispatcher.UIThread.RunJobs();
+
+            foreach (var height in new[] { 1300, 800 })
+            {
+                window.Height = height;
+                Dispatcher.UIThread.RunJobs();
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            var page = window.FindControl<ScrollViewer>("PageScroll")!;
+            Assert.Equal(page.Viewport.Height, page.Extent.Height);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
 
     private static List<string> TextsOf(Window window) =>
         [.. window.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text ?? "")

@@ -20,6 +20,9 @@ internal static class Schema
         "CREATE TABLE Accounts (Id INTEGER NOT NULL CONSTRAINT PK_Accounts PRIMARY KEY AUTOINCREMENT, Iban TEXT NOT NULL, Currency TEXT NOT NULL, Owner INTEGER NOT NULL, Level INTEGER NOT NULL, CONSTRAINT UK_Accounts_Iban_Currency UNIQUE (Iban, Currency))",
         "CREATE TABLE Transactions (Id INTEGER NOT NULL CONSTRAINT PK_Transactions PRIMARY KEY AUTOINCREMENT, AccountId INTEGER NOT NULL CONSTRAINT FK_Transactions_Accounts REFERENCES Accounts (Id), DedupKey TEXT NOT NULL, ContentHash TEXT NOT NULL, BookingDate TEXT NOT NULL, ValueDate TEXT NULL, AmountCents INTEGER NOT NULL, BalanceAfterCents INTEGER NULL, Volgnr TEXT NULL, CounterpartyIban TEXT NULL, CounterpartyName TEXT NULL, CreditorId TEXT NULL, Description TEXT NULL, CONSTRAINT UK_Transactions_Account_DedupKey UNIQUE (AccountId, DedupKey))",
         "CREATE TABLE MonthlyBalances (AccountId INTEGER NOT NULL CONSTRAINT FK_MonthlyBalances_Accounts REFERENCES Accounts (Id), Month TEXT NOT NULL, BalanceDate TEXT NOT NULL, BalanceCents INTEGER NOT NULL, CONSTRAINT PK_MonthlyBalances PRIMARY KEY (AccountId, Month))",
+        "ALTER TABLE Transactions ADD COLUMN ManualCategory INTEGER NULL",
+        "CREATE TABLE CategoryRules (Id INTEGER NOT NULL CONSTRAINT PK_CategoryRules PRIMARY KEY AUTOINCREMENT, AccountId INTEGER NOT NULL CONSTRAINT FK_CategoryRules_Accounts REFERENCES Accounts (Id), Kind INTEGER NOT NULL, Key TEXT NOT NULL, Category INTEGER NOT NULL)",
+        "ALTER TABLE Transactions ADD COLUMN SavedCategory INTEGER NULL",
     ];
 
     /// <summary>Runs the scripts that <c>PRAGMA user_version</c> says have not run yet, in one transaction.</summary>

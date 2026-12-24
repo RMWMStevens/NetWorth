@@ -13,6 +13,7 @@ public partial class MainWindow : Window
     private OverviewViewModel? _overview;
     private ImportViewModel? _import;
     private HouseholdViewModel? _household;
+    private TransactionsViewModel? _transactions;
     private bool _wired;
 
     // Without a vault, as the tests build the window: the data menu stays disabled.
@@ -22,6 +23,23 @@ public partial class MainWindow : Window
         MakeBackupItem.IsEnabled = false;
         RestoreBackupItem.IsEnabled = false;
         DataContextChanged += (_, _) => WireScreens();
+        PageScroll.LayoutUpdated += (_, _) => FitPage();
+    }
+
+    // A ScrollViewer measures its content with unbounded height, and the screens' lists need a
+    // bounded one. So the page gets an explicit height: the window's, or what the open screen needs
+    // under the filters and the heading when that is more. Only a screen with a MinHeight needs more.
+    private void FitPage()
+    {
+        var needed = TransactionsView.IsVisible
+            ? FiltersView.DesiredSize.Height + Heading.DesiredSize.Height
+                + ScreenHost.Margin.Top + ScreenHost.Margin.Bottom + TransactionsView.MinHeight
+            : 0;
+        var height = Math.Max(PageScroll.Bounds.Height, needed);
+        if (Page.Height != height)
+        {
+            Page.Height = height;
+        }
     }
 
     // The save action is a parameter so a test can pass a no-op and leave the real setting alone.
@@ -52,10 +70,12 @@ public partial class MainWindow : Window
         _overview = new OverviewViewModel(() => _session, () => main.Texts, _filters);
         _import = new ImportViewModel(() => _session, () => main.Texts);
         _household = new HouseholdViewModel(() => _session, () => main.Texts);
+        _transactions = new TransactionsViewModel(() => _session, () => main.Texts, _filters);
         FiltersView.DataContext = _filters;
         OverviewView.DataContext = _overview;
         ImportView.DataContext = _import;
         HouseholdView.DataContext = _household;
+        TransactionsView.DataContext = _transactions;
         main.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(MainViewModel.Selected))
@@ -68,6 +88,7 @@ public partial class MainWindow : Window
                 _overview.RefreshTexts();
                 _import.RefreshTexts();
                 _household.RefreshTexts();
+                _transactions.RefreshTexts();
             }
         };
         ShowScreen(main.Selected.Screen);
@@ -76,16 +97,42 @@ public partial class MainWindow : Window
     private void ShowScreen(Screen screen)
     {
         var overview = screen == Screen.Overview;
-        PlaceholderView.IsVisible = screen is not Screen.Overview and not Screen.Import and not Screen.Household;
+        var transactions = screen == Screen.Transactions;
+        PlaceholderView.IsVisible = screen is not Screen.Overview and not Screen.Import and not Screen.Household and not Screen.Transactions;
         OverviewView.IsVisible = overview;
         ImportView.IsVisible = screen == Screen.Import;
         HouseholdView.IsVisible = screen == Screen.Household;
-        // The filter bar shows only on a screen that uses the filters.
-        FiltersView.IsVisible = overview;
+        TransactionsView.IsVisible = transactions;
+        // The filter bar shows only on a screen that uses the filters; the category filter only on
+        // a screen that reads categories.
+        FiltersView.IsVisible = overview || transactions;
+        if (_filters is not null)
+        {
+            _filters.CategoryFilterVisible = transactions;
+        }
+
+        // A filter pick refreshes only the visible screen; this method refreshes a screen when it
+        // opens, so a hidden screen reads nothing.
+        if (_overview is not null)
+        {
+            _overview.IsShown = overview;
+        }
+
+        if (_transactions is not null)
+        {
+            _transactions.IsShown = transactions;
+        }
+
         if (overview)
         {
             _filters?.Refresh();
             _overview?.Refresh();
+        }
+
+        if (transactions)
+        {
+            _filters?.Refresh();
+            _transactions?.Refresh();
         }
 
         if (screen == Screen.Household)
@@ -115,8 +162,10 @@ public partial class MainWindow : Window
     }
 
     // The screens held rows of the old database; read them again from the restored one, so Save
-    // does not run by an old Id and a picked preview does not keep its old IsNew. Internal so a
-    // headless test can drive a restore over an open window without the file picker.
+    // does not run by an old Id and a picked preview does not keep its old IsNew. The Transactions
+    // screen drops its selection first: the same Id can be a different payment in the restored
+    // database. Internal so a headless test can drive a restore over an open window without the
+    // file picker.
     internal void UseRestoredSession(VaultSession opened)
     {
         _session = opened;
@@ -124,6 +173,11 @@ public partial class MainWindow : Window
         _overview?.Refresh();
         _household?.Refresh();
         _import?.Clear();
+        if (_transactions is not null)
+        {
+            _transactions.Selected = null;
+            _transactions.Refresh();
+        }
     }
 
     private async void RestoreBackupClick(object? sender, RoutedEventArgs e)

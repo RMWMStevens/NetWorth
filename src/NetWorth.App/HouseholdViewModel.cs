@@ -158,9 +158,15 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
                 }
                 else
                 {
+                    SaveComputedCategories(session, account);
                     session.ClearHiddenDetails(account.Id);
                     RehashSavedRows(session, account, newLevel);
                 }
+
+                // The rules that came from this account's corrections key on the texts the stricter
+                // level hides, and what the level hides is not saved. They go after the categories
+                // are computed, so the payments keep the category those rules gave them.
+                session.DeleteRulesOfAccount(account.Id);
             }
 
             // A new Account carries the new owner and level, so a failed save leaves the selected
@@ -200,6 +206,20 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
         Changed(nameof(Selected));
         Changed(nameof(HasSelection));
         UpdateNote();
+    }
+
+    // At the level that hides the texts, the category is computed now, while the texts are still
+    // there, and saved with each row: on read no rule could find the row again. A row whose texts
+    // are already gone (a wider level without a new import) keeps the category it has saved.
+    private static void SaveComputedCategories(VaultSession session, Account account)
+    {
+        var (_, ibanKeys, rules) = CategorizationInputs.Of(session);
+        foreach (var transaction in session.ListTransactions(account.Id))
+        {
+            var fields = CategorizationInputs.FieldsOf(transaction);
+            var category = Categorizer.Of(fields, ibanKeys, rules, transaction.ManualCategory, transaction.SavedCategory).Category;
+            session.SetSavedCategory(transaction.Id, category);
+        }
     }
 
     // A stricter level saves less, so the stored content hash is recomputed from what is left: a

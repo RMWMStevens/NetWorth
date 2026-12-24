@@ -25,6 +25,9 @@ internal sealed class RabobankImporter
         var rows = ReadRows(path);
         var report = new FileImportReport { FileName = Path.GetFileName(path) };
         var touched = new List<(Account Account, AccountImportReport Report)>();
+        // New rows at the level that hides the texts: their category is computed after the whole
+        // file is in, so an own transfer sees every account the file brings.
+        var savedCategoryRows = new List<(Transaction Transaction, RabobankRow Row)>();
         using var transaction = session.BeginTransaction();
         foreach (var group in rows.GroupBy(row => new AccountKey(row.Iban, row.Currency)))
         {
@@ -56,7 +59,13 @@ internal sealed class RabobankImporter
                 var existing = session.FindTransaction(account.Id, item.DedupKey);
                 if (existing is null)
                 {
-                    session.AddTransaction(ToTransaction(account.Id, item, account.Level));
+                    var added = ToTransaction(account.Id, item, account.Level);
+                    session.AddTransaction(added);
+                    if (account.Level == AccountLevel.AmountsAndCategories)
+                    {
+                        savedCategoryRows.Add((added, item.Row));
+                    }
+
                     accountReport.Imported++;
                 }
                 else if (existing.ContentHash == item.ContentHash)
@@ -86,6 +95,7 @@ internal sealed class RabobankImporter
             }
         }
 
+        SaveComputedCategories(session, savedCategoryRows);
         transaction.Commit();
 
         // The completeness check runs over everything the account holds now, not only this file.
@@ -104,6 +114,28 @@ internal sealed class RabobankImporter
 
     private static BalanceRow BalanceRowOf(RabobankRow row, long id) =>
         new(row.BookingDate, row.AmountCents, row.BalanceAfterCents, BalanceRow.SequenceOf(row.Volgnr), id);
+
+    // At the level that hides the texts, the category is computed now, from the full row, and saved
+    // with the payment: on read the texts are gone, so no rule could find the row again. The
+    // computation runs after the whole file is in, so an own transfer sees every account.
+    private static void SaveComputedCategories(VaultSession session, List<(Transaction Transaction, RabobankRow Row)> rows)
+    {
+        if (rows.Count == 0)
+        {
+            return;
+        }
+
+        var (_, ibanKeys, rules) = CategorizationInputs.Of(session);
+        foreach (var (transaction, row) in rows)
+        {
+            var fields = CategorizationInputs.FieldsOf(row);
+            var category = Categorizer.Of(fields, ibanKeys, rules, null, null).Category;
+            if (category is { } saved)
+            {
+                session.SetSavedCategory(transaction.Id, saved);
+            }
+        }
+    }
 
     // One balance per month: the balance after the last row of that month that has one.
     private static void SaveMonthlyBalances(VaultSession session, long accountId, IReadOnlyList<KeyedRow> keyed)

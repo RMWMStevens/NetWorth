@@ -172,6 +172,32 @@ public sealed class RabobankImporterTests : IDisposable
     }
 
     [Fact]
+    public void ImportFile_AtTheLevelThatHidesTheTexts_SavesTheComputedCategory()
+    {
+        using var session = OpenSession();
+        // A rule from another account works everywhere, so the shop row gets its category now,
+        // while the full row is still at hand.
+        var other = new Account { Iban = "NL00TEST0000000009", Currency = "EUR", Owner = AccountOwner.Me, Level = AccountLevel.Everything };
+        session.AddAccount(other);
+        session.AddOrUpdateRule(other.Id, RuleKind.Name, "Supermarkt Voorbeeld", Category.Groceries);
+        var choices = new Dictionary<AccountKey, NewAccountChoice>
+        {
+            [new AccountKey("NL00TEST0000000001", "EUR")] = new(AccountOwner.Me, AccountLevel.AmountsAndCategories),
+        };
+
+        new RabobankImporter().ImportFile(session, CopyOf("rabobank.csv"), choices);
+
+        var account = session.FindAccount("NL00TEST0000000001", "EUR")!;
+        var transactions = session.ListTransactions(account.Id);
+        Assert.All(transactions, transaction => Assert.Null(transaction.Description));
+        var shop = transactions.Single(transaction => transaction.AmountCents == -4217);
+        Assert.Equal(Category.Groceries, shop.SavedCategory);
+        Assert.All(
+            transactions.Where(transaction => transaction.AmountCents != -4217),
+            transaction => Assert.Null(transaction.SavedCategory));
+    }
+
+    [Fact]
     public void ImportFile_BalancesOnly_SavesOneBalancePerMonthAndNoPayments()
     {
         using var session = OpenSession();

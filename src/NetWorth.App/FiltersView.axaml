@@ -30,6 +30,20 @@
                 SelectedIndex="{Binding PeriodIndex}"
                 AutomationProperties.Name="{Binding Texts.Period}" />
     </StackPanel>
+    <StackPanel Spacing="2" Margin="0,0,16,8" IsVisible="{Binding CategoryFilterVisible}">
+      <Label Content="{Binding Texts.Category}" Target="CategoryBox" Foreground="{StaticResource Muted}" />
+      <ComboBox x:Name="CategoryBox"
+                MinHeight="44" MinWidth="200"
+                ItemsSource="{Binding CategoryItems}"
+                SelectedIndex="{Binding CategoryIndex}"
+                AutomationProperties.Name="{Binding Texts.Category}">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="local:CategoryFilterItem">
+            <TextBlock Text="{Binding Name}" Margin="{Binding Indent}" TextTrimming="CharacterEllipsis" />
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+    </StackPanel>
     <TextBlock Text="{Binding Texts.JointCountsHalf}"
                IsVisible="{Binding HasJointNote}"
                MaxWidth="240"

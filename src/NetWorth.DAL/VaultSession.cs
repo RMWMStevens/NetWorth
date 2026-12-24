@@ -185,11 +185,12 @@ public sealed class VaultSession : IDisposable
         command.ExecuteNonQuery();
     }
 
-    /// <summary>Fills in the fields a wider level saves again, with the new content hash.</summary>
+    /// <summary>Fills in the fields a wider level saves again, with the new content hash. The saved
+    /// category goes too: with the texts back, the category is computed on read again.</summary>
     public void FillInDetails(Transaction transaction)
     {
         using var command = _connection.CreateCommand();
-        command.CommandText = "UPDATE Transactions SET ContentHash = $hash, CounterpartyIban = $counterpartyIban, CounterpartyName = $counterpartyName, CreditorId = $creditorId, Description = $description WHERE Id = $id";
+        command.CommandText = "UPDATE Transactions SET ContentHash = $hash, CounterpartyIban = $counterpartyIban, CounterpartyName = $counterpartyName, CreditorId = $creditorId, Description = $description, SavedCategory = NULL WHERE Id = $id";
         command.Parameters.AddWithValue("$hash", transaction.ContentHash);
         command.Parameters.AddWithValue("$counterpartyIban", transaction.CounterpartyIban is { } counterpartyIban ? counterpartyIban : DBNull.Value);
         command.Parameters.AddWithValue("$counterpartyName", transaction.CounterpartyName is { } counterpartyName ? counterpartyName : DBNull.Value);
@@ -199,12 +200,95 @@ public sealed class VaultSession : IDisposable
         command.ExecuteNonQuery();
     }
 
+    /// <summary>
+    /// Saves the category computed for a row at a level that hides the texts; null when no step
+    /// gives one.
+    /// </summary>
+    public void SetSavedCategory(long transactionId, Category? category)
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = "UPDATE Transactions SET SavedCategory = $category WHERE Id = $id";
+        command.Parameters.AddWithValue("$category", category is { } value ? (long)value : DBNull.Value);
+        command.Parameters.AddWithValue("$id", transactionId);
+        command.ExecuteNonQuery();
+    }
+
     /// <summary>Deletes every payment of an account, for the level that saves no payments.</summary>
     public void DeleteTransactions(long accountId)
     {
         using var command = _connection.CreateCommand();
         command.CommandText = "DELETE FROM Transactions WHERE AccountId = $accountId";
         command.Parameters.AddWithValue("$accountId", accountId);
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>Every learned rule, in insertion order.</summary>
+    public IReadOnlyList<CategoryRule> ListRules()
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = "SELECT Id, AccountId, Kind, Key, Category FROM CategoryRules ORDER BY Id";
+        using var reader = command.ExecuteReader();
+        var rules = new List<CategoryRule>();
+        while (reader.Read())
+        {
+            rules.Add(new CategoryRule(
+                reader.GetInt64(0),
+                reader.GetInt64(1),
+                (RuleKind)reader.GetInt64(2),
+                reader.GetString(3),
+                (Category)reader.GetInt64(4)));
+        }
+
+        return rules;
+    }
+
+    /// <summary>
+    /// Saves a learned rule. A rule with the same kind and key gets the new category instead of a
+    /// second row, so a correction can move a payee to another category. "Same" is decided by
+    /// <see cref="RuleKey.IsSame"/>: the case is ignored, and an IBAN is compared without its spaces.
+    /// </summary>
+    public void AddOrUpdateRule(long accountId, RuleKind kind, string key, Category category)
+    {
+        var existing = ListRules().FirstOrDefault(rule => rule.Kind == kind && RuleKey.IsSame(kind, rule.Key, key));
+        if (existing is not null)
+        {
+            using var update = _connection.CreateCommand();
+            update.CommandText = "UPDATE CategoryRules SET AccountId = $accountId, Category = $category WHERE Id = $id";
+            update.Parameters.AddWithValue("$accountId", accountId);
+            update.Parameters.AddWithValue("$category", (long)category);
+            update.Parameters.AddWithValue("$id", existing.Id);
+            update.ExecuteNonQuery();
+            return;
+        }
+
+        using var command = _connection.CreateCommand();
+        command.CommandText = "INSERT INTO CategoryRules (AccountId, Kind, Key, Category) VALUES ($accountId, $kind, $key, $category)";
+        command.Parameters.AddWithValue("$accountId", accountId);
+        command.Parameters.AddWithValue("$kind", (long)kind);
+        command.Parameters.AddWithValue("$key", key);
+        command.Parameters.AddWithValue("$category", (long)category);
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>
+    /// Deletes the rules that came from corrections on one account. A stricter level on that account
+    /// hides the texts those rules key on, and what the level hides is not saved.
+    /// </summary>
+    public void DeleteRulesOfAccount(long accountId)
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = "DELETE FROM CategoryRules WHERE AccountId = $accountId";
+        command.Parameters.AddWithValue("$accountId", accountId);
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>Saves the category a correction gave one payment.</summary>
+    public void SetManualCategory(long transactionId, Category category)
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = "UPDATE Transactions SET ManualCategory = $category WHERE Id = $id";
+        command.Parameters.AddWithValue("$category", (long)category);
+        command.Parameters.AddWithValue("$id", transactionId);
         command.ExecuteNonQuery();
     }
 
@@ -250,7 +334,7 @@ public sealed class VaultSession : IDisposable
     /// <summary>Closes the connection and releases the lock on the database file.</summary>
     public void Dispose() => _connection.Dispose();
 
-    private const string TransactionColumns = "Id, AccountId, DedupKey, ContentHash, BookingDate, ValueDate, AmountCents, BalanceAfterCents, Volgnr, CounterpartyIban, CounterpartyName, CreditorId, Description";
+    private const string TransactionColumns = "Id, AccountId, DedupKey, ContentHash, BookingDate, ValueDate, AmountCents, BalanceAfterCents, Volgnr, CounterpartyIban, CounterpartyName, CreditorId, Description, ManualCategory, SavedCategory";
 
     private long ReadLastId()
     {
@@ -283,6 +367,8 @@ public sealed class VaultSession : IDisposable
         CounterpartyName = reader.IsDBNull(10) ? null : reader.GetString(10),
         CreditorId = reader.IsDBNull(11) ? null : reader.GetString(11),
         Description = reader.IsDBNull(12) ? null : reader.GetString(12),
+        ManualCategory = reader.IsDBNull(13) ? null : (Category)reader.GetInt64(13),
+        SavedCategory = reader.IsDBNull(14) ? null : (Category)reader.GetInt64(14),
     };
 
     private static string TextOf(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);

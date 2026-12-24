@@ -36,12 +36,13 @@ public sealed class SchemaTests
 
         Schema.Apply(connection);
 
-        // Four scripts today; the count is pinned so a new script updates this test on purpose.
-        Assert.Equal(4, ReadVersion(connection));
+        // Seven scripts today; the count is pinned so a new script updates this test on purpose.
+        Assert.Equal(7, ReadVersion(connection));
         Assert.True(TableExists(connection, "MetaValues"));
         Assert.True(TableExists(connection, "Accounts"));
         Assert.True(TableExists(connection, "Transactions"));
         Assert.True(TableExists(connection, "MonthlyBalances"));
+        Assert.True(TableExists(connection, "CategoryRules"));
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT count(*) FROM MetaValues";
         Assert.Equal(0L, command.ExecuteScalar());
@@ -82,7 +83,7 @@ public sealed class SchemaTests
         // A reopen runs this again; the script must not run a second time.
         Schema.Apply(connection);
 
-        Assert.Equal(4, ReadVersion(connection));
+        Assert.Equal(7, ReadVersion(connection));
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT Value FROM MetaValues WHERE Key = 'mark'";
         Assert.Equal("Jane Example", command.ExecuteScalar());
@@ -142,7 +143,7 @@ public sealed class SchemaTests
         using var connection = OpenNew();
         using (var set = connection.CreateCommand())
         {
-            set.CommandText = "PRAGMA user_version = 5";
+            set.CommandText = "PRAGMA user_version = 8";
             set.ExecuteNonQuery();
         }
 
@@ -150,6 +151,30 @@ public sealed class SchemaTests
 
         Assert.Equal(ErrorKind.DatabaseNewerThanApp, error.Kind);
         Assert.Equal("This database was made by a newer version of NetWorth. Update the app.", error.Message);
-        Assert.Equal(5, ReadVersion(connection));
+        Assert.Equal(8, ReadVersion(connection));
+    }
+
+    [Fact]
+    public void Apply_OnADatabaseFromBeforeTheCategories_AddsTheRuleTableAndTheManualCategory()
+    {
+        using var connection = OpenNew();
+        // The four scripts of the app before the categories, as a database of that version holds them.
+        string[] oldScripts =
+        [
+            "CREATE TABLE MetaValues (Key TEXT NOT NULL CONSTRAINT PK_MetaValues PRIMARY KEY, Value TEXT NOT NULL)",
+            "CREATE TABLE Accounts (Id INTEGER NOT NULL CONSTRAINT PK_Accounts PRIMARY KEY AUTOINCREMENT, Iban TEXT NOT NULL, Currency TEXT NOT NULL, Owner INTEGER NOT NULL, Level INTEGER NOT NULL, CONSTRAINT UK_Accounts_Iban_Currency UNIQUE (Iban, Currency))",
+            "CREATE TABLE Transactions (Id INTEGER NOT NULL CONSTRAINT PK_Transactions PRIMARY KEY AUTOINCREMENT, AccountId INTEGER NOT NULL CONSTRAINT FK_Transactions_Accounts REFERENCES Accounts (Id), DedupKey TEXT NOT NULL, ContentHash TEXT NOT NULL, BookingDate TEXT NOT NULL, ValueDate TEXT NULL, AmountCents INTEGER NOT NULL, BalanceAfterCents INTEGER NULL, Volgnr TEXT NULL, CounterpartyIban TEXT NULL, CounterpartyName TEXT NULL, CreditorId TEXT NULL, Description TEXT NULL, CONSTRAINT UK_Transactions_Account_DedupKey UNIQUE (AccountId, DedupKey))",
+            "CREATE TABLE MonthlyBalances (AccountId INTEGER NOT NULL CONSTRAINT FK_MonthlyBalances_Accounts REFERENCES Accounts (Id), Month TEXT NOT NULL, BalanceDate TEXT NOT NULL, BalanceCents INTEGER NOT NULL, CONSTRAINT PK_MonthlyBalances PRIMARY KEY (AccountId, Month))",
+        ];
+        Schema.Apply(connection, oldScripts);
+        Assert.Equal(4, ReadVersion(connection));
+
+        Schema.Apply(connection);
+
+        Assert.Equal(7, ReadVersion(connection));
+        Assert.True(TableExists(connection, "CategoryRules"));
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT count(*) FROM pragma_table_info('Transactions') WHERE name IN ('ManualCategory', 'SavedCategory')";
+        Assert.Equal(2L, command.ExecuteScalar());
     }
 }

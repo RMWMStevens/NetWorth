@@ -1,0 +1,26 @@
+using NetWorth.DAL;
+using NetWorth.Lib;
+
+namespace NetWorth.App;
+
+/// <summary>
+/// What the categorizer needs besides the payment itself: the accounts, the household IBAN keys
+/// and the learned rules, and the fields of the payment. The transaction rows, the preview count
+/// and the category saved at the level that hides the texts all read them here, so the read stays
+/// the same everywhere.
+/// </summary>
+internal static class CategorizationInputs
+{
+    public static (IReadOnlyList<Account> Accounts, HashSet<string> IbanKeys, IReadOnlyList<CategoryRule> Rules) Of(VaultSession session)
+    {
+        var accounts = session.ListAccounts();
+        var ibanKeys = new HashSet<string>(accounts.Select(account => Ibans.KeyOf(account.Iban)), StringComparer.Ordinal);
+        return (accounts, ibanKeys, session.ListRules());
+    }
+
+    public static PaymentFields FieldsOf(Transaction transaction) =>
+        new(transaction.CounterpartyIban, transaction.CounterpartyName, transaction.CreditorId, transaction.Description);
+
+    public static PaymentFields FieldsOf(RabobankRow row) =>
+        new(row.CounterpartyIban, row.CounterpartyName, row.CreditorId, row.Description);
+}

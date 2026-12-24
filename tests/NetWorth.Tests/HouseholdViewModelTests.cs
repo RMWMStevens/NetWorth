@@ -274,4 +274,111 @@ public sealed class HouseholdViewModelTests : IDisposable
         Assert.All(Session.ListTransactions(id), transaction => Assert.Null(transaction.Description));
         Assert.Equal(AccountLevel.Everything, Session.FindAccount("NL00TEST0000000001", "EUR")!.Level);
     }
+
+    [Fact]
+    public void Save_StricterLevel_SavesTheComputedCategoryBeforeHidingTheTexts()
+    {
+        var id = ImportRabobank();
+        // A rule from another account stays and gives the shop row its category at the save.
+        var other = new Account { Iban = "NL00TEST0000000009", Currency = "EUR", Owner = AccountOwner.Me, Level = AccountLevel.Everything };
+        Session.AddAccount(other);
+        Session.AddOrUpdateRule(other.Id, RuleKind.Name, "Supermarkt Voorbeeld", Category.Groceries);
+        var model = NewModel();
+        model.Refresh();
+        model.Selected = model.Accounts[0];
+        model.LevelIndex = (int)AccountLevel.AmountsAndCategories;
+
+        model.Save();
+
+        Assert.Null(model.Error);
+        var transactions = Session.ListTransactions(id);
+        Assert.All(transactions, transaction => Assert.Null(transaction.Description));
+        var shop = transactions.Single(transaction => transaction.AmountCents == -4217);
+        Assert.Equal(Category.Groceries, shop.SavedCategory);
+    }
+
+    [Fact]
+    public void Save_WiderLevel_ThenTheSameFileAgain_ClearsTheSavedCategory()
+    {
+        var other = new Account { Iban = "NL00TEST0000000009", Currency = "EUR", Owner = AccountOwner.Me, Level = AccountLevel.Everything };
+        Session.AddAccount(other);
+        Session.AddOrUpdateRule(other.Id, RuleKind.Name, "Supermarkt Voorbeeld", Category.Groceries);
+        var path = ImportFile(CopyOf("rabobank.csv"), AccountLevel.AmountsAndCategories);
+        var id = Session.FindAccount("NL00TEST0000000001", "EUR")!.Id;
+        var shop = Session.ListTransactions(id).Single(transaction => transaction.AmountCents == -4217);
+        Assert.Equal(Category.Groceries, shop.SavedCategory);
+        var model = NewModel();
+        model.Refresh();
+        model.Selected = model.Accounts[0];
+        model.LevelIndex = (int)AccountLevel.Everything;
+        model.Save();
+        Assert.Null(model.Error);
+
+        var report = new RabobankImporter().ImportFile(Session, path, new Dictionary<AccountKey, NewAccountChoice>());
+
+        Assert.False(report.Stopped);
+        var filled = Session.ListTransactions(id).Single(transaction => transaction.AmountCents == -4217);
+        Assert.NotNull(filled.Description);
+        Assert.Null(filled.SavedCategory);
+    }
+
+    [Fact]
+    public void Save_StricterLevel_KeepsTheCategoryFromThisAccountsOwnRule()
+    {
+        var id = ImportRabobank();
+        Session.AddOrUpdateRule(id, RuleKind.Name, "Supermarkt Voorbeeld", Category.Groceries);
+        var model = NewModel();
+        model.Refresh();
+        model.Selected = model.Accounts[0];
+        model.LevelIndex = (int)AccountLevel.AmountsAndCategories;
+
+        model.Save();
+
+        Assert.Null(model.Error);
+        Assert.Empty(Session.ListRules());
+        var shop = Session.ListTransactions(id).Single(transaction => transaction.AmountCents == -4217);
+        Assert.Equal(Category.Groceries, shop.SavedCategory);
+    }
+
+    [Fact]
+    public void Save_WiderThenStricterWithoutANewImport_KeepsTheSavedCategory()
+    {
+        var id = ImportRabobank();
+        Session.AddOrUpdateRule(id, RuleKind.Name, "Supermarkt Voorbeeld", Category.Groceries);
+        var model = NewModel();
+        model.Refresh();
+
+        foreach (var level in new[] { AccountLevel.AmountsAndCategories, AccountLevel.Everything, AccountLevel.AmountsAndCategories })
+        {
+            model.Selected = model.Accounts[0];
+            model.LevelIndex = (int)level;
+            model.Save();
+            Assert.Null(model.Error);
+        }
+
+        var shop = Session.ListTransactions(id).Single(transaction => transaction.AmountCents == -4217);
+        Assert.Equal(Category.Groceries, shop.SavedCategory);
+    }
+
+    [Fact]
+    public void Save_StricterLevel_DeletesTheRulesThatHoldThisAccountsTexts()
+    {
+        var id = ImportRabobank();
+        Session.AddOrUpdateRule(id, RuleKind.Name, "Supermarkt Voorbeeld", Category.Groceries);
+        // A rule from a correction on another account stays: its texts are not hidden.
+        var other = new Account { Iban = "NL00TEST0000000002", Currency = "EUR", Owner = AccountOwner.Me, Level = AccountLevel.Everything };
+        Session.AddAccount(other);
+        Session.AddOrUpdateRule(other.Id, RuleKind.Name, "Energie Voorbeeld NV", Category.Energy);
+        var model = NewModel();
+        model.Refresh();
+        model.Selected = model.Accounts[0];
+        model.LevelIndex = (int)AccountLevel.AmountsAndCategories;
+
+        model.Save();
+
+        Assert.Null(model.Error);
+        var rule = Assert.Single(Session.ListRules());
+        Assert.Equal(other.Id, rule.AccountId);
+        Assert.Equal("Energie Voorbeeld NV", rule.Key);
+    }
 }

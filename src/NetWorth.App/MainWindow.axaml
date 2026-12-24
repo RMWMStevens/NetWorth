@@ -58,29 +58,36 @@
           </StackPanel>
         </Border>
 
-        <local:FiltersView x:Name="FiltersView"
-                           DockPanel.Dock="Top"
-                           Margin="16,8,16,0"
-                           IsVisible="False" />
+        <!-- The page fills the window. The code-behind makes it taller, so it scrolls as a whole,
+             when the open screen needs more height than the filters and the heading leave. -->
+        <ScrollViewer x:Name="PageScroll" HorizontalScrollBarVisibility="Disabled">
+          <DockPanel x:Name="Page">
+            <local:FiltersView x:Name="FiltersView"
+                               DockPanel.Dock="Top"
+                               Margin="16,8,16,0"
+                               IsVisible="False" />
 
-        <TextBlock x:Name="Heading"
-                   DockPanel.Dock="Top"
-                   Margin="16,12,16,0"
-                   FontSize="16" FontWeight="SemiBold"
-                   AutomationProperties.HeadingLevel="1"
-                   Text="{Binding Selected.Title}" />
+            <TextBlock x:Name="Heading"
+                       DockPanel.Dock="Top"
+                       Margin="16,12,16,0"
+                       FontSize="16" FontWeight="SemiBold"
+                       AutomationProperties.HeadingLevel="1"
+                       Text="{Binding Selected.Title}" />
 
-        <Panel Margin="16,8,16,16">
-          <ScrollViewer x:Name="PlaceholderView">
-            <TextBlock x:Name="Placeholder"
-                       Foreground="{StaticResource Muted}"
-                       TextWrapping="Wrap"
-                       Text="{Binding Texts.NotBuiltYet}" />
-          </ScrollViewer>
-          <local:OverviewView x:Name="OverviewView" IsVisible="False" />
-          <local:ImportView x:Name="ImportView" IsVisible="False" />
-          <local:HouseholdView x:Name="HouseholdView" IsVisible="False" />
-        </Panel>
+            <Panel x:Name="ScreenHost" Margin="16,8,16,16">
+              <ScrollViewer x:Name="PlaceholderView">
+                <TextBlock x:Name="Placeholder"
+                           Foreground="{StaticResource Muted}"
+                           TextWrapping="Wrap"
+                           Text="{Binding Texts.NotBuiltYet}" />
+              </ScrollViewer>
+              <local:OverviewView x:Name="OverviewView" IsVisible="False" />
+              <local:ImportView x:Name="ImportView" IsVisible="False" />
+              <local:HouseholdView x:Name="HouseholdView" IsVisible="False" />
+              <local:TransactionsView x:Name="TransactionsView" IsVisible="False" />
+            </Panel>
+          </DockPanel>
+        </ScrollViewer>
       </DockPanel>
     </Grid>
   </DockPanel>

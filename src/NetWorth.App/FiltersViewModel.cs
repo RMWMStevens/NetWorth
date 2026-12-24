@@ -1,13 +1,15 @@
 using System.ComponentModel;
+using Avalonia;
 using NetWorth.DAL;
 using NetWorth.Lib;
 
 namespace NetWorth.App;
 
 /// <summary>
-/// The filters above the screens: person, account and period. One instance is shared by the screens
-/// that use filters, so a choice stays when the screen changes. The account list follows the person:
-/// the other person's own accounts are not offered, and a joint account is offered for its half.
+/// The filters above the screens: person, account, period and category. One instance is shared by
+/// the screens that use filters, so a choice stays when the screen changes. The account list
+/// follows the person: the other person's own accounts are not offered, and a joint account is
+/// offered for its half.
 /// </summary>
 public sealed class FiltersViewModel : INotifyPropertyChanged
 {
@@ -18,22 +20,29 @@ public sealed class FiltersViewModel : INotifyPropertyChanged
     private int _personIndex;
     private int _accountIndex;
     private int _periodIndex;
+    private int _categoryIndex;
+    private bool _categoryFilterVisible;
     private long[] _accountIds = [];
     public FiltersViewModel(Func<VaultSession?> session, Func<Texts> texts)
     {
         _session = session;
         _texts = texts;
         AccountNames = [texts().AllAccounts];
+        CategoryItems = BuildCategoryItems(texts());
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
     /// <summary>
-    /// Raised once per real change of the person, account or period pick. <see cref="Refresh"/> and
-    /// <see cref="RefreshTexts"/> never raise it: the window refreshes the screens itself after
-    /// those, so a screen reads the database once per change, not once per property.
+    /// Raised once per real change of the person, account or period pick: the picks that change what
+    /// is read from the database. <see cref="Refresh"/> and <see cref="RefreshTexts"/> never raise
+    /// it: the window refreshes the screens itself after those, so a screen reads the database once
+    /// per change, not once per property.
     /// </summary>
     public event Action? Changed;
+
+    /// <summary>Raised once per real change of the category pick, which only filters rows already read.</summary>
+    public event Action? CategoryChanged;
 
     public Texts Texts => _texts();
 
@@ -100,6 +109,42 @@ public sealed class FiltersViewModel : INotifyPropertyChanged
 
     public int PeriodMonths => Periods[_periodIndex];
 
+    /// <summary>The category filter lines: the groups with their categories, then income and own transfer.</summary>
+    public IReadOnlyList<CategoryFilterItem> CategoryItems { get; private set; }
+
+    public int CategoryIndex
+    {
+        get => _categoryIndex;
+        set
+        {
+            if (value < 0 || value == _categoryIndex)
+                return;
+
+            _categoryIndex = value;
+            Notify(nameof(CategoryIndex));
+            Notify(nameof(SelectedCategoryFilter));
+            CategoryChanged?.Invoke();
+        }
+    }
+
+    /// <summary>The picked category filter; index 0 is all categories.</summary>
+    public CategoryFilter SelectedCategoryFilter =>
+        _categoryIndex >= 0 && _categoryIndex < CategoryItems.Count ? CategoryItems[_categoryIndex].Filter : CategoryFilter.All;
+
+    /// <summary>Whether the bar shows the category filter: only on a screen that reads categories.</summary>
+    public bool CategoryFilterVisible
+    {
+        get => _categoryFilterVisible;
+        set
+        {
+            if (value == _categoryFilterVisible)
+                return;
+
+            _categoryFilterVisible = value;
+            Notify(nameof(CategoryFilterVisible));
+        }
+    }
+
     public bool HasJointNote => Person != PersonFilter.Household;
 
     public string? Error { get; private set; }
@@ -142,11 +187,34 @@ public sealed class FiltersViewModel : INotifyPropertyChanged
         Notify(nameof(Texts));
         Notify(nameof(PersonNames));
         Notify(nameof(PeriodNames));
+        CategoryItems = BuildCategoryItems(Texts);
+        Notify(nameof(CategoryItems));
         Refresh();
         // The new name lists clear the combo boxes; push the kept indices back into them.
         Notify(nameof(PersonIndex));
         Notify(nameof(AccountIndex));
         Notify(nameof(PeriodIndex));
+        Notify(nameof(CategoryIndex));
+        Notify(nameof(SelectedCategoryFilter));
+    }
+
+    // The tree as filter lines: a group selects its whole group, a category sits indented under it.
+    // Income and own transfer sit outside the tree, at the left edge.
+    private static IReadOnlyList<CategoryFilterItem> BuildCategoryItems(Texts texts)
+    {
+        var items = new List<CategoryFilterItem> { new(texts.AllCategories, default, CategoryFilter.All) };
+        foreach (var group in Enum.GetValues<CategoryGroup>())
+        {
+            items.Add(new CategoryFilterItem(CategoryNames.Of(texts, group), default, new CategoryFilter(group, null)));
+            foreach (var category in Categories.Of(group))
+            {
+                items.Add(new CategoryFilterItem(CategoryNames.Of(texts, category), new Thickness(24, 0, 0, 0), new CategoryFilter(null, category)));
+            }
+        }
+
+        items.Add(new CategoryFilterItem(texts.CategoryIncome, default, new CategoryFilter(null, Category.Income)));
+        items.Add(new CategoryFilterItem(texts.CategoryOwnTransfer, default, new CategoryFilter(null, Category.OwnTransfer)));
+        return items;
     }
 
     private void Notify(string property) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));

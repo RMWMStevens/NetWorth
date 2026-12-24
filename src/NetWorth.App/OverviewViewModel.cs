@@ -24,8 +24,15 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         _texts = texts;
         _filters = filters;
         _clock = clock ?? TimeProvider.System;
-        _filters.Changed += Refresh;
+        _filters.Changed += OnFiltersChanged;
     }
+
+    /// <summary>
+    /// Whether the window shows this screen. A hidden screen does not read on a filter pick; the
+    /// window refreshes it when it opens. True until the window says otherwise, so a screen built
+    /// on its own (a test) keeps refreshing.
+    /// </summary>
+    public bool IsShown { get; set; } = true;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -96,6 +103,14 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         Changed(nameof(Accounts));
         Changed(nameof(Error));
         Changed(nameof(HasError));
+    }
+
+    private void OnFiltersChanged()
+    {
+        if (IsShown)
+        {
+            Refresh();
+        }
     }
 
     private void ReadAll()
