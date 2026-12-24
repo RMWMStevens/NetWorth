@@ -159,13 +159,23 @@ public class OverviewWindowTests
             var accounts = panels.Single(border => border.Name == "AccountsPanel");
 
             // The accounts panel sits below the chart, not next to it.
-            Assert.True(accounts.Bounds.Top >= chart.Bounds.Bottom, $"the accounts panel starts at {accounts.Bounds.Top}, the chart ends at {chart.Bounds.Bottom}");
+            var accountsTop = accounts.TranslatePoint(new Point(0, 0), overview)!.Value.Y;
+            var chartBottom = chart.TranslatePoint(new Point(0, chart.Bounds.Height), overview)!.Value.Y;
+            Assert.True(accountsTop >= chartBottom, $"the accounts panel starts at {accountsTop}, the chart ends at {chartBottom}");
 
             // No cell is narrower than its text.
             foreach (var block in accounts.GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsVisible && !string.IsNullOrEmpty(block.Text)))
             {
                 var needed = TextWidth(block);
                 Assert.True(block.Bounds.Width + 1 >= needed, $"'{block.Text}' needs {needed:0} px but its cell has {block.Bounds.Width:0} px");
+            }
+
+            // The strip wraps: none of its numbers falls off the window.
+            foreach (var block in Find<WrapPanel>(overview, "Strip").GetVisualDescendants().OfType<TextBlock>())
+            {
+                var end = block.TranslatePoint(new Point(block.Bounds.Width, 0), overview)!.Value.X;
+                Assert.True(end <= overview.Bounds.Width, $"'{block.Text}' ends at {end:0} px in a view of {overview.Bounds.Width:0} px");
+                Assert.True(block.Bounds.Width + 1 >= TextWidth(block), $"'{block.Text}' is clipped");
             }
 
             // The header and the rows share their column widths, so the columns line up.
@@ -229,7 +239,7 @@ public class OverviewWindowTests
             Assert.NotEmpty(model.Months);
 
             // A real click on the button, not the view model's own method.
-            var button = overview.GetVisualDescendants().OfType<Button>().Single(item => Equals(item.Content, model.TableButtonText));
+            var button = Find<Border>(overview, "ChartPanel").GetVisualDescendants().OfType<Button>().Single(item => Equals(item.Content, model.TableButtonText));
             var center = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window);
             Assert.NotNull(center);
             window.MouseMove(center.Value, RawInputModifiers.None);
@@ -255,7 +265,7 @@ public class OverviewWindowTests
         root.GetVisualDescendants().OfType<T>().First(control => control.Name == name);
 
     // The width the text needs without trimming, measured the way the chart measures its labels.
-    private static double TextWidth(TextBlock block)
+    internal static double TextWidth(TextBlock block)
     {
         var typeface = new Typeface(block.FontFamily, block.FontStyle, block.FontWeight, block.FontStretch);
         var text = new FormattedText(block.Text!, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface, block.FontSize, Brushes.Black);

@@ -26,3 +26,4 @@ A later decision on the same topic goes into the same page with its own date. Wh
 | [20261222-plain-sql-and-aot.md](20261222-plain-sql-and-aot.md) | Plain SQL, native AOT, the start-time check |
 | [20261223-wiki-from-docs.md](20261223-wiki-from-docs.md) | The wiki pages, generated from the docs |
 | [20261223-app-logo.md](20261223-app-logo.md) | The app logo, and how the data guard takes the icon file |
+| [20261224-spending.md](20261224-spending.md) | How spending, income and the savings rate are counted |

@@ -82,6 +82,7 @@
                            Text="{Binding Texts.NotBuiltYet}" />
               </ScrollViewer>
               <local:OverviewView x:Name="OverviewView" IsVisible="False" />
+              <local:SpendingView x:Name="SpendingView" IsVisible="False" />
               <local:ImportView x:Name="ImportView" IsVisible="False" />
               <local:HouseholdView x:Name="HouseholdView" IsVisible="False" />
               <local:TransactionsView x:Name="TransactionsView" IsVisible="False" />

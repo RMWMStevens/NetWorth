@@ -19,6 +19,10 @@ public static class BalanceSeries
         return MonthOf(date);
     }
 
+    /// <summary>The given number of months that end with the given one, oldest first.</summary>
+    public static IReadOnlyList<string> MonthsUpTo(string lastMonth, int count) =>
+        Enumerable.Range(0, count).Select(index => MonthsBefore(lastMonth, count - 1 - index)).ToList();
+
     /// <summary>The month after the given one.</summary>
     public static string NextMonth(string month) => MonthsBefore(month, -1);
 

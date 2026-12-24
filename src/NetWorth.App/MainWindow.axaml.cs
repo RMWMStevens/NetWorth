@@ -11,6 +11,7 @@ public partial class MainWindow : Window
     private VaultSession? _session;
     private FiltersViewModel? _filters;
     private OverviewViewModel? _overview;
+    private SpendingViewModel? _spending;
     private ImportViewModel? _import;
     private HouseholdViewModel? _household;
     private TransactionsViewModel? _transactions;
@@ -68,11 +69,13 @@ public partial class MainWindow : Window
         _wired = true;
         _filters = new FiltersViewModel(() => _session, () => main.Texts);
         _overview = new OverviewViewModel(() => _session, () => main.Texts, _filters);
+        _spending = new SpendingViewModel(() => _session, () => main.Texts, _filters);
         _import = new ImportViewModel(() => _session, () => main.Texts);
         _household = new HouseholdViewModel(() => _session, () => main.Texts);
         _transactions = new TransactionsViewModel(() => _session, () => main.Texts, _filters);
         FiltersView.DataContext = _filters;
         OverviewView.DataContext = _overview;
+        SpendingView.DataContext = _spending;
         ImportView.DataContext = _import;
         HouseholdView.DataContext = _household;
         TransactionsView.DataContext = _transactions;
@@ -86,6 +89,7 @@ public partial class MainWindow : Window
             {
                 _filters.RefreshTexts();
                 _overview.RefreshTexts();
+                _spending.RefreshTexts();
                 _import.RefreshTexts();
                 _household.RefreshTexts();
                 _transactions.RefreshTexts();
@@ -97,19 +101,17 @@ public partial class MainWindow : Window
     private void ShowScreen(Screen screen)
     {
         var overview = screen == Screen.Overview;
+        var spending = screen == Screen.Spending;
         var transactions = screen == Screen.Transactions;
-        PlaceholderView.IsVisible = screen is not Screen.Overview and not Screen.Import and not Screen.Household and not Screen.Transactions;
+        PlaceholderView.IsVisible = screen is not Screen.Overview and not Screen.Spending and not Screen.Import and not Screen.Household and not Screen.Transactions;
         OverviewView.IsVisible = overview;
+        SpendingView.IsVisible = spending;
         ImportView.IsVisible = screen == Screen.Import;
         HouseholdView.IsVisible = screen == Screen.Household;
         TransactionsView.IsVisible = transactions;
-        // The filter bar shows only on a screen that uses the filters; the category filter only on
-        // a screen that reads categories.
-        FiltersView.IsVisible = overview || transactions;
-        if (_filters is not null)
-        {
-            _filters.CategoryFilterVisible = transactions;
-        }
+        // The filter bar shows only on a screen that uses the filters.
+        var filtered = overview || spending || transactions;
+        FiltersView.IsVisible = filtered;
 
         // A filter pick refreshes only the visible screen; this method refreshes a screen when it
         // opens, so a hidden screen reads nothing.
@@ -118,20 +120,33 @@ public partial class MainWindow : Window
             _overview.IsShown = overview;
         }
 
+        if (_spending is not null)
+        {
+            _spending.IsShown = spending;
+        }
+
         if (_transactions is not null)
         {
             _transactions.IsShown = transactions;
         }
 
-        if (overview)
+        if (filtered)
         {
             _filters?.Refresh();
+        }
+
+        if (overview)
+        {
             _overview?.Refresh();
+        }
+
+        if (spending)
+        {
+            _spending?.Refresh();
         }
 
         if (transactions)
         {
-            _filters?.Refresh();
             _transactions?.Refresh();
         }
 
@@ -171,6 +186,7 @@ public partial class MainWindow : Window
         _session = opened;
         _filters?.Refresh();
         _overview?.Refresh();
+        _spending?.Refresh();
         _household?.Refresh();
         _import?.Clear();
         if (_transactions is not null)

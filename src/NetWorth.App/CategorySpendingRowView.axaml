@@ -1,0 +1,32 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:NetWorth.App"
+             x:Class="NetWorth.App.CategorySpendingRowView"
+             x:DataType="local:CategorySpendingRow">
+
+  <!-- One category: its name, the bar with the average mark, the amount of the month and the
+       difference against the average. The columns match the headings above the rows. -->
+  <Grid MinHeight="30" ColumnDefinitions="3*,2*,80,124">
+    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+    <local:ShareBar Grid.Column="1" Value="{Binding NowPart}" Mark="{Binding AveragePart}" Margin="0,0,8,0" />
+    <TextBlock Grid.Column="2" Text="{Binding Amount}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" />
+    <TextBlock Grid.Column="3"
+               Text="{Binding Difference}"
+               Classes.more="{Binding IsMore}"
+               Classes.less="{Binding IsLess}"
+               HorizontalAlignment="Right"
+               VerticalAlignment="Center">
+      <TextBlock.Styles>
+        <Style Selector="TextBlock">
+          <Setter Property="Foreground" Value="{StaticResource Muted}" />
+        </Style>
+        <Style Selector="TextBlock.more">
+          <Setter Property="Foreground" Value="{StaticResource Bad}" />
+        </Style>
+        <Style Selector="TextBlock.less">
+          <Setter Property="Foreground" Value="{StaticResource Good}" />
+        </Style>
+      </TextBlock.Styles>
+    </TextBlock>
+  </Grid>
+</UserControl>
