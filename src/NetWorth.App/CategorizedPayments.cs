@@ -3,14 +3,6 @@ using NetWorth.Lib;
 
 namespace NetWorth.App;
 
-/// <summary>A payment under the filters, with its category and the part of its amount the person filter counts.</summary>
-public sealed record CategorizedPayment(
-    Account Account,
-    Transaction Transaction,
-    PaymentFields Fields,
-    Categorization Categorization,
-    long AmountCents);
-
 /// <summary>The payments every screen with categories reads, so a payment counts the same on each.</summary>
 internal static class CategorizedPayments
 {

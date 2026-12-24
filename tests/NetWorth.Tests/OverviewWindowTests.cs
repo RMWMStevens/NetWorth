@@ -265,7 +265,7 @@ public class OverviewWindowTests
         root.GetVisualDescendants().OfType<T>().First(control => control.Name == name);
 
     // The width the text needs without trimming, measured the way the chart measures its labels.
-    private static double TextWidth(TextBlock block)
+    internal static double TextWidth(TextBlock block)
     {
         var typeface = new Typeface(block.FontFamily, block.FontStyle, block.FontWeight, block.FontStretch);
         var text = new FormattedText(block.Text!, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface, block.FontSize, Brushes.Black);

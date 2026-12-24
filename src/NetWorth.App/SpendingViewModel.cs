@@ -106,6 +106,9 @@ public sealed class SpendingViewModel : INotifyPropertyChanged
 
     public long? AverageCents { get; private set; }
 
+    /// <summary>Whether the chart has a dashed line: not without a month before the shown one.</summary>
+    public bool HasAverage => AverageCents is not null;
+
     public IReadOnlyList<MonthRow> DetailMonths { get; private set; } = [];
 
     public IReadOnlyList<SpendingPaymentRow> Payments { get; private set; } = [];
@@ -241,7 +244,7 @@ public sealed class SpendingViewModel : INotifyPropertyChanged
             {
                 var cents = months.Select(spent).ToList();
                 var cells = months.Select((shown, index) => known.Contains(shown) ? AmountText.Euros(cents[index]) : "-").ToList();
-                return new SpendingYearRow(name, cells, AmountText.Euros(cents.Sum()), isTotal);
+                return new SpendingYearRow(name, cells, known.Count > 0 ? AmountText.Euros(cents.Sum()) : "-", isTotal);
             }
 
             var rows = Rows.Select(row => RowOf(row.Name, shown => flows.Spending(shown, row.Category), false)).ToList();
@@ -295,6 +298,7 @@ public sealed class SpendingViewModel : INotifyPropertyChanged
         Changed(nameof(DetailTitle));
         Changed(nameof(Bars));
         Changed(nameof(AverageCents));
+        Changed(nameof(HasAverage));
         Changed(nameof(DetailMonths));
         Changed(nameof(Payments));
         Changed(nameof(MorePaymentsText));

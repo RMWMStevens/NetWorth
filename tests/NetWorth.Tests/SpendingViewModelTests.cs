@@ -248,6 +248,30 @@ public sealed class SpendingViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Refresh_WithPaymentsInTheShownMonthOnly_HasNoAverageLine()
+    {
+        var account = Session.AddAccount(1);
+        Session.Pay(account, new DateOnly(2026, 11, 10), -23_000, Category.Groceries);
+
+        var (model, _) = NewModel();
+
+        Assert.Single(model.Bars);
+        Assert.Null(model.AverageCents);
+        Assert.False(model.HasAverage);
+    }
+
+    [Fact]
+    public void Refresh_WithPaymentsAfterTheShownMonthOnly_HasNoYearTotal()
+    {
+        var account = Session.AddAccount(1);
+        Session.Pay(account, new DateOnly(2026, 12, 10), -23_000, Category.Groceries);
+
+        var (model, _) = NewModel();
+
+        Assert.Equal("-", model.YearRows[^1].Total);
+    }
+
+    [Fact]
     public void ToggleTable_ShowsAndHidesTheTableOfTheCategory()
     {
         AddThreeMonths();

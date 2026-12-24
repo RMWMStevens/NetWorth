@@ -114,12 +114,23 @@ public class SpendingWindowTests
         try
         {
             var overview = Find<OverviewView>(window, "OverviewView");
+            // Far more groceries than usual in the last full month: amounts in the ten thousands.
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            session.Pay(session.ListAccounts()[0], new DateOnly(today.Year, today.Month, 1).AddMonths(-1), -1_234_500, Category.Groceries);
+            ((OverviewViewModel)overview.DataContext!).Refresh();
+            Dispatcher.UIThread.RunJobs();
+
             foreach (var row in overview.GetVisualDescendants().OfType<CategorySpendingRowView>())
             {
                 var texts = row.GetVisualDescendants().OfType<TextBlock>().ToList();
                 var amountEnd = texts[1].TranslatePoint(new Point(texts[1].Bounds.Width, 0), row)!.Value.X;
                 var differenceStart = texts[2].TranslatePoint(new Point(0, 0), row)!.Value.X;
                 Assert.True(differenceStart - amountEnd >= 4, $"'{texts[1].Text}' and '{texts[2].Text}' are {differenceStart - amountEnd:0} px apart");
+                foreach (var block in texts.Skip(1))
+                {
+                    var needed = OverviewWindowTests.TextWidth(block);
+                    Assert.True(block.Bounds.Width + 1 >= needed, $"'{block.Text}' needs {needed:0} px but has {block.Bounds.Width:0} px");
+                }
             }
         }
         finally

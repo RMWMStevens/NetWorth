@@ -6,7 +6,7 @@ using NetWorth.Lib;
 
 namespace NetWorth.App;
 
-/// <summary>What the drawn charts share: the brushes, the amount lines, the month labels and the screen reader's view.</summary>
+/// <summary>What the drawn charts share: the brushes, the amount lines and the month labels.</summary>
 internal static class ChartParts
 {
     public const double LabelWidth = 72;
