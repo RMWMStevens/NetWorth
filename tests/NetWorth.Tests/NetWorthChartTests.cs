@@ -1,8 +1,14 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using NetWorth.App;
+using NetWorth.Lib;
 
 namespace NetWorth.Tests;
 
-/// <summary>The chart's month-label interval: the labels stay at least 64 px apart.</summary>
+/// <summary>The chart's own math and pixels: the month-label interval and the open line.</summary>
 public class NetWorthChartTests
 {
     // The old formula divided integers, which rounds down: 12 points on 700 px gave an interval
@@ -30,5 +36,52 @@ public class NetWorthChartTests
     public void LabelInterval_RoundsUpAndNeverDropsBelowOne(int pointCount, double plotWidth, int expected)
     {
         Assert.Equal(expected, NetWorthChart.LabelInterval(pointCount, plotWidth));
+    }
+
+    [AvaloniaFact]
+    public void Chart_WithBalancesAboveZero_DrawsNoAccentAlongTheZeroLine()
+    {
+        var points = Enumerable.Range(0, 12)
+            .Select(index => new MonthBalance($"2025-{index + 1:00}", 100_00L + index * 10_00L))
+            .ToList();
+        var chart = new NetWorthChart { Points = points };
+        var window = new Window { Width = 800, Height = 300, Content = chart };
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+            using var frame = window.CaptureRenderedFrame();
+            Assert.NotNull(frame);
+
+            var bounds = chart.Bounds;
+            Assert.True(bounds.Width > 100 && bounds.Height > 100, $"the chart is {bounds.Width}x{bounds.Height}");
+            var origin = chart.TranslatePoint(new Point(0, 0), window);
+            Assert.NotNull(origin);
+
+            // The render ran: the month line leaves Accent pixels inside the chart.
+            var accent = FramePixels.AccentColor();
+            var inChart = FramePixels.Count(frame, new Rect(origin.Value, bounds.Size), accent);
+            Assert.True(inChart > 20, $"only {inChart} accent pixels inside the chart, so the line did not draw");
+
+            // Every balance is above zero, so the lowest value is 0 and the zero line is the
+            // plot's bottom edge, LabelHeight above the chart's bottom. The old closed figure
+            // stroked that line in Accent; the open line draws nothing along it. The band stays
+            // away from the first and last month, where the old verticals sat.
+            var zeroY = bounds.Height - NetWorthChart.LabelHeight;
+            var band = new Rect(
+                origin.Value.X + NetWorthChart.LabelWidth + 16,
+                origin.Value.Y + zeroY - 3,
+                bounds.Width - NetWorthChart.LabelWidth - NetWorthChart.RightPadding - 32,
+                6);
+            var onZeroLine = FramePixels.Count(frame, band, accent);
+            Assert.Equal(0, onZeroLine);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
     }
 }

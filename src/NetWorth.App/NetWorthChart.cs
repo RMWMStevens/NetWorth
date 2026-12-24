@@ -16,10 +16,11 @@ namespace NetWorth.App;
 /// </summary>
 public sealed class NetWorthChart : Control
 {
-    private const double LabelWidth = 72;
-    private const double LabelHeight = 24;
+    // Internal so a test can compute where the plot and its zero line sit.
+    internal const double LabelWidth = 72;
+    internal const double LabelHeight = 24;
     private const double TopPadding = 8;
-    private const double RightPadding = 8;
+    internal const double RightPadding = 8;
 
     private IReadOnlyList<MonthBalance> _points = [];
 
