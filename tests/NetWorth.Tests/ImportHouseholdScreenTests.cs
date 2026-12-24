@@ -1,6 +1,8 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using NetWorth.App;
@@ -118,10 +120,32 @@ public sealed class ImportHouseholdScreenTests
         var view = window.FindControl<HouseholdView>("HouseholdView")!;
         var form = view.FindControl<ScrollViewer>("AccountForm")!;
         Assert.True(form.Extent.Height > form.Viewport.Height, $"the form is {form.Extent.Height} high in {form.Viewport.Height}");
-        Assert.True(form.Bounds.Bottom <= view.Bounds.Height, "the scroll area runs off the screen");
+        Assert.True(Bottom(form, view) <= view.Bounds.Height, "the scroll area runs off the screen");
+
+        // Tab to the last control: the form scrolls, and the IBAN note is in view with it.
+        view.FindControl<TextBox>("IbanBox")!.Focus(NavigationMethod.Tab);
+        Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Dispatcher.UIThread.RunJobs();
+        var ibanNote = view.FindControl<TextBlock>("IbanNoteText")!;
+        Assert.True(Bottom(ibanNote, form) <= form.Bounds.Height, $"the IBAN note ends at {Bottom(ibanNote, form)} in {form.Bounds.Height}");
+
+        // The warning before a Save that deletes details is in view without scrolling.
+        var model = (HouseholdViewModel)view.DataContext!;
+        model.LevelIndex = (int)AccountLevel.BalancesOnly;
+        Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Dispatcher.UIThread.RunJobs();
+        var warning = view.FindControl<TextBlock>("NoteText")!;
+        Assert.Equal(model.Texts.LevelStricterNote, warning.Text);
+        Assert.True(warning.Bounds.Height > 0 && Bottom(warning, view) <= form.TranslatePoint(new Point(0, 0), view)!.Value.Y,
+            "the warning is not above the scroll area");
         window.Close();
         Dispatcher.UIThread.RunJobs();
     }
+
+    private static double Bottom(Control control, Visual root) =>
+        control.TranslatePoint(new Point(0, control.Bounds.Height), root)!.Value.Y;
 
     [AvaloniaFact]
     public void Navigation_ToHousehold_ShowsTheAccountsAndTheEditor()
