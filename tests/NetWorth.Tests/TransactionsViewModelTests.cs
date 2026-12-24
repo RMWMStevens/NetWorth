@@ -42,14 +42,14 @@ public sealed class TransactionsViewModelTests : IDisposable
         return (model, filters);
     }
 
-    private void ImportTwoAccounts()
+    private void ImportTwoAccounts(AccountOwner owner = AccountOwner.Me)
     {
         var path = _temp.PathTo("rabobank-two-accounts.csv");
         File.Copy(TestFiles.PathOf("rabobank-two-accounts.csv"), path);
         var choices = new Dictionary<AccountKey, NewAccountChoice>
         {
-            [new AccountKey("NL00TEST0000000001", "EUR")] = new(AccountOwner.Me, AccountLevel.Everything),
-            [new AccountKey("NL00TEST0000000002", "EUR")] = new(AccountOwner.Me, AccountLevel.Everything),
+            [new AccountKey("NL00TEST0000000001", "EUR")] = new(owner, AccountLevel.Everything),
+            [new AccountKey("NL00TEST0000000002", "EUR")] = new(owner, AccountLevel.Everything),
         };
         new RabobankImporter().ImportFile(Session, path, choices);
     }
@@ -130,6 +130,20 @@ public sealed class TransactionsViewModelTests : IDisposable
 
         model.SearchText = "";
         Assert.Equal(5, model.Rows.Count);
+    }
+
+    [Fact]
+    public void Refresh_WithOnePersonPicked_ShowsAJointAccountAtThatPersonsShare()
+    {
+        ImportTwoAccounts(AccountOwner.Both);
+        var (model, filters) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
+        var full = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000002");
+        Assert.Equal(AmountText.Euros(-2500, withCents: true), full.Amount);
+
+        filters.PersonIndex = (int)PersonFilter.Me;
+
+        var half = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000002");
+        Assert.Equal(AmountText.Euros(-1250, withCents: true), half.Amount);
     }
 
     [Fact]

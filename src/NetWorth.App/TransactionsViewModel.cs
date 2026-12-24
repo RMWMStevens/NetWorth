@@ -264,7 +264,8 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         var read = new List<TransactionRow>();
         foreach (var account in accounts)
         {
-            if (Shares.Of(account.Owner, _filters.Person) == 0 || (pickedAccount is { } id && account.Id != id))
+            var share = Shares.Of(account.Owner, _filters.Person);
+            if (share == 0 || (pickedAccount is { } id && account.Id != id))
             {
                 continue;
             }
@@ -278,6 +279,9 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
 
                 var fields = FieldsOf(transaction);
                 var categorization = Categorizer.Of(fields, ibanKeys, rules, transaction.ManualCategory);
+                // The same share and rounding as the overview: with one person picked, a joint
+                // account counts for that person's half.
+                var amount = (long)Math.Round(share * transaction.AmountCents, MidpointRounding.AwayFromZero);
                 read.Add(new TransactionRow(
                     transaction.Id,
                     account.Id,
@@ -286,7 +290,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
                     account.Iban,
                     categorization.Category is { } category ? CategoryNames.Of(Texts, category) : "-",
                     categorization.Why is { } why ? CategoryNames.WhyOf(Texts, why) : "-",
-                    AmountText.InCurrency(account.Currency, transaction.AmountCents, withCents: true),
+                    AmountText.InCurrency(account.Currency, amount, withCents: true),
                     transaction.BookingDate,
                     fields,
                     categorization.Category));
