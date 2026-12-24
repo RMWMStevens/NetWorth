@@ -410,6 +410,18 @@ public class MainWindowTests
         Assert.Contains("Supermarkt Voorbeeld", drawn);
         Assert.Equal(picked, model.Selected?.Id);
         Assert.Equal(1, model.CategoryIndex);
+        var list = window.FindControl<TransactionsView>("TransactionsView")!.GetVisualDescendants().OfType<ListBox>().Single();
+        Assert.Same(model.Selected, list.SelectedItem);
+
+        // A search that keeps the payment keeps the selection and the message under the panel.
+        model.ApplyOnlyThisOne();
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(model.HasNote);
+        model.SearchText = "Supermarkt";
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(picked, model.Selected?.Id);
+        Assert.Same(model.Selected, list.SelectedItem);
+        Assert.True(model.HasNote);
 
         window.Close();
         Dispatcher.UIThread.RunJobs();

@@ -205,7 +205,6 @@ public sealed class TransactionsViewModelTests : IDisposable
         model.Selected = model.Rows.First(row => row.Account == "NL00TEST0000000002");
 
         Assert.False(model.HasNote);
-        Assert.False(model.HasError);
     }
 
     [Fact]
@@ -316,6 +315,7 @@ public sealed class TransactionsViewModelTests : IDisposable
         var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
         model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000001");
         model.CategoryIndex = PickerIndex(model, _texts.CategoryGroceries);
+        var other = model.Rows.First(row => row.Account == "NL00TEST0000000002");
         var vault = new Vault(_temp.PathTo("data"), _protector);
         _session = DamagedDatabase.ReopenWithTableDamaged(vault, Session, _temp.PathTo("data/networth.db"), "Transactions");
 
@@ -326,6 +326,10 @@ public sealed class TransactionsViewModelTests : IDisposable
         Assert.StartsWith(_texts.ErrorUnexpected, model.Error);
         Assert.False(model.HasNote);
         Assert.Null(model.Note);
+
+        // A save error is about the payment it came with: another pick clears it.
+        model.Selected = other;
+        Assert.False(model.HasError);
     }
 
     [Fact]

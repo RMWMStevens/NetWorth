@@ -24,6 +24,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
     private string _searchText = "";
     private TransactionRow? _selected;
     private int _categoryIndex = -1;
+    private bool _replacingRows;
     private string? _error;
     private string? _readError;
     private string? _note;
@@ -82,6 +83,11 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         get => _selected;
         set
         {
+            // While the rows are replaced, the list box writes what it has selected itself. That is
+            // not a pick: the selection is restored right after.
+            if (_replacingRows)
+                return;
+
             _selected = value;
             // The picker starts at the row's own category, else at nothing picked yet (-1), so one
             // click cannot save a category nobody chose.
@@ -376,12 +382,11 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
     {
         var filter = _filters.SelectedCategoryFilter;
         var search = _searchText.Trim();
-        // Read before the rows change: a list box drops its selection when its list is replaced, and
-        // writes that back into Selected.
         var selected = Selected;
-        var picked = _categoryIndex;
         Rows = _read.Where(row => MatchesCategory(row, filter) && MatchesSearch(row, search)).ToList();
+        _replacingRows = true;
         Changed(nameof(Rows));
+        _replacingRows = false;
         Changed(nameof(HasRows));
         Changed(nameof(ShowNoTransactions));
         Changed(nameof(ShowPickHint));
@@ -398,16 +403,14 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         if (kept is null)
         {
             Selected = null;
+            return;
         }
-        // The list box can have written another selection, or none, while the rows changed.
-        else if (!ReferenceEquals(kept, selected) || !ReferenceEquals(kept, _selected) || picked != _categoryIndex)
+
+        // Also for the same instance: the list box lost its selection with the old list.
+        _selected = kept;
+        Changed(nameof(Selected));
+        if (!ReferenceEquals(kept, selected))
         {
-            _selected = kept;
-            _categoryIndex = picked;
-            Changed(nameof(Selected));
-            Changed(nameof(HasSelection));
-            Changed(nameof(ShowPickHint));
-            Changed(nameof(CategoryIndex));
             UpdatePreview();
         }
     }

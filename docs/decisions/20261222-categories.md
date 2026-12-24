@@ -50,7 +50,7 @@ Source: the first design of the app. Only the owner's decisions are here.
 
 ## 5. What happens to categories at the level Amounts and categories?
 
-**Decision:** that level saves no counterparty texts, so the category is computed when the row is saved and stored with it: at import, from the full row, and for the existing rows when the level becomes stricter. On read it ranks after the manual choice and before the rules, because a rule cannot reach a row whose texts are gone. A wider level fills the texts in and clears the saved category, so the category is computed on read again (the owner, 2026-12-24).
+**Decision:** that level saves no counterparty texts, so the category is computed when the row is saved and stored with it: at import, from the full row, and for the existing rows when the level becomes stricter. On read it ranks after the manual choice and before the rules, because a rule cannot reach a row whose texts are gone. A new import at a wider level fills the texts in and clears the saved category, so the category is computed on read again; rows that import does not cover keep it (the owner, 2026-12-24).
 
 **Alternatives**
 - **Save the computed category with each row (chosen):** as above.
