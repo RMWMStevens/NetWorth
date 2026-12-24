@@ -406,6 +406,49 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void TransactionsScreen_HeaderAndRows_LineUpTheirColumns()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        vault.Create(RecoveryKey.Generate());
+        using var session = vault.OpenWithWindowsKey();
+        var csv = temp.PathTo("rabobank.csv");
+        File.Copy(TestFiles.PathOf("rabobank.csv"), csv);
+        new RabobankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
+        var window = new MainWindow(session, vault, Language.English, _ => { });
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            var main = (MainViewModel)window.DataContext!;
+            main.Selected = main.Screens.Single(item => item.Screen == Screen.Transactions);
+            Dispatcher.UIThread.RunJobs();
+
+            var view = window.FindControl<TransactionsView>("TransactionsView")!;
+            var list = view.GetVisualDescendants().OfType<ListBox>().Single();
+            var header = view.GetVisualDescendants().OfType<Grid>()
+                .First(g => g.ColumnDefinitions.Count == 6 && g.Children.OfType<TextBlock>().Any(t => t.Text == "Date"));
+            var row = list.GetVisualDescendants().OfType<Grid>()
+                .First(g => g.ColumnDefinitions.Count == 6 && g.Children.OfType<TextBlock>().Count() == 6);
+            var headerCells = header.Children.OfType<TextBlock>().ToList();
+            var rowCells = row.Children.OfType<TextBlock>().ToList();
+
+            // The date columns start at the same x, the amount columns end at the same x.
+            var headDate = headerCells[0].TranslatePoint(new Point(0, 0), view)!.Value.X;
+            var rowDate = rowCells[0].TranslatePoint(new Point(0, 0), view)!.Value.X;
+            Assert.Equal(headDate, rowDate);
+            var headAmount = headerCells[5].TranslatePoint(new Point(headerCells[5].Bounds.Width, 0), view)!.Value.X;
+            var rowAmount = rowCells[5].TranslatePoint(new Point(rowCells[5].Bounds.Width, 0), view)!.Value.X;
+            Assert.Equal(headAmount, rowAmount);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
     public void TransactionsScreen_Row_HasAReadableAutomationName()
     {
         using var temp = new TempFolder();

@@ -13,14 +13,22 @@
               BorderThickness="1"
               CornerRadius="5"
               Padding="16,12">
-        <DockPanel>
+        <DockPanel Grid.IsSharedSizeScope="True">
           <TextBox DockPanel.Dock="Top"
                    MinHeight="44"
                    Margin="0,0,0,8"
                    Text="{Binding SearchText}"
                    PlaceholderText="{Binding Texts.SearchPayeeOrDescription}"
                    AutomationProperties.Name="{Binding Texts.SearchPayeeOrDescription}" />
-          <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,2*,2*,*,*,Auto" MinHeight="30" Margin="0,0,0,4">
+          <Grid DockPanel.Dock="Top" MinHeight="30" Margin="15,0,12,4">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" SharedSizeGroup="TransactionDate" />
+              <ColumnDefinition Width="2*" />
+              <ColumnDefinition Width="2*" />
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" SharedSizeGroup="TransactionAmount" />
+            </Grid.ColumnDefinitions>
             <TextBlock Text="{Binding Texts.Date}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0" />
             <TextBlock Grid.Column="1" Text="{Binding Texts.Payee}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0" />
             <TextBlock Grid.Column="2" Text="{Binding Texts.Account}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0" />
@@ -52,7 +60,15 @@
             </ListBox.Styles>
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="local:TransactionRow">
-                <Grid ColumnDefinitions="Auto,2*,2*,*,*,Auto">
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="TransactionDate" />
+                    <ColumnDefinition Width="2*" />
+                    <ColumnDefinition Width="2*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="TransactionAmount" />
+                  </Grid.ColumnDefinitions>
                   <TextBlock Text="{Binding Date}" VerticalAlignment="Center" Margin="0,0,8,0" />
                   <TextBlock Grid.Column="1" Text="{Binding Payee}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
                   <TextBlock Grid.Column="2" Text="{Binding Account}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
