@@ -107,6 +107,31 @@ public sealed class OverviewViewModelTests : IDisposable
         new RabobankImporter().ImportFile(Session, path, choices);
     }
 
+    // Widens the one account to Everything through the Household screen's own save.
+    private void WidenToEverything()
+    {
+        var household = new HouseholdViewModel(() => Session, () => _texts);
+        household.Refresh();
+        household.LevelIndex = (int)AccountLevel.Everything;
+        household.Save();
+    }
+
+    // Only the February row of the export, as a file that arrives after the level was widened.
+    private void ImportFebruaryOnly()
+    {
+        var path = _temp.PathTo("rabobank-february-only.csv");
+        var lines = File.ReadAllLines(TestFiles.PathOf("rabobank.csv"));
+        var february = lines[1]
+            .Replace("\"1\",\"2026-01-02\"", "\"6\",\"2026-02-02\"", StringComparison.Ordinal)
+            .Replace("\"+1000,00\",\"+1000,00\"", "\"+100,00\",\"+925,75\"", StringComparison.Ordinal);
+        File.WriteAllLines(path, [lines[0], february]);
+        var choices = new Dictionary<AccountKey, NewAccountChoice>
+        {
+            [new AccountKey("NL00TEST0000000001", "EUR")] = new(AccountOwner.Me, AccountLevel.Everything),
+        };
+        new RabobankImporter().ImportFile(Session, path, choices);
+    }
+
     [Fact]
     public void Refresh_WithOneAccount_ShowsTheNetWorthAndTheAccount()
     {
@@ -246,6 +271,26 @@ public sealed class OverviewViewModelTests : IDisposable
         var row = Assert.Single(model.Accounts);
         Assert.Equal("31-01-2026", row.DataUpTo);
         Assert.Equal(AmountText.Euros(82575, withCents: true), row.Balance);
+    }
+
+    [Fact]
+    public void Refresh_AfterWideningTheLevel_MergesTheSavedMonthsWithNewPayments()
+    {
+        ImportRabobank(AccountLevel.BalancesOnly);
+        WidenToEverything();
+        ImportFebruaryOnly();
+        var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
+
+        Assert.Equal(AmountText.Euros(92575), model.NetWorthText);
+        Assert.Equal(
+            new List<MonthBalance>
+            {
+                new("2026-01", 82575),
+                new("2026-02", 92575),
+                new("2026-03", 92575),
+            },
+            model.Series);
+        Assert.Equal("02-02-2026", Assert.Single(model.Accounts).DataUpTo);
     }
 
     [Fact]

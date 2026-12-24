@@ -133,23 +133,34 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         Refresh();
     }
 
-    // The month balances of one account: from its payments, or from the saved monthly balances when
-    // its level saves no payments. Also how far its data goes.
+    // The month balances of one account, from both sources: its payments and the saved monthly
+    // balances. Per month the row with the later date wins, so a re-import at a wider level cannot
+    // move a balance back. Also how far its data goes.
     private static (List<MonthBalance> Balances, DateOnly? DataUpTo) BalancesOf(VaultSession session, Account account)
     {
-        if (account.Level == AccountLevel.BalancesOnly)
+        var rows = session.ListBalanceRows(account.Id);
+        var monthly = session.ListMonthlyBalances(account.Id);
+        var byMonth = new Dictionary<string, (DateOnly Date, long Cents)>();
+        foreach (var row in MonthlyBalanceRows.LastWithBalancePerMonth(rows))
         {
-            var monthly = session.ListMonthlyBalances(account.Id);
-            return (monthly.Select(balance => new MonthBalance(balance.Month, balance.BalanceCents)).ToList(),
-                monthly.MaxBy(balance => balance.BalanceDate)?.BalanceDate);
+            byMonth[BalanceSeries.MonthOf(row.Date)] = (row.Date, row.BalanceAfterCents!.Value);
         }
 
-        var rows = session.ListBalanceRows(account.Id);
-        var balances = MonthlyBalanceRows.LastWithBalancePerMonth(rows)
-            .Select(row => new MonthBalance(BalanceSeries.MonthOf(row.Date), row.BalanceAfterCents!.Value))
-            .OrderBy(balance => balance.Month, StringComparer.Ordinal)
+        foreach (var balance in monthly)
+        {
+            if (!byMonth.TryGetValue(balance.Month, out var existing) || balance.BalanceDate > existing.Date)
+            {
+                byMonth[balance.Month] = (balance.BalanceDate, balance.BalanceCents);
+            }
+        }
+
+        var balances = byMonth.OrderBy(pair => pair.Key, StringComparer.Ordinal)
+            .Select(pair => new MonthBalance(pair.Key, pair.Value.Cents))
             .ToList();
-        return (balances, rows.MaxBy(row => row.Date)?.Date);
+        var dataUpTo = rows.Select(row => (DateOnly?)row.Date)
+            .Concat(monthly.Select(balance => (DateOnly?)balance.BalanceDate))
+            .Max();
+        return (balances, dataUpTo);
     }
 
     private static string MonthLabel(string month) =>
