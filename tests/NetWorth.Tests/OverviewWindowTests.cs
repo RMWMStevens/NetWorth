@@ -1,10 +1,15 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using NetWorth.App;
@@ -77,8 +82,10 @@ public class OverviewWindowTests
         }
     }
 
-    [AvaloniaFact]
-    public void Overview_AndItsChart_RenderWithoutError()
+    [AvaloniaTheory]
+    [InlineData(1920, 1080)]
+    [InlineData(1360, 800)]
+    public void Overview_AndItsChart_RenderWithTheAccentLine(int width, int height)
     {
         using var temp = new TempFolder();
         var (vault, session) = OpenWithData(temp);
@@ -86,13 +93,21 @@ public class OverviewWindowTests
         try
         {
             window.Show();
+            window.Width = width;
+            window.Height = height;
             Dispatcher.UIThread.RunJobs();
 
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
             Dispatcher.UIThread.RunJobs();
-            var frame = window.CaptureRenderedFrame();
-
+            using var frame = window.CaptureRenderedFrame();
             Assert.NotNull(frame);
+
+            // The chart must actually draw: the accent line leaves its colour inside the chart.
+            var chart = Find<OverviewView>(window, "OverviewView").GetVisualDescendants().OfType<NetWorthChart>().Single();
+            var origin = chart.TranslatePoint(new Point(0, 0), window);
+            Assert.NotNull(origin);
+            var pixels = CountPixels(frame, new Rect(origin.Value, chart.Bounds.Size), AccentColor());
+            Assert.True(pixels > 20, $"only {pixels} accent-coloured pixels inside the chart at {width}x{height}");
         }
         finally
         {
@@ -217,7 +232,13 @@ public class OverviewWindowTests
             Assert.False(model.IsTableVisible);
             Assert.NotEmpty(model.Months);
 
-            model.ToggleTable();
+            // A real click on the button, not the view model's own method.
+            var button = overview.GetVisualDescendants().OfType<Button>().Single(item => Equals(item.Content, model.TableButtonText));
+            var center = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window);
+            Assert.NotNull(center);
+            window.MouseMove(center.Value, RawInputModifiers.None);
+            window.MouseDown(center.Value, MouseButton.Left, RawInputModifiers.None);
+            window.MouseUp(center.Value, MouseButton.Left, RawInputModifiers.None);
             Dispatcher.UIThread.RunJobs();
 
             Assert.True(model.IsTableVisible);
@@ -243,6 +264,40 @@ public class OverviewWindowTests
         var typeface = new Typeface(block.FontFamily, block.FontStyle, block.FontWeight, block.FontStretch);
         var text = new FormattedText(block.Text!, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface, block.FontSize, Brushes.Black);
         return text.Width;
+    }
+
+    private static Color AccentColor()
+    {
+        Assert.True(Application.Current!.TryGetResource("Accent", ThemeVariant.Dark, out var value));
+        return ((ISolidColorBrush)value!).Color;
+    }
+
+    // The number of pixels inside the area (in dip, scaled to the frame) that carry the colour.
+    private static int CountPixels(Bitmap frame, Rect area, Color color)
+    {
+        using var copy = new WriteableBitmap(frame.PixelSize, frame.Dpi, PixelFormat.Bgra8888, AlphaFormat.Premul);
+        using var locked = copy.Lock();
+        frame.CopyPixels(locked);
+        var bytes = new byte[locked.RowBytes * locked.Size.Height];
+        Marshal.Copy(locked.Address, bytes, 0, bytes.Length);
+        var scale = frame.Dpi.X / 96.0;
+        var count = 0;
+        for (var y = (int)(area.Y * scale); y < Math.Min((int)Math.Ceiling(area.Bottom * scale), locked.Size.Height); y++)
+        {
+            for (var x = (int)(area.X * scale); x < Math.Min((int)Math.Ceiling(area.Right * scale), locked.Size.Width); x++)
+            {
+                var offset = (y * locked.RowBytes) + (x * 4);
+                if (bytes[offset + 3] > 200
+                    && Math.Abs(bytes[offset + 2] - color.R) <= 3
+                    && Math.Abs(bytes[offset + 1] - color.G) <= 3
+                    && Math.Abs(bytes[offset] - color.B) <= 3)
+                {
+                    count++;
+                }
+            }
+        }
+
+        return count;
     }
 
     private static (Vault Vault, VaultSession Session) OpenWithData(TempFolder temp)
