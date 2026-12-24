@@ -26,7 +26,7 @@
         </Border>
 
         <Grid x:Name="ChartsAndAccounts" ColumnDefinitions="3*,2*" ColumnSpacing="12" RowSpacing="12">
-          <!-- The chart, with its table behind a button (R15: a table next to each chart). -->
+          <!-- The chart, with its table behind a button. -->
           <Border x:Name="ChartPanel" Grid.Column="0"
                   Background="{StaticResource Surface}"
                   BorderBrush="{StaticResource Line}"

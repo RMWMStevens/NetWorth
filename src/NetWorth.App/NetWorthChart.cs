@@ -11,7 +11,7 @@ namespace NetWorth.App;
 
 /// <summary>
 /// The net worth per month as an area chart over a zero line. The same numbers sit in the table
-/// next to it (R15), so the chart draws no text a screen reader must read. The colours come from
+/// next to it, so the chart draws no text a screen reader must read. The colours come from
 /// the app's resources, whose contrast ColorTests proves.
 /// </summary>
 public sealed class NetWorthChart : Control
