@@ -23,7 +23,7 @@ public static class ImportKey
             string key;
             if (row.TransactionId is { Length: > 0 } id)
             {
-                key = "T:" + id;
+                key = OfTransactionId(id);
             }
             else if (row.Volgnr is { Length: > 0 } volgnr)
             {
@@ -42,6 +42,9 @@ public static class ImportKey
 
         return keyed;
     }
+
+    /// <summary>The dedup key of a row that has a transaction id.</summary>
+    public static string OfTransactionId(string id) => "T:" + id;
 
     /// <summary>The hash of what every level saves: the dates, the amount and the balance after.</summary>
     public static string SavedFieldsHashOf(ImportRow row) => HashOf(

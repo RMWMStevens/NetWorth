@@ -183,7 +183,7 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
             {
                 if (newLevel == AccountLevel.BalancesOnly)
                 {
-                    KeepMonthlyBalances(session, account.Id);
+                    KeepMonthlyBalances(session, account);
                     session.DeleteTransactions(account.Id);
                 }
                 else
@@ -281,13 +281,13 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
 
     // One balance per month before the payments go: the balance after the last row of that month
     // that has one, so a month whose last row has no balance keeps its balance.
-    private static void KeepMonthlyBalances(VaultSession session, long accountId)
+    private static void KeepMonthlyBalances(VaultSession session, Account account)
     {
-        foreach (var row in MonthlyBalanceRows.LastWithBalancePerMonth(session.ListBalanceRows(accountId)))
+        foreach (var row in MonthlyBalanceRows.LastWithBalancePerMonth(session.ListBalanceRows(account)))
         {
             session.SetMonthlyBalance(new MonthlyBalance
             {
-                AccountId = accountId,
+                AccountId = account.Id,
                 Month = BalanceSeries.MonthOf(row.Date),
                 BalanceDate = row.Date,
                 BalanceCents = row.BalanceAfterCents!.Value,

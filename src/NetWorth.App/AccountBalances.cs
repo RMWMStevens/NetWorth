@@ -13,7 +13,7 @@ internal static class AccountBalances
     /// </summary>
     public static (List<MonthBalance> Balances, DateOnly? DataUpTo) Of(VaultSession session, Account account)
     {
-        var rows = session.ListBalanceRows(account.Id);
+        var rows = session.ListBalanceRows(account);
         var monthly = session.ListMonthlyBalances(account.Id);
         var byMonth = new Dictionary<string, (DateOnly Date, long Cents)>();
         foreach (var row in MonthlyBalanceRows.LastWithBalancePerMonth(rows))

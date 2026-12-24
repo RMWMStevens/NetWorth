@@ -12,13 +12,3 @@ public static class BankCsv
             : new BankFile(Bank.Rabobank, RabobankCsvReader.Parse(bytes));
     }
 }
-
-/// <summary>The rows of one file and the bank that made it.</summary>
-public sealed record BankFile(Bank Bank, IReadOnlyList<ImportRow> Rows);
-
-/// <summary>The banks the app reads. The numbers are stored with the account.</summary>
-public enum Bank
-{
-    Rabobank = 0,
-    TradeRepublic = 1,
-}

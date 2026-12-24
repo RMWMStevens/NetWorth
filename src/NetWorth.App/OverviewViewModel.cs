@@ -227,25 +227,20 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
                 continue;
             }
 
-            long? last = null;
+            var last = 0L;
             var items = row.GroupBy(value => value.Kind).ToList();
             foreach (var item in items)
             {
                 var carried = BalanceSeries.CarryForward(HandValues.PerMonth(item), firstMonth, currentMonth);
                 series.Add(new AccountSeries(carried, share));
-                if (carried.Count > 0)
-                {
-                    last = (last ?? 0) + carried[^1].BalanceCents;
-                }
+                last += carried[^1].BalanceCents;
             }
 
             rows.Add(new OverviewAccountRow(
                 items.Count > 1 ? Texts.HouseMinusMortgage : HandValueNames.Of(Texts, items[0].Key),
                 row.Key.Owner.NameIn(Texts),
                 row.Max(value => value.Date).ToString("dd-MM-yyyy", CultureInfo.InvariantCulture),
-                last is { } cents
-                    ? AmountText.Euros((long)Math.Round(share * cents, MidpointRounding.AwayFromZero), withCents: true)
-                    : "-"));
+                AmountText.Euros((long)Math.Round(share * last, MidpointRounding.AwayFromZero), withCents: true)));
             HasAccounts = true;
         }
 

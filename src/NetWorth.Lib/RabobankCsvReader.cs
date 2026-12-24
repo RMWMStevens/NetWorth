@@ -32,9 +32,6 @@ public static class RabobankCsvReader
         ("Omschrijving-3", "Description-3", false),
     ];
 
-    /// <summary>Reads a file that stays untouched: it opens read only.</summary>
-    public static IReadOnlyList<ImportRow> Read(string path) => Parse(File.ReadAllBytes(path));
-
     public static IReadOnlyList<ImportRow> Parse(byte[] bytes)
     {
         var table = CsvParser.Parse(Decode(bytes));

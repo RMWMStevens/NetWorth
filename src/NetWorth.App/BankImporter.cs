@@ -28,8 +28,9 @@ internal sealed class BankImporter
     /// </summary>
     public static Account? HolderOf(VaultSession session, IReadOnlyList<ImportRow> rows, string currency)
     {
-        var keys = rows.Where(row => row.TransactionId is not null)
-            .Select(row => ImportKey.Assign([row], AccountLevel.Everything)[0].DedupKey)
+        var keys = rows.Select(row => row.TransactionId)
+            .OfType<string>()
+            .Select(ImportKey.OfTransactionId)
             .ToList();
         return session.ListAccounts().FirstOrDefault(account =>
             account.Bank == Bank.TradeRepublic && account.Currency == currency
@@ -135,7 +136,7 @@ internal sealed class BankImporter
                 continue;
             }
 
-            accountReport.BalanceGaps = BalanceCheck.FindGaps(session.ListBalanceRows(account.Id));
+            accountReport.BalanceGaps = BalanceCheck.FindGaps(session.ListBalanceRows(account));
         }
 
         return report;
@@ -146,13 +147,14 @@ internal sealed class BankImporter
     // The account that holds the file's rows, else the one of the picked person, else a new one.
     private static Account TradeRepublicAccount(VaultSession session, IReadOnlyList<ImportRow> rows, string currency, NewAccountChoice choice)
     {
-        var accounts = session.ListAccounts().Where(account => account.Bank == Bank.TradeRepublic && account.Currency == currency).ToList();
         if (HolderOf(session, rows, currency) is { } holder)
         {
             return holder;
         }
 
-        if (accounts.FirstOrDefault(account => account.Owner == choice.Owner) is { } own)
+        var own = session.ListAccounts().FirstOrDefault(account =>
+            account.Bank == Bank.TradeRepublic && account.Currency == currency && account.Owner == choice.Owner);
+        if (own is not null)
         {
             return own;
         }

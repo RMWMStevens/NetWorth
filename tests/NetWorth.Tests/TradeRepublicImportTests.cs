@@ -54,7 +54,7 @@ public sealed class TradeRepublicImportTests : IDisposable
         Assert.True(first.SumsAllRows);
         var account = Assert.Single(_session.ListAccounts());
         Assert.Equal((TradeRepublicCsvReader.AccountName, Bank.TradeRepublic), (account.Iban, account.Bank));
-        Assert.Equal(23_294, _session.ListBalanceRows(account.Id)[^1].BalanceAfterCents);
+        Assert.Equal(23_294, _session.ListBalanceRows(account)[^1].BalanceAfterCents);
     }
 
     [Fact]
@@ -64,7 +64,7 @@ public sealed class TradeRepublicImportTests : IDisposable
         Import(File("both.csv", Deposit(1, January), Deposit(2, February, "50.00")));
 
         var account = Assert.Single(_session.ListAccounts());
-        Assert.Equal([10_000L, 15_000L], _session.ListBalanceRows(account.Id).Select(row => row.BalanceAfterCents!.Value));
+        Assert.Equal([10_000L, 15_000L], _session.ListBalanceRows(account).Select(row => row.BalanceAfterCents!.Value));
     }
 
     [Fact]
@@ -112,7 +112,7 @@ public sealed class TradeRepublicImportTests : IDisposable
     }
 
     [Fact]
-    public void TransferIban_IsOneOfTheHouseholdsAccounts()
+    public void Save_ATypedTransferIban_IsOneOfTheHouseholdsAccounts()
     {
         Import(File("mine.csv", Deposit(1, January)));
         var model = new HouseholdViewModel(() => _session, () => _texts);
@@ -150,6 +150,25 @@ public sealed class TradeRepublicImportTests : IDisposable
         Assert.Contains(_texts.TradeRepublicIbanNote, model.Report, StringComparison.Ordinal);
         model.UseFiles([path]);
         Assert.False(Assert.Single(model.Accounts).IsNew);
+    }
+
+    [Fact]
+    public void Preview_TwoFilesOfOneNewOwner_AsksTheLevelOnce()
+    {
+        var model = new ImportViewModel(() => _session, () => _texts);
+        model.UseFiles([File("2025.csv", Deposit(1, January)), File("2026.csv", Deposit(2, February))]);
+        Assert.Equal([true, false], model.Accounts.Select(preview => preview.AsksLevel));
+
+        model.Accounts[1].OwnerIndex = (int)AccountOwner.Partner;
+        Assert.Equal([true, true], model.Accounts.Select(preview => preview.AsksLevel));
+
+        model.Accounts[1].OwnerIndex = (int)AccountOwner.Me;
+        model.Accounts[0].LevelIndex = (int)AccountLevel.BalancesOnly;
+        model.Import();
+
+        var account = Assert.Single(_session.ListAccounts());
+        Assert.Equal(AccountLevel.BalancesOnly, account.Level);
+        Assert.Empty(_session.ListTransactions(account.Id));
     }
 
     [Fact]

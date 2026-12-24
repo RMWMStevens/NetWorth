@@ -112,7 +112,8 @@ public sealed class ValuesViewModel : INotifyPropertyChanged
 
     public bool HasMessage => _message is not null;
 
-    public IReadOnlyList<string> YearNames => _years.Select(year => year.ToString(CultureInfo.InvariantCulture)).ToList();
+    // Replaced only when the years change: a new list while the box handles a pick drops the pick.
+    public IReadOnlyList<string> YearNames { get; private set; } = [];
 
     public int YearIndex
     {
@@ -219,7 +220,6 @@ public sealed class ValuesViewModel : INotifyPropertyChanged
         Changed(nameof(HasNoRows));
         Changed(nameof(Error));
         Changed(nameof(HasError));
-        Changed(nameof(YearNames));
         Changed(nameof(YearIndex));
         Changed(nameof(JanuaryTitle));
         Changed(nameof(JanuaryRows));
@@ -268,16 +268,25 @@ public sealed class ValuesViewModel : INotifyPropertyChanged
             .ToList();
         var investments = values.Where(value => value.Kind == HandValueKind.Investments).ToList();
 
-        // The years with something on 1 January: from the year after the oldest balance or value.
+        // The years with something on 1 January: from the year after the oldest balance or value,
+        // and the value's own year when it is dated on that day.
         var oldest = accounts.Where(account => account.Data.Balances.Count > 0)
-            .Select(account => BalanceSeries.DateOf(account.Data.Balances[0].Month).Year)
-            .Concat(investments.Select(value => value.Date.Year))
+            .Select(account => BalanceSeries.DateOf(account.Data.Balances[0].Month).Year + 1)
+            .Concat(investments.Select(value => value.Date is { Month: 1, Day: 1 } ? value.Date.Year : value.Date.Year + 1))
             .DefaultIfEmpty(Today.Year)
             .Min();
         var picked = _yearIndex >= 0 && _yearIndex < _years.Length ? _years[_yearIndex] : Today.Year;
-        var first = Math.Min(oldest + 1, Today.Year);
-        _years = Enumerable.Range(first, Today.Year - first + 1).Reverse().ToArray();
+        var first = Math.Min(oldest, Today.Year);
+        var years = Enumerable.Range(first, Today.Year - first + 1).Reverse().ToArray();
+        var changed = !years.SequenceEqual(_years);
+        _years = years;
         _yearIndex = Math.Max(0, Array.IndexOf(_years, picked));
+        if (changed)
+        {
+            YearNames = _years.Select(item => item.ToString(CultureInfo.InvariantCulture)).ToList();
+            Changed(nameof(YearNames));
+        }
+
         var year = _years[_yearIndex];
         var day = new DateOnly(year, 1, 1);
         var december = BalanceSeries.MonthOf(day.AddDays(-1));

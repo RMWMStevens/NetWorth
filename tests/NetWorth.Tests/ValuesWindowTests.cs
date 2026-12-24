@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -70,6 +71,39 @@ public class ValuesWindowTests
             Render();
             Assert.Equal((int)HandValueKind.Pension, kinds.SelectedIndex);
             Assert.Equal("Pensioen per jaar", kinds.SelectedItem);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+            session.Dispose();
+        }
+    }
+
+    [AvaloniaFact]
+    public void YearBox_AnotherYearPicked_ShowsTheBalancesOfThatYear()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        vault.Create(RecoveryKey.Generate());
+        var session = vault.OpenWithWindowsKey();
+        session.SetHandValue(new HandValue(HandValueKind.Investments, AccountOwner.Me, new DateOnly(2020, 5, 1), 100_000));
+        var window = new MainWindow(session, vault, Language.English, _ => { });
+        try
+        {
+            window.Show();
+            var main = (MainViewModel)window.DataContext!;
+            main.Selected = main.Screens.Single(item => item.Screen == Screen.Values);
+            Render();
+            var view = Find<ValuesView>(window, "ValuesView");
+            var model = (ValuesViewModel)view.DataContext!;
+            var years = Find<ComboBox>(view, "YearBox");
+
+            years.SelectedIndex = 1;
+            Render();
+
+            Assert.Equal(1, years.SelectedIndex);
+            Assert.EndsWith((DateTime.Today.Year - 1).ToString(CultureInfo.InvariantCulture), model.JanuaryTitle, StringComparison.Ordinal);
         }
         finally
         {

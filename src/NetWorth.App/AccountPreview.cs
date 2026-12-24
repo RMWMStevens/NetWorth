@@ -14,6 +14,7 @@ public sealed class AccountPreview : INotifyPropertyChanged
     private readonly Func<Texts> _texts;
     private int _ownerIndex;
     private int _levelIndex;
+    private bool _levelAskedAbove;
 
     public AccountPreview(AccountKey account, Func<Texts> texts)
     {
@@ -36,7 +37,18 @@ public sealed class AccountPreview : INotifyPropertyChanged
     /// <summary>Who has a Trade Republic account already; its level is kept.</summary>
     public IReadOnlySet<AccountOwner> OwnersWithAccount { get; init; } = new HashSet<AccountOwner>();
 
-    public bool AsksLevel => IsNew && !OwnersWithAccount.Contains(Owner);
+    public bool AsksLevel => IsNew && !LevelAskedAbove && !OwnersWithAccount.Contains(Owner);
+
+    /// <summary>Whether an earlier file of the pick asks the level of this owner's new Trade Republic account.</summary>
+    public bool LevelAskedAbove
+    {
+        get => _levelAskedAbove;
+        set
+        {
+            _levelAskedAbove = value;
+            Changed(nameof(AsksLevel));
+        }
+    }
 
     public string NewAccountText => OwnersWithAccount.Count > 0 ? Texts.TradeRepublicWhose : Texts.NewAccount;
 

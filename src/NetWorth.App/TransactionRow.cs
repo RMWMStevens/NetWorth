@@ -14,7 +14,8 @@ public sealed record TransactionRow(
     string Amount,
     DateOnly BookingDate,
     PaymentFields Fields,
-    Category? CurrentCategory)
+    Category? CurrentCategory,
+    bool HasSavedCategory)
 {
     /// <summary>The name a screen reader announces for the row: date, payee, category and amount.</summary>
     public string AutomationName => $"{Date}, {Payee}, {Category}, {Amount}";

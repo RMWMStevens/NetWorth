@@ -157,7 +157,7 @@ public sealed class VaultSessionTests : IDisposable
         session.AddTransaction(new Transaction { AccountId = account.Id, DedupKey = "V:1", ContentHash = "abc", BookingDate = new DateOnly(2026, 1, 2), AmountCents = 100000, BalanceAfterCents = 100000, Volgnr = "1" });
         session.AddTransaction(new Transaction { AccountId = account.Id, DedupKey = "V:2", ContentHash = "def", BookingDate = new DateOnly(2026, 1, 5), AmountCents = -4217 });
 
-        var rows = session.ListBalanceRows(account.Id);
+        var rows = session.ListBalanceRows(account);
 
         Assert.Equal(2, rows.Count);
         Assert.Equal(new DateOnly(2026, 1, 2), rows[0].Date);

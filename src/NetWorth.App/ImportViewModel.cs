@@ -125,6 +125,18 @@ public sealed class ImportViewModel : INotifyPropertyChanged
             _paths = paths;
             FileNames = names;
             Accounts = previews.Values.ToList();
+            foreach (var preview in Accounts)
+            {
+                preview.PropertyChanged += (_, changed) =>
+                {
+                    if (changed.PropertyName == nameof(AccountPreview.OwnerIndex))
+                    {
+                        AskEachLevelOnce();
+                    }
+                };
+            }
+
+            AskEachLevelOnce();
             Changed(nameof(FileNames));
             Changed(nameof(Accounts));
             Changed(nameof(CanImport));
@@ -157,7 +169,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
             try
             {
                 var tradeRepublic = Accounts.FirstOrDefault(preview => preview.TradeRepublicPath == path);
-                reports.Add(_importer.ImportFile(session, path, choices, tradeRepublic is null ? null : ChoiceOf(tradeRepublic)));
+                reports.Add(_importer.ImportFile(session, path, choices, tradeRepublic is null ? null : TradeRepublicChoiceOf(tradeRepublic)));
             }
             catch (Exception error)
             {
@@ -213,6 +225,20 @@ public sealed class ImportViewModel : INotifyPropertyChanged
     }
 
     private static NewAccountChoice ChoiceOf(AccountPreview preview) => new(preview.Owner, preview.Level);
+
+    // Files without shared rows go to one account per owner, so its level is the one its first file
+    // asked. That file may fail, and then a later one makes the account.
+    private NewAccountChoice TradeRepublicChoiceOf(AccountPreview preview) =>
+        ChoiceOf(Accounts.FirstOrDefault(other => other.TradeRepublicPath is not null && other.IsNew && other.Owner == preview.Owner) ?? preview);
+
+    private void AskEachLevelOnce()
+    {
+        var asked = new HashSet<AccountOwner>();
+        foreach (var preview in Accounts.Where(preview => preview.IsNew && preview.TradeRepublicPath is not null))
+        {
+            preview.LevelAskedAbove = !asked.Add(preview.Owner);
+        }
+    }
 
     // A file that holds rows of an account asks nothing. Otherwise the owner is asked, starting at
     // the person who has a Trade Republic account already.

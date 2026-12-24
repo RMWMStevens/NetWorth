@@ -152,16 +152,8 @@ public sealed class VaultSession : IDisposable
     /// The date and balance of every payment of an account, for the month balances of the overview.
     /// Trade Republic gives no balance, so there it is the sum of the rows.
     /// </summary>
-    public IReadOnlyList<BalanceRow> ListBalanceRows(long accountId) =>
-        BankOf(accountId) == Bank.TradeRepublic ? RunningBalances.Of(ListStoredBalanceRows(accountId)) : ListStoredBalanceRows(accountId);
-
-    private Bank BankOf(long accountId)
-    {
-        using var command = _connection.CreateCommand();
-        command.CommandText = "SELECT Bank FROM Accounts WHERE Id = $accountId";
-        command.Parameters.AddWithValue("$accountId", accountId);
-        return (Bank)Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture);
-    }
+    public IReadOnlyList<BalanceRow> ListBalanceRows(Account account) =>
+        account.Bank == Bank.TradeRepublic ? RunningBalances.Of(ListStoredBalanceRows(account.Id)) : ListStoredBalanceRows(account.Id);
 
     private List<BalanceRow> ListStoredBalanceRows(long accountId)
     {

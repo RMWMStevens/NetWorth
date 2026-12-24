@@ -101,7 +101,7 @@ public static class TradeRepublicCsvReader
     private static Category? FixedCategoryOf(string category, string type) => type switch
     {
         "DIVIDEND" or "INTEREST_PAYMENT" or "BENEFITS_SAVEBACK" => Category.Income,
-        "BUY" or "SELL" or "PRIVATE_MARKET_BUY" or "CUSTOMER_INPAYMENT" or "FINAL_MATURITY" or "LIQUIDATION_PROCEEDS" => Category.OwnTransfer,
+        "PRIVATE_MARKET_BUY" or "CUSTOMER_INPAYMENT" or "FINAL_MATURITY" or "LIQUIDATION_PROCEEDS" => Category.OwnTransfer,
         _ => category is "TRADING" or "CORPORATE_ACTION" ? Category.OwnTransfer : null,
     };
 

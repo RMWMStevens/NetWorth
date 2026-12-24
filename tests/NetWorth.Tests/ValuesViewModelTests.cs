@@ -118,7 +118,39 @@ public sealed class ValuesViewModelTests : IDisposable
     }
 
     [Fact]
-    public void ThePersonFilter_TakesTheShareOfAJointValue()
+    public void Refresh_InvestmentsDatedOneJanuary_OffersThatYear()
+    {
+        var model = NewModel();
+
+        Type(model, HandValueKind.Investments, AccountOwner.Me, "1-1-2025", "1.000");
+
+        Assert.Equal(["2026", "2025"], model.YearNames);
+    }
+
+    [Fact]
+    public void Refresh_WithAPersonOrAnAccountPicked_FiltersTheBalancesOnJanuary()
+    {
+        var mine = _session.AddAccount(1);
+        Balance(mine, new DateOnly(2025, 12, 20), 100_000);
+        var joint = _session.AddAccount(2, AccountOwner.Both);
+        Balance(joint, new DateOnly(2025, 12, 20), 200_000);
+        var model = NewModel();
+        Type(model, HandValueKind.Investments, AccountOwner.Both, "31-12-2025", "1.000");
+        _filters.Refresh();
+
+        _filters.PersonIndex = (int)PersonFilter.Me;
+
+        Assert.Equal(["€ 1.000,00", "€ 1.000,00", "€ 500,00"], model.JanuaryRows.Select(row => row.Balance));
+        Assert.Equal("€ 2.500,00", model.JanuaryTotal);
+
+        _filters.AccountIndex = 2;
+
+        Assert.Equal(FakeData.Account(2), Assert.Single(model.JanuaryRows).Name);
+        Assert.Equal("€ 1.000,00", model.JanuaryTotal);
+    }
+
+    [Fact]
+    public void Refresh_WithOnePersonPicked_TakesTheShareOfAJointValue()
     {
         var model = NewModel();
         Type(model, HandValueKind.Mortgage, AccountOwner.Both, "1-1-2026", "250.000");
