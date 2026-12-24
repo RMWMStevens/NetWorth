@@ -88,13 +88,14 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
             var (balances, dataUpTo) = BalancesOf(session!, account);
             var carried = BalanceSeries.CarryForward(balances, firstMonth, currentMonth);
             series.Add(new AccountSeries(carried, share));
+            var balance = carried.Count > 0
+                ? AmountText.Euros((long)Math.Round(share * carried[^1].BalanceCents, MidpointRounding.AwayFromZero), withCents: true)
+                : "-";
             rows.Add(new OverviewAccountRow(
                 account.Iban,
-                account.Owner,
+                OwnerNames.Of(account.Owner, Texts),
                 dataUpTo?.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture) ?? "-",
-                carried.Count > 0 ? carried[^1].BalanceCents : null,
-                share,
-                () => Texts));
+                balance));
         }
 
         // One total over the whole reach; the chart and its table take the tail the period asks for.

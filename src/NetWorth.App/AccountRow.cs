@@ -20,17 +20,9 @@ public sealed class AccountRow
 
     public string DisplayLine => $"{Account.Iban} ({Account.Currency}), {OwnerName}, {LevelName}";
 
-    public string OwnerName => NameOf(Account.Owner);
+    public string OwnerName => OwnerNames.Of(Account.Owner, _texts());
 
     public string LevelName => NameOf(Account.Level);
-
-    private string NameOf(AccountOwner owner) => owner switch
-    {
-        AccountOwner.Me => _texts().OwnerMe,
-        AccountOwner.Partner => _texts().OwnerPartner,
-        AccountOwner.Both => _texts().OwnerBoth,
-        _ => throw new ArgumentOutOfRangeException(nameof(owner), owner, "An owner without a name."),
-    };
 
     private string NameOf(AccountLevel level) => level switch
     {
