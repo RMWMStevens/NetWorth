@@ -28,6 +28,9 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
     private TransactionRow? _selected;
     private int _categoryIndex = -1;
     private string? _error;
+    // True while Error holds a failure of the preview count, so a new preview can clear that error
+    // without touching a save error.
+    private bool _errorFromCount;
     private string? _readError;
     private string? _note;
     private string? _previewText;
@@ -206,6 +209,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
     public void Refresh()
     {
         Error = null;
+        _errorFromCount = false;
         Note = null;
         ReadError = null;
         try
@@ -315,6 +319,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         if (failed is not null)
         {
             Error = ErrorText.For(Texts, failed);
+            _errorFromCount = false;
         }
         else
         {
@@ -435,6 +440,15 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         CanOnlyThisOne = false;
         PreviewText = null;
         ShowOwnTransferNote = false;
+        // A new preview replaces an earlier failure of the count, also when this one skips the
+        // count. A save error is never cleared here: Report sets that error and then re-selects
+        // the row, and the Selected setter runs this method again.
+        if (_errorFromCount)
+        {
+            Error = null;
+            _errorFromCount = false;
+        }
+
         if (row is null)
         {
             return;
@@ -467,6 +481,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
             // A damaged data page must not stop the app: the count reads every account, also ones
             // outside the filter. The panel shows the error and the save buttons stay reachable.
             Error = ErrorText.For(Texts, error);
+            _errorFromCount = true;
             CanAlways = false;
         }
     }

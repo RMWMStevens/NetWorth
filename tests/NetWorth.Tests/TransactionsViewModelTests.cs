@@ -411,6 +411,74 @@ public sealed class TransactionsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void UpdatePreview_AfterAFailedCount_ClearsTheErrorWhenTheNextCountSucceeds()
+    {
+        ImportTwoAccounts();
+        var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
+        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000001");
+        model.CategoryIndex = PickerIndex(model, _texts.CategoryGroceries);
+
+        // The database breaks; the count reads every account and fails.
+        var vault = new Vault(_temp.PathTo("data"), _protector);
+        _session = DamagedDatabase.ReopenWithTableDamaged(vault, Session, _temp.PathTo("data/networth.db"), "Transactions");
+        model.CategoryIndex = PickerIndex(model, _texts.CategoryTransport);
+        Assert.True(model.HasError);
+
+        // A healthy database answers the next count, so the old error goes with the fresh preview.
+        var healthy = new Vault(_temp.PathTo("healthy"), _protector);
+        healthy.Create(RecoveryKey.Generate());
+        _session.Dispose();
+        _session = healthy.OpenWithWindowsKey();
+        var path = _temp.PathTo("healthy.csv");
+        File.Copy(TestFiles.PathOf("rabobank-two-accounts.csv"), path);
+        var choices = new Dictionary<AccountKey, NewAccountChoice>
+        {
+            [new AccountKey("NL00TEST0000000001", "EUR")] = new(AccountOwner.Me, AccountLevel.Everything),
+            [new AccountKey("NL00TEST0000000002", "EUR")] = new(AccountOwner.Me, AccountLevel.Everything),
+        };
+        new RabobankImporter().ImportFile(Session, path, choices);
+
+        model.CategoryIndex = PickerIndex(model, _texts.CategoryHousing);
+
+        Assert.False(model.HasError);
+        Assert.Null(model.Error);
+        Assert.True(model.CanAlways);
+        Assert.NotNull(model.PreviewText);
+    }
+
+    [Fact]
+    public void UpdatePreview_AfterAFailedCount_ClearsTheErrorWhenTheNextRowHasNoRuleKey()
+    {
+        // The shop row without its counterparty IBAN, name and description: no rule can key on it.
+        var lines = File.ReadAllLines(TestFiles.PathOf("rabobank.csv"));
+        lines[2] = lines[2].Replace("\"NL00TEST0000000003\"", "\"\"", StringComparison.Ordinal)
+            .Replace("\"Supermarkt Voorbeeld\"", "\"\"", StringComparison.Ordinal)
+            .Replace("\"Boodschappen\"", "\"\"", StringComparison.Ordinal);
+        var path = _temp.PathTo("rabobank-no-key.csv");
+        File.WriteAllLines(path, lines);
+        new RabobankImporter().ImportFile(Session, path, new Dictionary<AccountKey, NewAccountChoice>());
+        var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
+        model.Selected = model.Rows.First(row => row.Payee == "Werkgever Voorbeeld BV");
+        model.CategoryIndex = PickerIndex(model, _texts.CategoryGroceries);
+
+        // The database breaks; the count fails.
+        var vault = new Vault(_temp.PathTo("data"), _protector);
+        _session = DamagedDatabase.ReopenWithTableDamaged(vault, Session, _temp.PathTo("data/networth.db"), "Transactions");
+        model.CategoryIndex = PickerIndex(model, _texts.CategoryTransport);
+        Assert.True(model.HasError);
+
+        // The next row holds nothing a rule can key on, so the preview skips the count: the old
+        // error goes, and no count or Always button pretends otherwise.
+        model.Selected = model.Rows.First(row => row.Date == "05-01-2026");
+        model.CategoryIndex = PickerIndex(model, _texts.CategoryHousing);
+
+        Assert.False(model.HasError);
+        Assert.Null(model.Error);
+        Assert.False(model.CanAlways);
+        Assert.Null(model.PreviewText);
+    }
+
+    [Fact]
     public void CategoryPick_WithoutANewRead_RefiltersTheRowsAlreadyRead()
     {
         ImportTwoAccounts();
