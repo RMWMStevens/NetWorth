@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Globalization;
 using NetWorth.DAL;
 using NetWorth.Lib;
 
@@ -232,15 +231,12 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
     // that has one, so a month whose last row has no balance keeps its balance.
     private static void KeepMonthlyBalances(VaultSession session, long accountId)
     {
-        var rows = session.ListTransactions(accountId)
-            .Select(row => new BalanceRow(row.BookingDate, row.AmountCents, row.BalanceAfterCents, BalanceRow.SequenceOf(row.Volgnr), row.Id))
-            .ToList();
-        foreach (var row in MonthlyBalanceRows.LastWithBalancePerMonth(rows))
+        foreach (var row in MonthlyBalanceRows.LastWithBalancePerMonth(session.ListBalanceRows(accountId)))
         {
             session.SetMonthlyBalance(new MonthlyBalance
             {
                 AccountId = accountId,
-                Month = row.Date.ToString("yyyy-MM", CultureInfo.InvariantCulture),
+                Month = BalanceSeries.MonthOf(row.Date),
                 BalanceDate = row.Date,
                 BalanceCents = row.BalanceAfterCents!.Value,
             });

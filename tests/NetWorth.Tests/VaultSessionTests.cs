@@ -147,6 +147,29 @@ public sealed class VaultSessionTests : IDisposable
     }
 
     [Fact]
+    public void ListBalanceRows_WithPayments_ReadsDateAmountAndBalance()
+    {
+        var vault = NewVault();
+        vault.Create(RecoveryKey.Generate());
+        using var session = vault.OpenWithWindowsKey();
+        var account = new Account { Iban = "NL00TEST0000000001", Currency = "EUR" };
+        session.AddAccount(account);
+        session.AddTransaction(new Transaction { AccountId = account.Id, DedupKey = "V:1", ContentHash = "abc", BookingDate = new DateOnly(2026, 1, 2), AmountCents = 100000, BalanceAfterCents = 100000, Volgnr = "1" });
+        session.AddTransaction(new Transaction { AccountId = account.Id, DedupKey = "V:2", ContentHash = "def", BookingDate = new DateOnly(2026, 1, 5), AmountCents = -4217 });
+
+        var rows = session.ListBalanceRows(account.Id);
+
+        Assert.Equal(2, rows.Count);
+        Assert.Equal(new DateOnly(2026, 1, 2), rows[0].Date);
+        Assert.Equal(100000, rows[0].AmountCents);
+        Assert.Equal(100000, rows[0].BalanceAfterCents);
+        Assert.Equal(1L, rows[0].Sequence);
+        Assert.Equal(new DateOnly(2026, 1, 5), rows[1].Date);
+        Assert.Null(rows[1].BalanceAfterCents);
+        Assert.Null(rows[1].Sequence);
+    }
+
+    [Fact]
     public void ClearHiddenDetailsAndDeleteTransactions_TouchOnlyTheChosenAccount()
     {
         var vault = NewVault();

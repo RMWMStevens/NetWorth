@@ -48,7 +48,7 @@ public class App : Application
                 var choice = ChooseStart(vault, texts);
                 if (choice.Window == StartWindow.Main)
                 {
-                    ShowMain(desktop, new MainWindow(choice.Session!, vault, language));
+                    ShowMain(desktop, new MainWindow(choice.Session!, vault, language, LanguageFile.Write));
                 }
                 else
                 {
@@ -62,7 +62,7 @@ public class App : Application
                     window.Closed += (_, _) =>
                     {
                         if (window.Session is { } opened)
-                            ShowMain(desktop, new MainWindow(opened, vault, language));
+                            ShowMain(desktop, new MainWindow(opened, vault, language, LanguageFile.Write));
                         else
                             desktop.Shutdown();
                     };

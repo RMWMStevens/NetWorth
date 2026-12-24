@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace NetWorth.Lib;
 
 /// <summary>
@@ -12,7 +10,7 @@ public static class MonthlyBalanceRows
     /// <summary>Per month, the last row with a balance, ordered by date, then sequence, then insertion.</summary>
     public static IReadOnlyList<BalanceRow> LastWithBalancePerMonth(IReadOnlyList<BalanceRow> rows) =>
         rows.Where(row => row.BalanceAfterCents is not null)
-            .GroupBy(row => row.Date.ToString("yyyy-MM", CultureInfo.InvariantCulture))
+            .GroupBy(row => BalanceSeries.MonthOf(row.Date))
             .Select(month => month.OrderBy(row => row.Date).ThenBy(row => row.Sequence ?? long.MaxValue).ThenBy(row => row.Id).Last())
             .ToList();
 }

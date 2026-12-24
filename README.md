@@ -4,7 +4,7 @@
 
 A desktop app that shows the bank and investment accounts of a household in one place: what is there, where it goes and what changes. It runs on your own PC, in Dutch or English, and opens no network connection.
 
-The window with its navigation and the language switch is there. The Import screen reads Rabobank CSV exports (a Dutch or English header, UTF-8 or Windows-1252, several accounts in one file) into the database, skipping rows that are already there and reporting where the balance does not add up. The Household screen sets the owner of each account and what the household sees of it; a stricter level deletes what it hides from the rows already saved. The other screens are still empty. The data lives in an encrypted database on this PC, and the Data menu makes and restores backups.
+The window with its navigation, the language switch and the filter bar is there. The Overview screen shows the net worth now and against 12 months ago, the net worth per month as a chart with the same numbers in a table, and the accounts with their balances; the filters choose the person, the account and the period, and a joint account counts for half when one person is picked. The Import screen reads Rabobank CSV exports (a Dutch or English header, UTF-8 or Windows-1252, several accounts in one file) into the database, skipping rows that are already there and reporting where the balance does not add up. The Household screen sets the owner of each account and what the household sees of it; a stricter level deletes what it hides from the rows already saved. The other screens are still empty. The data lives in an encrypted database on this PC, and the Data menu makes and restores backups.
 
 ## Run it
 

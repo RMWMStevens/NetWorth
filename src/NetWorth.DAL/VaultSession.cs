@@ -145,6 +145,27 @@ public sealed class VaultSession : IDisposable
         return transactions;
     }
 
+    /// <summary>The date and balance of every payment of an account, for the month balances of the overview.</summary>
+    public IReadOnlyList<BalanceRow> ListBalanceRows(long accountId)
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = "SELECT BookingDate, AmountCents, BalanceAfterCents, Volgnr, Id FROM Transactions WHERE AccountId = $accountId ORDER BY Id";
+        command.Parameters.AddWithValue("$accountId", accountId);
+        using var reader = command.ExecuteReader();
+        var rows = new List<BalanceRow>();
+        while (reader.Read())
+        {
+            rows.Add(new BalanceRow(
+                DateOf(reader.GetString(0)),
+                reader.GetInt64(1),
+                reader.IsDBNull(2) ? null : reader.GetInt64(2),
+                reader.IsDBNull(3) ? null : BalanceRow.SequenceOf(reader.GetString(3)),
+                reader.GetInt64(4)));
+        }
+
+        return rows;
+    }
+
     /// <summary>Empties the fields that the level Amounts and categories hides.</summary>
     public void ClearHiddenDetails(long accountId)
     {

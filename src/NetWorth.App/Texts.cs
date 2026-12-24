@@ -70,7 +70,24 @@ public sealed record Texts(
     string LevelWiderNote,
     string LevelStricterNote,
     string NotARabobankCsv,
-    string MissingColumns)
+    string MissingColumns,
+    string NetWorth,
+    string In12Months,
+    string NetWorthPerMonth,
+    string ShowAsTable,
+    string Accounts,
+    string Of,
+    string DataUpTo,
+    string Balance,
+    string Person,
+    string Account,
+    string Period,
+    string AllAccounts,
+    string LastMonths,
+    string Month,
+    string JointCountsHalf,
+    string NoAccountsYet,
+    string HideTable)
 {
     private static readonly Texts English = new(
         Overview: "Overview",
@@ -136,7 +153,24 @@ public sealed record Texts(
         LevelWiderNote: "What this level shows comes back when you import the file again.",
         LevelStricterNote: "Save deletes what this level hides from the rows already saved. Older backups keep them.",
         NotARabobankCsv: "That file is not a Rabobank CSV export, or a row in it is unreadable. Nothing was imported.",
-        MissingColumns: "This file misses these standard columns: {0}.");
+        MissingColumns: "This file misses these standard columns: {0}.",
+        NetWorth: "Net worth",
+        In12Months: "In 12 months",
+        NetWorthPerMonth: "Net worth per month",
+        ShowAsTable: "Show as a table",
+        Accounts: "Accounts",
+        Of: "Of",
+        DataUpTo: "Data up to",
+        Balance: "Balance",
+        Person: "Person",
+        Account: "Account",
+        Period: "Period",
+        AllAccounts: "All accounts",
+        LastMonths: "Last {0} months",
+        Month: "Month",
+        JointCountsHalf: "Joint accounts count for half.",
+        NoAccountsYet: "There are no accounts yet. Import a bank file on the Import screen first.",
+        HideTable: "Hide the table");
 
     private static readonly Texts Dutch = new(
         Overview: "Overzicht",
@@ -202,7 +236,24 @@ public sealed record Texts(
         LevelWiderNote: "Wat dit niveau laat zien, komt terug als u het bestand opnieuw importeert.",
         LevelStricterNote: "Opslaan verwijdert wat dit niveau verbergt uit de al bewaarde rijen. Oudere back-ups bewaren ze.",
         NotARabobankCsv: "Dat bestand is geen Rabobank CSV-export, of een rij erin is onleesbaar. Er is niets geïmporteerd.",
-        MissingColumns: "In dit bestand ontbreken deze kolommen: {0}.");
+        MissingColumns: "In dit bestand ontbreken deze kolommen: {0}.",
+        NetWorth: "Vermogen",
+        In12Months: "In 12 maanden",
+        NetWorthPerMonth: "Vermogen per maand",
+        ShowAsTable: "Toon als tabel",
+        Accounts: "Rekeningen",
+        Of: "Van",
+        DataUpTo: "Bijgewerkt tot",
+        Balance: "Saldo",
+        Person: "Persoon",
+        Account: "Rekening",
+        Period: "Periode",
+        AllAccounts: "Alle rekeningen",
+        LastMonths: "Laatste {0} maanden",
+        Month: "Maand",
+        JointCountsHalf: "Gezamenlijke rekeningen tellen voor de helft.",
+        NoAccountsYet: "Er zijn nog geen rekeningen. Importeer eerst een bankbestand op het scherm Importeren.",
+        HideTable: "Verberg de tabel");
 
     public static Texts For(Language language) => language == Lib.Language.Dutch ? Dutch : English;
 }

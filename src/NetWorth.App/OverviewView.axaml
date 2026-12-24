@@ -1,0 +1,133 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:NetWorth.App"
+             x:Class="NetWorth.App.OverviewView"
+             x:DataType="local:OverviewViewModel">
+
+  <Panel>
+    <ScrollViewer IsVisible="{Binding HasAccounts}">
+      <StackPanel Spacing="12">
+        <!-- The strip: the net worth now and against 12 months ago. -->
+        <Border Background="{StaticResource Surface}"
+                BorderBrush="{StaticResource Line}"
+                BorderThickness="1"
+                CornerRadius="5"
+                Padding="16,12">
+          <StackPanel Orientation="Horizontal" Spacing="40">
+            <StackPanel Spacing="2">
+              <TextBlock Text="{Binding Texts.NetWorth}" Foreground="{StaticResource Muted}" />
+              <TextBlock Text="{Binding NetWorthText}" FontSize="24" FontWeight="Bold" />
+            </StackPanel>
+            <StackPanel Spacing="2">
+              <TextBlock Text="{Binding Texts.In12Months}" Foreground="{StaticResource Muted}" />
+              <TextBlock Text="{Binding In12MonthsText}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Bottom" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <Grid x:Name="ChartsAndAccounts" ColumnDefinitions="3*,2*" ColumnSpacing="12" RowSpacing="12">
+          <!-- The chart, with its table behind a button. -->
+          <Border x:Name="ChartPanel" Grid.Column="0"
+                  Background="{StaticResource Surface}"
+                  BorderBrush="{StaticResource Line}"
+                  BorderThickness="1"
+                  CornerRadius="5"
+                  Padding="16,12">
+            <StackPanel Spacing="8">
+              <TextBlock Text="{Binding Texts.NetWorthPerMonth}" FontSize="16" FontWeight="SemiBold" AutomationProperties.HeadingLevel="2" />
+              <local:NetWorthChart Points="{Binding Series}"
+                                   MinHeight="220"
+                                   AutomationProperties.Name="{Binding Texts.NetWorthPerMonth}" />
+              <Button Content="{Binding TableButtonText}"
+                      Click="ToggleTableClick"
+                      HorizontalAlignment="Left" />
+              <Border x:Name="MonthTable"
+                      IsVisible="{Binding IsTableVisible}"
+                      BorderBrush="{StaticResource Line}"
+                      BorderThickness="0,1,0,0"
+                      Padding="0,8,0,0">
+                <StackPanel>
+                  <Grid ColumnDefinitions="2*,*" MinHeight="30">
+                    <TextBlock Text="{Binding Texts.Month}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding Texts.Balance}"
+                               HorizontalAlignment="Right"
+                               VerticalAlignment="Center"
+                               Foreground="{StaticResource Muted}" />
+                  </Grid>
+                  <ItemsControl ItemsSource="{Binding Months}" AutomationProperties.Name="{Binding Texts.NetWorthPerMonth}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="local:MonthRow">
+                        <Grid ColumnDefinitions="2*,*" MinHeight="30">
+                          <TextBlock Text="{Binding Month}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Grid.Column="1"
+                                     Text="{Binding Amount}"
+                                     HorizontalAlignment="Right"
+                                     VerticalAlignment="Center" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </Border>
+
+          <!-- The accounts with their balances. On a narrow window the code-behind stacks this
+               panel under the chart. -->
+          <Border x:Name="AccountsPanel" Grid.Column="1"
+                  Background="{StaticResource Surface}"
+                  BorderBrush="{StaticResource Line}"
+                  BorderThickness="1"
+                  CornerRadius="5"
+                  Padding="16,12">
+            <StackPanel Spacing="8" Grid.IsSharedSizeScope="True">
+              <TextBlock Text="{Binding Texts.Accounts}" FontSize="16" FontWeight="SemiBold" AutomationProperties.HeadingLevel="2" />
+              <Grid MinHeight="30">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="4*" />
+                  <ColumnDefinition Width="2*" />
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="DataUpTo" />
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="Balance" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Texts.Account}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="1" Text="{Binding Texts.Of}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="2" Text="{Binding Texts.DataUpTo}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="3" Text="{Binding Texts.Balance}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource Muted}" />
+              </Grid>
+              <ItemsControl ItemsSource="{Binding Accounts}" AutomationProperties.Name="{Binding Texts.Accounts}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="local:OverviewAccountRow">
+                    <Grid MinHeight="30">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="4*" />
+                        <ColumnDefinition Width="2*" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="DataUpTo" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="Balance" />
+                      </Grid.ColumnDefinitions>
+                      <TextBlock Text="{Binding Iban}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Grid.Column="1" Text="{Binding OwnerName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Grid.Column="2" Text="{Binding DataUpTo}" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="3" Text="{Binding Balance}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </StackPanel>
+    </ScrollViewer>
+
+    <TextBlock Text="{Binding Error}"
+               IsVisible="{Binding HasError}"
+               TextWrapping="Wrap"
+               Foreground="{StaticResource Muted}"
+               AutomationProperties.LiveSetting="Polite" />
+
+    <TextBlock Text="{Binding Texts.NoAccountsYet}"
+               IsVisible="{Binding HasNoAccounts}"
+               TextWrapping="Wrap"
+               Foreground="{StaticResource Muted}" />
+  </Panel>
+</UserControl>

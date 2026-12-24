@@ -36,7 +36,7 @@ public class MainWindowTests
         Dispatcher.UIThread.RunJobs();
 
         var texts = TextsOf(window);
-        foreach (var expected in new[] { "Overzicht", "Uitgaven", "Vaste lasten", "Transacties", "Importeren", "Gezamenlijk", "Waarden, 1 januari", "Huishouden", "Taal", "Dit scherm komt in een latere versie." })
+        foreach (var expected in new[] { "Overzicht", "Uitgaven", "Vaste lasten", "Transacties", "Importeren", "Gezamenlijk", "Waarden, 1 januari", "Huishouden", "Taal" })
         {
             Assert.Contains(expected, texts);
         }
@@ -45,6 +45,12 @@ public class MainWindowTests
         Assert.Equal([Language.Dutch], saved);
         Assert.Equal("nl-NL", CultureInfo.CurrentCulture.Name);
         Assert.Equal("nl-NL", CultureInfo.CurrentUICulture.Name);
+
+        // A screen that is not built yet still shows its placeholder, now in Dutch.
+        var main = (MainViewModel)window.DataContext!;
+        main.Selected = main.Screens.Single(item => item.Screen == Screen.Spending);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains("Dit scherm komt in een latere versie.", TextsOf(window));
     }
 
     [AvaloniaFact]
@@ -140,7 +146,7 @@ public class MainWindowTests
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
         vault.Create(RecoveryKey.Generate());
         using var session = vault.OpenWithWindowsKey();
-        var window = new MainWindow(session, vault, Language.English);
+        var window = new MainWindow(session, vault, Language.English, _ => { });
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
@@ -167,13 +173,44 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void Start_WithADamagedDataPage_OpensTheWindowWithTheErrorAndTheDataMenu()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        vault.Create(RecoveryKey.Generate());
+        var session = vault.OpenWithWindowsKey();
+        var csv = temp.PathTo("rabobank.csv");
+        File.Copy(TestFiles.PathOf("rabobank.csv"), csv);
+        new RabobankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
+
+        // The database opens, but every read of the accounts fails, like a damaged data page.
+        var opened = DamagedDatabase.ReopenWithTableDamaged(vault, session, temp.PathTo("data/networth.db"), "Accounts");
+        var window = new MainWindow(opened, vault, Language.English, _ => { });
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(window.IsVisible);
+            Assert.True(window.FindControl<MenuItem>("RestoreBackupItem")!.IsEnabled);
+            var drawn = window.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text).ToList();
+            Assert.Contains(drawn, text => text is not null && text.StartsWith("NetWorth cannot do that.", StringComparison.Ordinal));
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
     public void Closed_WithASession_DisposesItSoTheDatabaseFileIsFree()
     {
         using var temp = new TempFolder();
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
         vault.Create(RecoveryKey.Generate());
         var session = vault.OpenWithWindowsKey();
-        var window = new MainWindow(session, vault, Language.English);
+        var window = new MainWindow(session, vault, Language.English, _ => { });
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
@@ -205,7 +242,7 @@ public class MainWindowTests
                 .Where(line => line.StartsWith("\"IBAN/BBAN\"", StringComparison.Ordinal) || line.StartsWith("\"NL00TEST0000000002\"", StringComparison.Ordinal))));
         new RabobankImporter().ImportFile(session, second, new Dictionary<AccountKey, NewAccountChoice>());
 
-        var window = new MainWindow(session, vault, Language.English);
+        var window = new MainWindow(session, vault, Language.English, _ => { });
         window.Show();
         Dispatcher.UIThread.RunJobs();
         var main = (MainViewModel)window.DataContext!;
