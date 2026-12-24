@@ -79,9 +79,10 @@ public sealed class NetWorthChart : Control
             context.DrawText(label, new Point(left - 6 - label.Width, y - (label.Height / 2)));
         }
 
-        // The area under the line, down to the zero line, and the line itself.
-        var geometry = new StreamGeometry();
-        using (var open = geometry.Open())
+        // The area under the line, down to the zero line: filled only, without a pen, so no frame
+        // appears around it.
+        var areaGeometry = new StreamGeometry();
+        using (var open = areaGeometry.Open())
         {
             open.BeginFigure(new Point(X(0), Y(points[0].BalanceCents)), true);
             for (var index = 1; index < points.Count; index++)
@@ -94,7 +95,23 @@ public sealed class NetWorthChart : Control
             open.EndFigure(true);
         }
 
-        context.DrawGeometry(Resource("Soft"), new Pen(Resource("Accent"), 2), geometry);
+        context.DrawGeometry(Resource("Soft"), null, areaGeometry);
+
+        // The line itself: an open figure along the months, so no verticals show at the first and
+        // last month or along zero.
+        var lineGeometry = new StreamGeometry();
+        using (var open = lineGeometry.Open())
+        {
+            open.BeginFigure(new Point(X(0), Y(points[0].BalanceCents)), false);
+            for (var index = 1; index < points.Count; index++)
+            {
+                open.LineTo(new Point(X(index), Y(points[index].BalanceCents)));
+            }
+
+            open.EndFigure(false);
+        }
+
+        context.DrawGeometry(null, new Pen(Resource("Accent"), 2), lineGeometry);
 
         // The month labels, every so many months so they do not overlap: round up, so the labels
         // sit at least 64 px apart instead of slipping under it.
