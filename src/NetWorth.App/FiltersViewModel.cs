@@ -6,9 +6,10 @@ using NetWorth.Lib;
 namespace NetWorth.App;
 
 /// <summary>
-/// The filters above the screens: person, account and period. One instance is shared by the screens
-/// that use filters, so a choice stays when the screen changes. The account list follows the person:
-/// the other person's own accounts are not offered, and a joint account is offered for its half.
+/// The filters above the screens: person, account, period and category. One instance is shared by
+/// the screens that use filters, so a choice stays when the screen changes. The account list
+/// follows the person: the other person's own accounts are not offered, and a joint account is
+/// offered for its half.
 /// </summary>
 public sealed class FiltersViewModel : INotifyPropertyChanged
 {
@@ -33,7 +34,7 @@ public sealed class FiltersViewModel : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
 
     /// <summary>
-    /// Raised once per real change of the person, account or period pick. <see cref="Refresh"/> and
+    /// Raised once per real change of the person, account, period or category pick. <see cref="Refresh"/> and
     /// <see cref="RefreshTexts"/> never raise it: the window refreshes the screens itself after
     /// those, so a screen reads the database once per change, not once per property.
     /// </summary>
