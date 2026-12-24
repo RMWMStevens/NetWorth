@@ -125,12 +125,10 @@ internal sealed class RabobankImporter
             return;
         }
 
-        var accounts = session.ListAccounts();
-        var ibanKeys = new HashSet<string>(accounts.Select(account => Ibans.KeyOf(account.Iban)), StringComparer.Ordinal);
-        var rules = session.ListRules();
+        var (_, ibanKeys, rules) = CategorizationInputs.Of(session);
         foreach (var (transaction, row) in rows)
         {
-            var fields = new PaymentFields(row.CounterpartyIban, row.CounterpartyName, row.CreditorId, row.Description);
+            var fields = CategorizationInputs.FieldsOf(row);
             var category = Categorizer.Of(fields, ibanKeys, rules, null, null).Category;
             if (category is { } saved)
             {

@@ -211,12 +211,10 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
     // account are already deleted, so the computation sees what a read after the save would see.
     private static void SaveComputedCategories(VaultSession session, Account account)
     {
-        var accounts = session.ListAccounts();
-        var ibanKeys = new HashSet<string>(accounts.Select(item => Ibans.KeyOf(item.Iban)), StringComparer.Ordinal);
-        var rules = session.ListRules();
+        var (_, ibanKeys, rules) = CategorizationInputs.Of(session);
         foreach (var transaction in session.ListTransactions(account.Id))
         {
-            var fields = new PaymentFields(transaction.CounterpartyIban, transaction.CounterpartyName, transaction.CreditorId, transaction.Description);
+            var fields = CategorizationInputs.FieldsOf(transaction);
             var category = Categorizer.Of(fields, ibanKeys, rules, transaction.ManualCategory, null).Category;
             session.SetSavedCategory(transaction.Id, category);
         }

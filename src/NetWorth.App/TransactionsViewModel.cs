@@ -333,7 +333,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
             return;
         }
 
-        var (accounts, ibanKeys, rules) = CategorizationInputs(session);
+        var (accounts, ibanKeys, rules) = CategorizationInputs.Of(session);
         _readPerson = _filters.Person;
         _readAccount = _filters.AccountId;
         _readPeriod = _filters.PeriodMonths;
@@ -357,7 +357,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
                     continue;
                 }
 
-                var fields = FieldsOf(transaction);
+                var fields = CategorizationInputs.FieldsOf(transaction);
                 var categorization = Categorizer.Of(fields, ibanKeys, rules, transaction.ManualCategory, transaction.SavedCategory);
                 // The same share and rounding as the overview: with one person picked, a joint
                 // account counts for that person's half.
@@ -479,7 +479,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
             return 0;
         }
 
-        var (accounts, ibanKeys, rules) = CategorizationInputs(session);
+        var (accounts, ibanKeys, rules) = CategorizationInputs.Of(session);
         var withRule = rules.Where(rule => !(rule.Kind == kind && RuleKey.IsSame(kind, rule.Key, key))).ToList();
         withRule.Add(new CategoryRule(0, accountId, kind, key, category));
 
@@ -488,7 +488,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         {
             foreach (var transaction in session.ListTransactions(account.Id))
             {
-                var fields = FieldsOf(transaction);
+                var fields = CategorizationInputs.FieldsOf(transaction);
                 var before = Categorizer.Of(fields, ibanKeys, rules, transaction.ManualCategory, transaction.SavedCategory).Category;
                 var after = Categorizer.Of(fields, ibanKeys, withRule, transaction.ManualCategory, transaction.SavedCategory).Category;
                 if (before != after)
@@ -502,16 +502,4 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
     }
 
     private void Changed(string property) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
-
-    // What the categorizer needs besides the payment itself: the accounts, the household IBAN keys
-    // and the learned rules. The rows and the preview count share one read of them.
-    private static (IReadOnlyList<Account> Accounts, HashSet<string> IbanKeys, IReadOnlyList<CategoryRule> Rules) CategorizationInputs(VaultSession session)
-    {
-        var accounts = session.ListAccounts();
-        var ibanKeys = new HashSet<string>(accounts.Select(account => Ibans.KeyOf(account.Iban)), StringComparer.Ordinal);
-        return (accounts, ibanKeys, session.ListRules());
-    }
-
-    private static PaymentFields FieldsOf(Transaction transaction) =>
-        new(transaction.CounterpartyIban, transaction.CounterpartyName, transaction.CreditorId, transaction.Description);
 }
