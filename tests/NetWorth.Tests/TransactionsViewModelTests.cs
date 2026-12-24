@@ -394,6 +394,50 @@ public sealed class TransactionsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void CategoryPick_WithoutANewRead_RefiltersTheRowsAlreadyRead()
+    {
+        ImportTwoAccounts();
+        var (model, filters) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
+        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000001");
+        model.CategoryIndex = PickerIndex(model, _texts.CategoryGroceries);
+        model.ApplyAlways();
+        model.Selected = null;
+        // The database breaks after the read; a category pick may not read again, only re-filter.
+        var vault = new Vault(_temp.PathTo("data"), _protector);
+        _session = DamagedDatabase.ReopenWithTableDamaged(vault, Session, _temp.PathTo("data/networth.db"), "Transactions");
+
+        filters.CategoryIndex = filters.CategoryItems.ToList().FindIndex(item => item.Filter.Category == Category.Groceries);
+
+        Assert.Equal(2, model.Rows.Count);
+        Assert.False(model.HasReadError);
+        Assert.False(model.HasError);
+    }
+
+    [Fact]
+    public void FilterPick_RefreshesOnlyTheShownScreen()
+    {
+        ImportTwoAccounts();
+        var filters = new FiltersViewModel(() => Session, () => _texts);
+        var clock = new FixedClock(2026, 3, 15);
+        var overview = new OverviewViewModel(() => Session, () => _texts, filters, clock);
+        var transactions = new TransactionsViewModel(() => Session, () => _texts, filters, clock);
+        overview.IsShown = true;
+        transactions.IsShown = false;
+        filters.Refresh();
+        overview.Refresh();
+        transactions.Refresh();
+        // The database breaks; a person pick may only make the shown screen read.
+        var vault = new Vault(_temp.PathTo("data"), _protector);
+        _session = DamagedDatabase.ReopenWithTableDamaged(vault, Session, _temp.PathTo("data/networth.db"), "Transactions");
+
+        filters.PersonIndex = (int)PersonFilter.Me;
+
+        Assert.True(overview.HasError);
+        Assert.False(transactions.HasReadError);
+        Assert.False(transactions.HasError);
+    }
+
+    [Fact]
     public void Refresh_WithADamagedDataPage_ShowsTheReadErrorAndKeepsTheScreenEmpty()
     {
         ImportTwoAccounts();

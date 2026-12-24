@@ -94,6 +94,18 @@ public partial class MainWindow : Window
             _filters.CategoryFilterVisible = transactions;
         }
 
+        // A filter pick refreshes only the visible screen; this method refreshes a screen when it
+        // opens, so a hidden screen reads nothing.
+        if (_overview is not null)
+        {
+            _overview.IsShown = overview;
+        }
+
+        if (_transactions is not null)
+        {
+            _transactions.IsShown = transactions;
+        }
+
         if (overview)
         {
             _filters?.Refresh();

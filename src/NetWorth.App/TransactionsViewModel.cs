@@ -21,6 +21,9 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
     private readonly FiltersViewModel _filters;
     private readonly TimeProvider _clock;
     private List<TransactionRow> _read = [];
+    private PersonFilter _readPerson;
+    private long? _readAccount;
+    private int _readPeriod;
     private string _searchText = "";
     private TransactionRow? _selected;
     private int _categoryIndex = -1;
@@ -38,8 +41,15 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         _texts = texts;
         _filters = filters;
         _clock = clock ?? TimeProvider.System;
-        _filters.Changed += Refresh;
+        _filters.Changed += OnFiltersChanged;
     }
+
+    /// <summary>
+    /// Whether the window shows this screen. A hidden screen does not read on a filter pick; the
+    /// window refreshes it when it opens. True until the window says otherwise, so a screen built
+    /// on its own (a test) keeps refreshing.
+    /// </summary>
+    public bool IsShown { get; set; } = true;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -281,6 +291,25 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         Refresh();
     }
 
+    private void OnFiltersChanged()
+    {
+        if (!IsShown)
+        {
+            return;
+        }
+
+        // A category pick only re-filters the rows already read; the person, account and period
+        // picks change what is read, so they read the database again.
+        if (_filters.Person != _readPerson || _filters.AccountId != _readAccount || _filters.PeriodMonths != _readPeriod)
+        {
+            Refresh();
+        }
+        else
+        {
+            ApplySearchAndCategory();
+        }
+    }
+
     private void Report(Exception? failed, long rowId)
     {
         if (failed is not null)
@@ -305,6 +334,9 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         }
 
         var (accounts, ibanKeys, rules) = CategorizationInputs(session);
+        _readPerson = _filters.Person;
+        _readAccount = _filters.AccountId;
+        _readPeriod = _filters.PeriodMonths;
         var currentMonth = BalanceSeries.MonthOf(DateOnly.FromDateTime(_clock.GetLocalNow().DateTime));
         var firstMonth = BalanceSeries.MonthsBefore(currentMonth, _filters.PeriodMonths - 1);
         var pickedAccount = _filters.AccountId;
