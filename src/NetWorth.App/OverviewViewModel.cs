@@ -16,9 +16,6 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
     private readonly Func<Texts> _texts;
     private readonly FiltersViewModel _filters;
     private readonly TimeProvider _clock;
-    private PersonFilter _readPerson;
-    private long? _readAccount;
-    private int _readPeriod;
     private bool _isTableVisible;
 
     public OverviewViewModel(Func<VaultSession?> session, Func<Texts> texts, FiltersViewModel filters, TimeProvider? clock = null)
@@ -110,14 +107,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
 
     private void OnFiltersChanged()
     {
-        if (!IsShown)
-        {
-            return;
-        }
-
-        // The overview ignores the category pick; the person, account and period picks change what
-        // is read, so they read the database again.
-        if (_filters.Person != _readPerson || _filters.AccountId != _readAccount || _filters.PeriodMonths != _readPeriod)
+        if (IsShown)
         {
             Refresh();
         }
@@ -128,9 +118,6 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         var session = _session();
         var accounts = session?.ListAccounts() ?? [];
         HasAccounts = accounts.Count > 0;
-        _readPerson = _filters.Person;
-        _readAccount = _filters.AccountId;
-        _readPeriod = _filters.PeriodMonths;
 
         var currentMonth = BalanceSeries.MonthOf(DateOnly.FromDateTime(_clock.GetLocalNow().DateTime));
         var period = _filters.PeriodMonths;

@@ -121,7 +121,7 @@ public sealed class CategoryRulesTests : IDisposable
         Session.SetSavedCategory(transaction.Id, Category.Groceries);
         Assert.Equal(Category.Groceries, Session.FindTransaction(accountId, "key-1")!.SavedCategory);
 
-        // A wider level fills the texts in again and clears the saved category.
+        // Null is saved when no step gives a category.
         Session.SetSavedCategory(transaction.Id, null);
         Assert.Null(Session.FindTransaction(accountId, "key-1")!.SavedCategory);
     }

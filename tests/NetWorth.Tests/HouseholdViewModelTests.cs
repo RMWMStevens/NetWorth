@@ -323,6 +323,44 @@ public sealed class HouseholdViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Save_StricterLevel_KeepsTheCategoryFromThisAccountsOwnRule()
+    {
+        var id = ImportRabobank();
+        Session.AddOrUpdateRule(id, RuleKind.Name, "Supermarkt Voorbeeld", Category.Groceries);
+        var model = NewModel();
+        model.Refresh();
+        model.Selected = model.Accounts[0];
+        model.LevelIndex = (int)AccountLevel.AmountsAndCategories;
+
+        model.Save();
+
+        Assert.Null(model.Error);
+        Assert.Empty(Session.ListRules());
+        var shop = Session.ListTransactions(id).Single(transaction => transaction.AmountCents == -4217);
+        Assert.Equal(Category.Groceries, shop.SavedCategory);
+    }
+
+    [Fact]
+    public void Save_WiderThenStricterWithoutANewImport_KeepsTheSavedCategory()
+    {
+        var id = ImportRabobank();
+        Session.AddOrUpdateRule(id, RuleKind.Name, "Supermarkt Voorbeeld", Category.Groceries);
+        var model = NewModel();
+        model.Refresh();
+
+        foreach (var level in new[] { AccountLevel.AmountsAndCategories, AccountLevel.Everything, AccountLevel.AmountsAndCategories })
+        {
+            model.Selected = model.Accounts[0];
+            model.LevelIndex = (int)level;
+            model.Save();
+            Assert.Null(model.Error);
+        }
+
+        var shop = Session.ListTransactions(id).Single(transaction => transaction.AmountCents == -4217);
+        Assert.Equal(Category.Groceries, shop.SavedCategory);
+    }
+
+    [Fact]
     public void Save_StricterLevel_DeletesTheRulesThatHoldThisAccountsTexts()
     {
         var id = ImportRabobank();

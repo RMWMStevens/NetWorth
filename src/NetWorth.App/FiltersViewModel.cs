@@ -34,11 +34,15 @@ public sealed class FiltersViewModel : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
 
     /// <summary>
-    /// Raised once per real change of the person, account, period or category pick. <see cref="Refresh"/> and
-    /// <see cref="RefreshTexts"/> never raise it: the window refreshes the screens itself after
-    /// those, so a screen reads the database once per change, not once per property.
+    /// Raised once per real change of the person, account or period pick: the picks that change what
+    /// is read from the database. <see cref="Refresh"/> and <see cref="RefreshTexts"/> never raise
+    /// it: the window refreshes the screens itself after those, so a screen reads the database once
+    /// per change, not once per property.
     /// </summary>
     public event Action? Changed;
+
+    /// <summary>Raised once per real change of the category pick, which only filters rows already read.</summary>
+    public event Action? CategoryChanged;
 
     public Texts Texts => _texts();
 
@@ -119,7 +123,7 @@ public sealed class FiltersViewModel : INotifyPropertyChanged
             _categoryIndex = value;
             Notify(nameof(CategoryIndex));
             Notify(nameof(SelectedCategoryFilter));
-            Changed?.Invoke();
+            CategoryChanged?.Invoke();
         }
     }
 

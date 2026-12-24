@@ -21,16 +21,10 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
     private readonly FiltersViewModel _filters;
     private readonly TimeProvider _clock;
     private List<TransactionRow> _read = [];
-    private PersonFilter _readPerson;
-    private long? _readAccount;
-    private int _readPeriod;
     private string _searchText = "";
     private TransactionRow? _selected;
     private int _categoryIndex = -1;
     private string? _error;
-    // True while Error holds a failure of the preview count, so a new preview can clear that error
-    // without touching a save error.
-    private bool _errorFromCount;
     private string? _readError;
     private string? _note;
     private string? _previewText;
@@ -45,6 +39,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         _filters = filters;
         _clock = clock ?? TimeProvider.System;
         _filters.Changed += OnFiltersChanged;
+        _filters.CategoryChanged += OnCategoryChanged;
     }
 
     /// <summary>
@@ -209,7 +204,6 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
     public void Refresh()
     {
         Error = null;
-        _errorFromCount = false;
         Note = null;
         ReadError = null;
         try
@@ -297,18 +291,15 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
 
     private void OnFiltersChanged()
     {
-        if (!IsShown)
-        {
-            return;
-        }
-
-        // A category pick only re-filters the rows already read; the person, account and period
-        // picks change what is read, so they read the database again.
-        if (_filters.Person != _readPerson || _filters.AccountId != _readAccount || _filters.PeriodMonths != _readPeriod)
+        if (IsShown)
         {
             Refresh();
         }
-        else
+    }
+
+    private void OnCategoryChanged()
+    {
+        if (IsShown)
         {
             ApplySearchAndCategory();
         }
@@ -316,17 +307,16 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
 
     private void Report(Exception? failed, long rowId)
     {
+        // First the selection: a new selection clears the message of the one before.
+        Selected = Rows.FirstOrDefault(row => row.Id == rowId);
         if (failed is not null)
         {
             Error = ErrorText.For(Texts, failed);
-            _errorFromCount = false;
         }
         else
         {
             Note = Texts.SavedNote;
         }
-
-        Selected = Rows.FirstOrDefault(row => row.Id == rowId);
     }
 
     private void ReadAll()
@@ -339,9 +329,6 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         }
 
         var (accounts, ibanKeys, rules) = CategorizationInputs.Of(session);
-        _readPerson = _filters.Person;
-        _readAccount = _filters.AccountId;
-        _readPeriod = _filters.PeriodMonths;
         var currentMonth = BalanceSeries.MonthOf(DateOnly.FromDateTime(_clock.GetLocalNow().DateTime));
         var firstMonth = BalanceSeries.MonthsBefore(currentMonth, _filters.PeriodMonths - 1);
         var pickedAccount = _filters.AccountId;
@@ -389,6 +376,10 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
     {
         var filter = _filters.SelectedCategoryFilter;
         var search = _searchText.Trim();
+        // Read before the rows change: a list box drops its selection when its list is replaced, and
+        // writes that back into Selected.
+        var selected = Selected;
+        var picked = _categoryIndex;
         Rows = _read.Where(row => MatchesCategory(row, filter) && MatchesSearch(row, search)).ToList();
         Changed(nameof(Rows));
         Changed(nameof(HasRows));
@@ -398,19 +389,26 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         // Keep the selection on the rebuilt row, and drop it when the filters hide the row. The
         // rebuilt row is a new instance and can hold new data (an import, a level change), so the
         // preview is computed again for it.
-        if (Selected is { } selected)
+        if (selected is null)
         {
-            var kept = Rows.FirstOrDefault(row => row.Id == selected.Id);
-            if (kept is null)
-            {
-                Selected = null;
-            }
-            else if (!ReferenceEquals(kept, selected))
-            {
-                _selected = kept;
-                Changed(nameof(Selected));
-                UpdatePreview();
-            }
+            return;
+        }
+
+        var kept = Rows.FirstOrDefault(row => row.Id == selected.Id);
+        if (kept is null)
+        {
+            Selected = null;
+        }
+        // The list box can have written another selection, or none, while the rows changed.
+        else if (!ReferenceEquals(kept, selected) || !ReferenceEquals(kept, _selected) || picked != _categoryIndex)
+        {
+            _selected = kept;
+            _categoryIndex = picked;
+            Changed(nameof(Selected));
+            Changed(nameof(HasSelection));
+            Changed(nameof(ShowPickHint));
+            Changed(nameof(CategoryIndex));
+            UpdatePreview();
         }
     }
 
@@ -440,14 +438,9 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         CanOnlyThisOne = false;
         PreviewText = null;
         ShowOwnTransferNote = false;
-        // A new preview replaces an earlier failure of the count, also when this one skips the
-        // count. A save error is never cleared here: Report sets that error and then re-selects
-        // the row, and the Selected setter runs this method again.
-        if (_errorFromCount)
-        {
-            Error = null;
-            _errorFromCount = false;
-        }
+        // A message is about the payment and the pick it came with.
+        Error = null;
+        Note = null;
 
         if (row is null)
         {
@@ -481,7 +474,6 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
             // A damaged data page must not stop the app: the count reads every account, also ones
             // outside the filter. The panel shows the error and the save buttons stay reachable.
             Error = ErrorText.For(Texts, error);
-            _errorFromCount = true;
             CanAlways = false;
         }
     }

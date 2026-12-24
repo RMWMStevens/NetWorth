@@ -240,25 +240,27 @@ public sealed class FiltersViewModelTests : IDisposable
         Assert.Contains(_texts.GroupHouseholdCosts, names);
         Assert.Contains(_texts.CategoryIncome, names);
         Assert.Contains(_texts.CategoryOwnTransfer, names);
-        // All categories, the three groups and the "all" line.
+        // Every category, the three groups and the "All categories" line.
         Assert.Equal(Enum.GetValues<Category>().Length + Enum.GetValues<CategoryGroup>().Length + 1, names.Count);
         Assert.False(model.CategoryFilterVisible);
         Assert.Equal(CategoryFilter.All, model.SelectedCategoryFilter);
     }
 
     [Fact]
-    public void CategoryIndex_Pick_ChangesTheFilterAndRaisesChanged()
+    public void CategoryIndex_Pick_ChangesTheFilterAndRaisesOnlyCategoryChanged()
     {
         var model = NewModel();
-        var raised = 0;
-        model.Changed += () => raised++;
+        var (changed, categoryChanged) = (0, 0);
+        model.Changed += () => changed++;
+        model.CategoryChanged += () => categoryChanged++;
         var index = model.CategoryItems.ToList().FindIndex(item => item.Filter.Category == Category.Groceries);
 
         model.CategoryIndex = index;
 
         Assert.Equal(Category.Groceries, model.SelectedCategoryFilter.Category);
         Assert.Null(model.SelectedCategoryFilter.Group);
-        Assert.Equal(1, raised);
+        // A category pick changes nothing that is read from the database.
+        Assert.Equal((0, 1), (changed, categoryChanged));
     }
 
     [Fact]

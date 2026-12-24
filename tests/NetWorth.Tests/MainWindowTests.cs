@@ -393,6 +393,14 @@ public class MainWindowTests
         main.Selected = main.Screens.Single(item => item.Screen == Screen.Transactions);
         Dispatcher.UIThread.RunJobs();
 
+        // A picked payment and category stay through the switch, also with the real list box, which
+        // drops its selection when its list is replaced.
+        var model = (TransactionsViewModel)window.FindControl<TransactionsView>("TransactionsView")!.DataContext!;
+        model.Selected = model.Rows.First(row => row.Payee == "Supermarkt Voorbeeld");
+        model.CategoryIndex = 1;
+        Dispatcher.UIThread.RunJobs();
+        var picked = model.Selected.Id;
+
         window.FindControl<ComboBox>("LanguageBox")!.SelectedIndex = (int)Language.Dutch;
         Dispatcher.UIThread.RunJobs();
 
@@ -400,6 +408,8 @@ public class MainWindowTests
         Assert.Contains("Transacties", drawn);
         Assert.Contains("Categorie", drawn);
         Assert.Contains("Supermarkt Voorbeeld", drawn);
+        Assert.Equal(picked, model.Selected?.Id);
+        Assert.Equal(1, model.CategoryIndex);
 
         window.Close();
         Dispatcher.UIThread.RunJobs();
@@ -682,6 +692,44 @@ public class MainWindowTests
             Assert.True(page.Extent.Height > page.Viewport.Height, "the page does not scroll to the rest of the screen");
             main.Selected = main.Screens.Single(item => item.Screen == Screen.Overview);
             Dispatcher.UIThread.RunJobs();
+            Assert.Equal(page.Viewport.Height, page.Extent.Height);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public void TransactionsScreen_SideBySideAfterATallerWindow_ShrinksThePageBack()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        vault.Create(RecoveryKey.Generate());
+        using var session = vault.OpenWithWindowsKey();
+        var csv = temp.PathTo("rabobank.csv");
+        File.Copy(TestFiles.PathOf("rabobank.csv"), csv);
+        new RabobankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
+        var window = new MainWindow(session, vault, Language.English, _ => { });
+        try
+        {
+            window.Show();
+            window.Width = 1400;
+            window.Height = 800;
+            Dispatcher.UIThread.RunJobs();
+            var main = (MainViewModel)window.DataContext!;
+            main.Selected = main.Screens.Single(item => item.Screen == Screen.Transactions);
+            Dispatcher.UIThread.RunJobs();
+
+            foreach (var height in new[] { 1300, 800 })
+            {
+                window.Height = height;
+                Dispatcher.UIThread.RunJobs();
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            var page = window.FindControl<ScrollViewer>("PageScroll")!;
             Assert.Equal(page.Viewport.Height, page.Extent.Height);
         }
         finally

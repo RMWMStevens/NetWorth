@@ -193,6 +193,22 @@ public sealed class TransactionsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Selected_AnotherPayment_ClearsTheMessageOfTheOneBefore()
+    {
+        ImportTwoAccounts();
+        var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
+        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000001");
+        model.CategoryIndex = PickerIndex(model, _texts.CategoryGroceries);
+        model.ApplyOnlyThisOne();
+        Assert.True(model.HasNote);
+
+        model.Selected = model.Rows.First(row => row.Account == "NL00TEST0000000002");
+
+        Assert.False(model.HasNote);
+        Assert.False(model.HasError);
+    }
+
+    [Fact]
     public void ApplyAlways_ShowsTheCountAndMakesARuleForThePayee()
     {
         ImportTwoAccounts();
