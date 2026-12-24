@@ -11,4 +11,8 @@ public partial class HouseholdView : UserControl
     private HouseholdViewModel Model => (HouseholdViewModel)DataContext!;
 
     private void SaveClick(object? sender, RoutedEventArgs e) => Model.Save();
+
+    private void AddOwnIbanClick(object? sender, RoutedEventArgs e) => Model.AddOwnIban();
+
+    private void RemoveOwnIbanClick(object? sender, RoutedEventArgs e) => Model.RemoveOwnIban();
 }

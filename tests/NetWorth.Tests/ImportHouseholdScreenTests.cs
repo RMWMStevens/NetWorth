@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -99,7 +100,7 @@ public sealed class ImportHouseholdScreenTests
 
     // 960 by 520 is a full screen of 1920 by 1080 at 200% zoom.
     [AvaloniaFact]
-    public void Household_WithATradeRepublicAccountAtDoubleZoom_ScrollsToTheEndOfTheForm()
+    public void Household_WithATradeRepublicAccountAtDoubleZoom_ScrollsToTheEndOfThePage()
     {
         using var temp = new TempFolder();
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
@@ -118,36 +119,44 @@ public sealed class ImportHouseholdScreenTests
         Dispatcher.UIThread.RunJobs();
 
         var view = window.FindControl<HouseholdView>("HouseholdView")!;
-        var form = view.FindControl<ScrollViewer>("AccountForm")!;
-        Assert.True(form.Extent.Height > form.Viewport.Height, $"the form is {form.Extent.Height} high in {form.Viewport.Height}");
-        Assert.True(Bottom(form, view) <= view.Bounds.Height, "the scroll area runs off the screen");
+        var page = view.FindControl<ScrollViewer>("PageScroller")!;
+        Assert.True(page.Extent.Height > page.Viewport.Height, $"the page is {page.Extent.Height} high in {page.Viewport.Height}");
+        Assert.True(Bottom(page, view) <= view.Bounds.Height, "the scroll area runs off the screen");
 
-        // Tab to the last control: the form scrolls, and the IBAN note is in view with it.
-        view.FindControl<TextBox>("IbanBox")!.Focus(NavigationMethod.Tab);
-        Dispatcher.UIThread.RunJobs();
-        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        Dispatcher.UIThread.RunJobs();
-        var ibanNote = view.FindControl<TextBlock>("IbanNoteText")!;
-        var ibanNoteTop = ibanNote.TranslatePoint(new Point(0, 0), form)!.Value.Y;
-        Assert.True(ibanNoteTop >= 0, $"the IBAN note starts at {ibanNoteTop}");
-        Assert.True(Bottom(ibanNote, form) <= form.Bounds.Height, $"the IBAN note ends at {Bottom(ibanNote, form)} in {form.Bounds.Height}");
-
-        // The warning before a Save that deletes details is in view without scrolling.
+        // The warning before a Save that deletes details is in view with the level that causes it.
         var model = (HouseholdViewModel)view.DataContext!;
         model.LevelIndex = (int)AccountLevel.BalancesOnly;
-        Dispatcher.UIThread.RunJobs();
-        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        Dispatcher.UIThread.RunJobs();
+        view.FindControl<ComboBox>("LevelBox")!.Focus(NavigationMethod.Tab);
+        Settle();
         var warning = view.FindControl<TextBlock>("NoteText")!;
         Assert.Equal(model.Texts.LevelStricterNote, warning.Text);
-        Assert.True(warning.Bounds.Height > 0 && Bottom(warning, view) <= form.TranslatePoint(new Point(0, 0), view)!.Value.Y,
-            "the warning is not above the scroll area");
+        Assert.True(warning.Bounds.Height > 0 && InView(warning, page), "the warning is not in view");
+
+        // Tab to the last control of the account form: the IBAN note is in view with it.
+        view.FindControl<TextBox>("IbanBox")!.Focus(NavigationMethod.Tab);
+        Settle();
+        Assert.True(InView(view.FindControl<TextBlock>("IbanNoteText")!, page), "the IBAN note is not in view");
+
+        // Tab reaches the last control of the page.
+        view.FindControl<Button>("AddOwnIbanButton")!.Focus(NavigationMethod.Tab);
+        Settle();
+        Assert.True(InView(view.FindControl<Button>("AddOwnIbanButton")!, page), "Add is not in view");
         window.Close();
         Dispatcher.UIThread.RunJobs();
     }
 
     private static double Bottom(Control control, Visual root) =>
         control.TranslatePoint(new Point(0, control.Bounds.Height), root)!.Value.Y;
+
+    private static bool InView(Control control, ScrollViewer page) =>
+        control.TranslatePoint(new Point(0, 0), page)!.Value.Y >= 0 && Bottom(control, page) <= page.Bounds.Height;
+
+    private static void Settle()
+    {
+        Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Dispatcher.UIThread.RunJobs();
+    }
 
     [AvaloniaFact]
     public void Navigation_ToHousehold_ShowsTheAccountsAndTheEditor()
@@ -174,8 +183,31 @@ public sealed class ImportHouseholdScreenTests
         var comboBoxes = view.GetVisualDescendants().OfType<ComboBox>().ToList();
         Assert.Equal(2, comboBoxes.Count);
         Assert.All(comboBoxes, box => Assert.True(box.Bounds.Height >= 44, $"a box is {box.Bounds.Height} high"));
-        var save = view.GetVisualDescendants().OfType<Button>().Single();
+        var save = view.FindControl<Button>("SaveButton")!;
         Assert.True(save.Bounds.Height >= 44, $"Save is {save.Bounds.Height} high");
+
+        // Own accounts without a bank file: type one, and its row and Remove show.
+        var model = (HouseholdViewModel)view.DataContext!;
+        view.FindControl<TextBox>("NewIbanBox")!.Text = "NL00 TEST 0000 0000 09";
+        view.FindControl<TextBox>("NewIbanNameBox")!.Text = "Spaarrekening";
+        var add = view.FindControl<Button>("AddOwnIbanButton")!;
+        add.Focus(NavigationMethod.Tab);
+        window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
+        window.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
+        Settle();
+
+        var row = Assert.Single(model.OwnIbans);
+        Assert.Equal("NL00TEST0000000009", row.Iban);
+        var list = view.FindControl<ListBox>("OwnIbanList")!;
+        Assert.Equal(model.Texts.OwnIbansTitle, AutomationProperties.GetName(list));
+        var item = Assert.Single(list.GetVisualDescendants().OfType<ListBoxItem>());
+        Assert.Equal(row.AutomationName, AutomationProperties.GetName(item));
+        var remove = view.FindControl<Button>("RemoveOwnIbanButton")!;
+        Assert.All(
+            new Control[] { item, remove, add, view.FindControl<TextBox>("NewIbanBox")!, view.FindControl<TextBox>("NewIbanNameBox")! },
+            control => Assert.True(control.Bounds.Height >= 44, $"{control.Name} is {control.Bounds.Height} high"));
+        Assert.Equal(model.Texts.OwnIbanLabel, AutomationProperties.GetName(view.FindControl<TextBox>("NewIbanBox")!));
+        Assert.Equal(model.Texts.OwnIbanNameOptional, AutomationProperties.GetName(view.FindControl<TextBox>("NewIbanNameBox")!));
         window.Close();
         Dispatcher.UIThread.RunJobs();
     }

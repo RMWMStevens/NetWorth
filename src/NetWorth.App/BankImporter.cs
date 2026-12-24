@@ -51,8 +51,8 @@ internal sealed class BankImporter
         var (bank, rows) = Read(path);
         var report = new FileImportReport { FileName = Path.GetFileName(path) };
         var touched = new List<(Account Account, AccountImportReport Report)>();
-        // New rows at the level that hides the texts: their category is computed after the whole
-        // file is in, so an own transfer sees every account the file brings.
+        // Rows at the level that hides the texts, new or already there: their category is computed
+        // after the whole file is in, so an own transfer sees every account the file brings.
         var savedCategoryRows = new List<(Transaction Transaction, ImportRow Row)>();
         using var transaction = session.BeginTransaction();
         foreach (var group in rows.GroupBy(row => new AccountKey(row.Iban, row.Currency)))
@@ -91,15 +91,14 @@ internal sealed class BankImporter
                 {
                     var added = ToTransaction(account.Id, item, account.Level);
                     session.AddTransaction(added);
-                    if (account.Level == AccountLevel.AmountsAndCategories && item.Row.FixedCategory is null)
-                    {
-                        savedCategoryRows.Add((added, item.Row));
-                    }
-
+                    ComputeCategoryLater(savedCategoryRows, account, added, item.Row);
                     accountReport.Imported++;
                 }
                 else if (existing.ContentHash == item.ContentHash)
                 {
+                    // The file holds the texts the stored row lacks, so its category can change now,
+                    // for example after an IBAN was typed under Household.
+                    ComputeCategoryLater(savedCategoryRows, account, existing, item.Row);
                     accountReport.AlreadyThere++;
                 }
                 else if (account.Level == AccountLevel.Everything
@@ -178,9 +177,19 @@ internal sealed class BankImporter
     private static BalanceRow BalanceRowOf(ImportRow row, long id) =>
         new(row.BookingDate, row.AmountCents, row.BalanceAfterCents, BalanceRow.SequenceOf(row.Volgnr), id);
 
+    // A row type that settles the category keeps it.
+    private static void ComputeCategoryLater(List<(Transaction Transaction, ImportRow Row)> rows, Account account, Transaction transaction, ImportRow row)
+    {
+        if (account.Level == AccountLevel.AmountsAndCategories && row.FixedCategory is null)
+        {
+            rows.Add((transaction, row));
+        }
+    }
+
     // At the level that hides the texts, the category is computed now, from the full row, and saved
     // with the payment: on read the texts are gone, so no rule could find the row again. The
-    // computation runs after the whole file is in, so an own transfer sees every account.
+    // computation runs after the whole file is in, so an own transfer sees every account. A row
+    // nothing is computed for keeps what it has saved.
     private static void SaveComputedCategories(VaultSession session, List<(Transaction Transaction, ImportRow Row)> rows)
     {
         if (rows.Count == 0)

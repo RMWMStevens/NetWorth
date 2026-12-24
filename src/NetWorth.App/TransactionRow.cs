@@ -15,7 +15,8 @@ public sealed record TransactionRow(
     DateOnly BookingDate,
     PaymentFields Fields,
     Category? CurrentCategory,
-    bool HasSavedCategory)
+    bool HasSavedCategory,
+    bool OwnByIban)
 {
     /// <summary>The name a screen reader announces for the row: date, payee, category and amount.</summary>
     public string AutomationName => $"{Date}, {Payee}, {Category}, {Amount}";
