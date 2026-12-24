@@ -23,11 +23,12 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
     private List<TransactionRow> _read = [];
     private string _searchText = "";
     private TransactionRow? _selected;
-    private int _categoryIndex;
+    private int _categoryIndex = -1;
     private string? _error;
     private string? _note;
     private string? _previewText;
     private bool _canAlways;
+    private bool _canOnlyThisOne;
 
     public TransactionsViewModel(Func<VaultSession?> session, Func<Texts> texts, FiltersViewModel filters, TimeProvider? clock = null)
     {
@@ -68,8 +69,9 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         set
         {
             _selected = value;
-            // The picker starts at the row's own category, else at the first one.
-            _categoryIndex = value?.CurrentCategory is { } current ? Math.Max(0, Array.IndexOf(PickerCategories, current)) : 0;
+            // The picker starts at the row's own category, else at nothing picked yet (-1), so one
+            // click cannot save a category nobody chose.
+            _categoryIndex = value?.CurrentCategory is { } current ? Array.IndexOf(PickerCategories, current) : -1;
             Changed(nameof(Selected));
             Changed(nameof(HasSelection));
             Changed(nameof(ShowPickHint));
@@ -87,6 +89,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         get => _categoryIndex;
         set
         {
+            // The combo box reports -1 while its list is replaced (a language switch); keep the value.
             if (value < 0 || value == _categoryIndex)
                 return;
 
@@ -118,6 +121,16 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         {
             _canAlways = value;
             Changed(nameof(CanAlways));
+        }
+    }
+
+    public bool CanOnlyThisOne
+    {
+        get => _canOnlyThisOne;
+        private set
+        {
+            _canOnlyThisOne = value;
+            Changed(nameof(CanOnlyThisOne));
         }
     }
 
@@ -353,12 +366,14 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         var row = Selected;
         var category = PickedCategory;
         CanAlways = false;
+        CanOnlyThisOne = false;
         PreviewText = null;
         if (row is null || category is null)
         {
             return;
         }
 
+        CanOnlyThisOne = true;
         try
         {
             var key = RuleKey.For(row.Fields);

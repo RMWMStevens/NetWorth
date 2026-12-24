@@ -272,6 +272,41 @@ public sealed class TransactionsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Selected_WithoutACategory_StartsWithNothingPickedAndNoSaveButton()
+    {
+        ImportTwoAccounts();
+        var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
+
+        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000001");
+
+        Assert.Equal(-1, model.CategoryIndex);
+        Assert.Null(model.PickedCategory);
+        Assert.False(model.CanOnlyThisOne);
+        Assert.False(model.CanAlways);
+        Assert.Null(model.PreviewText);
+
+        model.CategoryIndex = PickerIndex(model, _texts.CategoryGroceries);
+
+        Assert.True(model.CanOnlyThisOne);
+        Assert.True(model.CanAlways);
+        Assert.NotNull(model.PreviewText);
+    }
+
+    [Fact]
+    public void Selected_WithACategory_StartsAtThatCategory()
+    {
+        ImportTwoAccounts();
+        var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
+        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000001");
+        model.CategoryIndex = PickerIndex(model, _texts.CategoryGroceries);
+        model.ApplyOnlyThisOne();
+
+        // The save re-selects the row; the picker sits on the category it now has.
+        Assert.Equal(PickerIndex(model, _texts.CategoryGroceries), model.CategoryIndex);
+        Assert.True(model.CanOnlyThisOne);
+    }
+
+    [Fact]
     public void UpdatePreview_WithADamagedDataPage_ShowsTheErrorAndDisablesAlways()
     {
         ImportTwoAccounts();
