@@ -72,6 +72,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         var period = _filters.PeriodMonths;
         // Twelve months back always stays in reach, for the comparison of the strip.
         var firstMonth = BalanceSeries.MonthsBefore(currentMonth, Math.Max(period, 12) - 1);
+        var chartFirst = BalanceSeries.MonthsBefore(currentMonth, period - 1);
         var picked = _filters.AccountId;
 
         var series = new List<AccountSeries>();
@@ -96,13 +97,14 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
                 () => Texts));
         }
 
+        // One total over the whole reach; the chart and its table take the tail the period asks for.
         var totals = NetWorthSeries.TotalPerMonth(series, firstMonth, currentMonth);
         var now = totals.LastOrDefault(row => row.Month == currentMonth);
         var before = totals.FirstOrDefault(row => row.Month == BalanceSeries.MonthsBefore(currentMonth, 12));
         NetWorthText = now is null ? "-" : AmountText.Euros(now.BalanceCents);
         In12MonthsText = now is null || before is null ? "-" : AmountText.SignedEuros(now.BalanceCents - before.BalanceCents);
 
-        var chart = NetWorthSeries.TotalPerMonth(series, BalanceSeries.MonthsBefore(currentMonth, period - 1), currentMonth);
+        var chart = totals.Where(row => string.CompareOrdinal(row.Month, chartFirst) >= 0).ToList();
         Series = chart.Select(row => new ChartPoint(row.Month, row.BalanceCents)).ToList();
         Months = chart.Select(row => new MonthRow(MonthLabel(row.Month), AmountText.Euros(row.BalanceCents))).ToList();
         Accounts = rows;

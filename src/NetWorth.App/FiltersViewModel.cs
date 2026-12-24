@@ -92,8 +92,6 @@ public sealed class FiltersViewModel : INotifyPropertyChanged
 
     public bool HasJointNote => Person != PersonFilter.Household;
 
-    public string JointNote => Texts.JointCountsHalf;
-
     /// <summary>Reads the accounts from the database, keeping the account pick when it still exists.</summary>
     public void Refresh()
     {
@@ -114,7 +112,6 @@ public sealed class FiltersViewModel : INotifyPropertyChanged
         Changed(nameof(Texts));
         Changed(nameof(PersonNames));
         Changed(nameof(PeriodNames));
-        Changed(nameof(JointNote));
         Refresh();
         // The new name lists clear the combo boxes; push the kept indices back into them.
         Changed(nameof(PersonIndex));

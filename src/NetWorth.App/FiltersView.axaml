@@ -30,7 +30,7 @@
                 SelectedIndex="{Binding PeriodIndex}"
                 AutomationProperties.Name="{Binding Texts.Period}" />
     </StackPanel>
-    <TextBlock Text="{Binding JointNote}"
+    <TextBlock Text="{Binding Texts.JointCountsHalf}"
                IsVisible="{Binding HasJointNote}"
                MaxWidth="240"
                Margin="0,0,0,8"

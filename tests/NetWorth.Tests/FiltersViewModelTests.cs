@@ -159,7 +159,7 @@ public sealed class FiltersViewModelTests : IDisposable
         Assert.Equal([dutch.Household, dutch.OwnerMe, dutch.OwnerPartner], model.PersonNames);
         Assert.Equal(dutch.AllAccounts, model.AccountNames[0]);
         Assert.Equal(string.Format(dutch.LastMonths, 24), model.PeriodNames[0]);
-        Assert.Equal(dutch.JointCountsHalf, model.JointNote);
+        Assert.True(model.HasJointNote);
         Assert.Equal((int)PersonFilter.Me, model.PersonIndex);
     }
 }
