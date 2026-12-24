@@ -50,7 +50,6 @@
           <ListBox ItemsSource="{Binding Rows}"
                    SelectedItem="{Binding Selected}"
                    IsVisible="{Binding HasRows}"
-                   MinHeight="200"
                    AutomationProperties.Name="{Binding Texts.AllTransactions}">
             <ListBox.Styles>
               <!-- A screen reader announces this name for a row, not the record's ToString. -->

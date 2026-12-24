@@ -490,7 +490,7 @@ public class MainWindowTests
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
         vault.Create(RecoveryKey.Generate());
         using var session = vault.OpenWithWindowsKey();
-        // 30 rows, so the list must scroll at this height. The Volgnr makes each row its own key.
+        // 30 rows, so the list must scroll at these heights. The Volgnr makes each row its own key.
         var lines = File.ReadAllLines(TestFiles.PathOf("rabobank.csv"));
         var rows = new List<string> { lines[0] };
         for (var i = 0; i < 30; i++)
@@ -508,7 +508,6 @@ public class MainWindowTests
         {
             window.Show();
             window.Width = 900;
-            window.Height = 800;
             Dispatcher.UIThread.RunJobs();
             var main = (MainViewModel)window.DataContext!;
             main.Selected = main.Screens.Single(item => item.Screen == Screen.Transactions);
@@ -516,22 +515,42 @@ public class MainWindowTests
             var view = window.FindControl<TransactionsView>("TransactionsView")!;
             var model = (TransactionsViewModel)view.DataContext!;
             model.Selected = model.Rows[0];
-            Dispatcher.UIThread.RunJobs();
 
-            // Stacked, the list keeps a bounded height and scrolls instead of drawing every payment.
-            var list = view.GetVisualDescendants().OfType<ListBox>().Single();
-            var scroll = list.GetVisualDescendants().OfType<ScrollViewer>().First();
-            Assert.True(
-                scroll.Extent.Height > scroll.Viewport.Height,
-                $"the list does not scroll: extent {scroll.Extent.Height}, viewport {scroll.Viewport.Height}");
+            // At 800 high and at the window's own Minimum: stacked, both panels sit in star rows,
+            // so each scrolls inside its bounded row instead of drawing at its full content height.
+            foreach (var height in new[] { 800.0, window.MinHeight })
+            {
+                window.Height = height;
+                Dispatcher.UIThread.RunJobs();
+                Dispatcher.UIThread.RunJobs();
 
-            // The correction panel sits under the table and stays inside the window.
-            var panel = view.FindControl<Border>("CorrectionPanel")!;
-            var bottom = panel.TranslatePoint(new Point(0, panel.Bounds.Height), window);
-            Assert.True(
-                bottom is { } point && point.Y <= window.Bounds.Height,
-                $"the panel ends at {bottom} in a window of {window.Bounds.Height} high");
-            Assert.True(panel.Bounds.Width > 600, $"the stacked panel is {panel.Bounds.Width} wide");
+                var list = view.GetVisualDescendants().OfType<ListBox>().Single();
+                var listScroll = list.GetVisualDescendants().OfType<ScrollViewer>().First();
+                var panel = view.FindControl<Border>("CorrectionPanel")!;
+                var panelScroll = panel.GetVisualDescendants().OfType<ScrollViewer>().First();
+
+                Assert.True(
+                    listScroll.Extent.Height > listScroll.Viewport.Height,
+                    $"the list does not scroll at {height}: extent {listScroll.Extent.Height}, viewport {listScroll.Viewport.Height}");
+                Assert.True(
+                    panelScroll.Extent.Height > panelScroll.Viewport.Height,
+                    $"the panel does not scroll at {height}: extent {panelScroll.Extent.Height}, viewport {panelScroll.Viewport.Height}");
+
+                // The list stays inside its own row and does not draw over the panel.
+                var listBottom = list.TranslatePoint(new Point(0, list.Bounds.Height), window)!.Value.Y;
+                var panelTop = panel.TranslatePoint(new Point(0, 0), window)!.Value.Y;
+                Assert.True(
+                    listBottom <= panelTop,
+                    $"the list draws over the panel at {height}: the list ends at {listBottom}, the panel starts at {panelTop}");
+
+                // The correction panel sits under the table and stays inside the window, so its
+                // save buttons are reachable by scrolling the panel.
+                var panelBottom = panel.TranslatePoint(new Point(0, panel.Bounds.Height), window)!.Value.Y;
+                Assert.True(
+                    panelBottom <= window.Bounds.Height,
+                    $"the panel ends at {panelBottom} in a window of {window.Bounds.Height} high");
+                Assert.True(panel.Bounds.Width > 600, $"the stacked panel is {panel.Bounds.Width} wide");
+            }
         }
         finally
         {
