@@ -137,7 +137,6 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
     /// <summary>Reads the accounts from the database, keeping the selection when it still exists.</summary>
     public void Refresh()
     {
-        Error = null;
         var session = _session();
         var previousId = Selected?.Id;
         Accounts = session is null

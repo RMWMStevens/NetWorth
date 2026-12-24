@@ -126,10 +126,9 @@ public sealed class TradeRepublicImportTests : IDisposable
         Assert.Equal(_texts.LevelStricterNote, model.Note);
         Assert.Null(Assert.Single(_session.ListAccounts()).TransferIban);
 
-        // The error belongs to the account it was typed for.
+        // Picking an account drops the error of the last save.
         model.Selected = model.Accounts[0];
         Assert.Null(model.Error);
-        model.LevelIndex = (int)AccountLevel.Everything;
 
         model.TransferIban = "nl00 test 0000 0000 07";
         model.Save();

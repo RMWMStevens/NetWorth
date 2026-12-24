@@ -158,6 +158,7 @@ public sealed class HouseholdViewModelTests : IDisposable
         model.Save();
 
         Assert.NotNull(model.Error);
+        Assert.Equal(_texts.LevelStricterNote, model.Note);
 
         using (var command = Session.Connection.CreateCommand())
         {
