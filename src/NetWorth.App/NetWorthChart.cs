@@ -1,0 +1,118 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.Styling;
+
+namespace NetWorth.App;
+
+/// <summary>
+/// The net worth per month as an area chart over a zero line. The same numbers sit in the table
+/// next to it (R15), so the chart draws no text a screen reader must read. The colours come from
+/// the app's resources, whose contrast ColorTests proves.
+/// </summary>
+public sealed class NetWorthChart : Control
+{
+    private const double LabelWidth = 72;
+    private const double LabelHeight = 24;
+    private const double TopPadding = 8;
+    private const double RightPadding = 8;
+
+    private IReadOnlyList<ChartPoint> _points = [];
+
+    public static readonly DirectProperty<NetWorthChart, IReadOnlyList<ChartPoint>> PointsProperty =
+        AvaloniaProperty.RegisterDirect<NetWorthChart, IReadOnlyList<ChartPoint>>(
+            nameof(Points),
+            chart => chart.Points,
+            (chart, value) => chart.Points = value);
+
+    public IReadOnlyList<ChartPoint> Points
+    {
+        get => _points;
+        set
+        {
+            _points = value;
+            InvalidateVisual();
+        }
+    }
+
+    public override void Render(DrawingContext context)
+    {
+        base.Render(context);
+        var points = _points;
+        var width = Bounds.Width;
+        var height = Bounds.Height;
+        if (points.Count == 0 || width <= LabelWidth + RightPadding || height <= TopPadding + LabelHeight)
+        {
+            return;
+        }
+
+        var left = LabelWidth;
+        var top = TopPadding;
+        var plotWidth = width - LabelWidth - RightPadding;
+        var plotHeight = height - TopPadding - LabelHeight;
+        var lowest = Math.Min(0, points.Min(point => point.Cents));
+        var highest = Math.Max(0, points.Max(point => point.Cents));
+        if (highest == lowest)
+        {
+            highest = lowest + 100;
+        }
+
+        double X(int index) => points.Count == 1
+            ? left + (plotWidth / 2)
+            : left + (index * plotWidth / (points.Count - 1));
+        double Y(long cents) => top + ((highest - cents) * plotHeight / (highest - lowest));
+
+        var line = Resource("Line");
+        var muted = Resource("Muted");
+        var gridPen = new Pen(line, 1);
+        var typeface = Typeface.Default;
+
+        // The gridlines and their amounts, four steps over the range.
+        for (var step = 0; step <= 4; step++)
+        {
+            var cents = lowest + ((highest - lowest) * step / 4);
+            var y = Y(cents);
+            context.DrawLine(gridPen, new Point(left, y), new Point(left + plotWidth, y));
+            var label = new FormattedText(AmountText.Euros(cents), CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface, 11, muted);
+            context.DrawText(label, new Point(left - 6 - label.Width, y - (label.Height / 2)));
+        }
+
+        // The area under the line, down to the zero line, and the line itself.
+        var geometry = new StreamGeometry();
+        using (var open = geometry.Open())
+        {
+            open.BeginFigure(new Point(X(0), Y(points[0].Cents)), true);
+            for (var index = 1; index < points.Count; index++)
+            {
+                open.LineTo(new Point(X(index), Y(points[index].Cents)));
+            }
+
+            open.LineTo(new Point(X(points.Count - 1), Y(0)));
+            open.LineTo(new Point(X(0), Y(0)));
+            open.EndFigure(true);
+        }
+
+        context.DrawGeometry(Resource("Soft"), new Pen(Resource("Accent"), 2), geometry);
+
+        // The month labels, every so many months so they do not overlap.
+        var every = Math.Max(1, points.Count / Math.Max(1, (int)(plotWidth / 64)));
+        for (var index = 0; index < points.Count; index += every)
+        {
+            var label = new FormattedText(MonthLabel(points[index].Month, index == 0), CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface, 11, muted);
+            var x = Math.Clamp(X(index) - (label.Width / 2), left, left + plotWidth - label.Width);
+            context.DrawText(label, new Point(x, top + plotHeight + 6));
+        }
+    }
+
+    // The short month name, with the year on the first label and on every January.
+    private static string MonthLabel(string month, bool first)
+    {
+        var date = DateOnly.ParseExact(month + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var name = date.ToString("MMM", CultureInfo.CurrentCulture);
+        return first || date.Month == 1 ? $"{name} '{date:yy}" : name;
+    }
+
+    private static IBrush Resource(string key) =>
+        Application.Current!.TryGetResource(key, ThemeVariant.Dark, out var value) ? (IBrush)value! : Brushes.Transparent;
+}

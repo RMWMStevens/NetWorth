@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:NetWorth.App"
+             x:Class="NetWorth.App.FiltersView"
+             x:DataType="local:FiltersViewModel">
+
+  <!-- A wrap panel, so the bar wraps instead of clipping on a narrow window. -->
+  <WrapPanel>
+    <StackPanel Spacing="2" Margin="0,0,16,8">
+      <Label Content="{Binding Texts.Person}" Target="PersonBox" Foreground="{StaticResource Muted}" />
+      <ComboBox x:Name="PersonBox"
+                MinHeight="44" MinWidth="144"
+                ItemsSource="{Binding PersonNames}"
+                SelectedIndex="{Binding PersonIndex}"
+                AutomationProperties.Name="{Binding Texts.Person}" />
+    </StackPanel>
+    <StackPanel Spacing="2" Margin="0,0,16,8">
+      <Label Content="{Binding Texts.Account}" Target="AccountBox" Foreground="{StaticResource Muted}" />
+      <ComboBox x:Name="AccountBox"
+                MinHeight="44" MinWidth="220"
+                ItemsSource="{Binding AccountNames}"
+                SelectedIndex="{Binding AccountIndex}"
+                AutomationProperties.Name="{Binding Texts.Account}" />
+    </StackPanel>
+    <StackPanel Spacing="2" Margin="0,0,16,8">
+      <Label Content="{Binding Texts.Period}" Target="PeriodBox" Foreground="{StaticResource Muted}" />
+      <ComboBox x:Name="PeriodBox"
+                MinHeight="44" MinWidth="160"
+                ItemsSource="{Binding PeriodNames}"
+                SelectedIndex="{Binding PeriodIndex}"
+                AutomationProperties.Name="{Binding Texts.Period}" />
+    </StackPanel>
+    <TextBlock Text="{Binding JointNote}"
+               IsVisible="{Binding HasJointNote}"
+               MaxWidth="240"
+               Margin="0,0,0,8"
+               TextWrapping="Wrap"
+               VerticalAlignment="Center"
+               Foreground="{StaticResource Muted}" />
+  </WrapPanel>
+</UserControl>

@@ -9,6 +9,8 @@ public partial class MainWindow : Window
 {
     private readonly Vault? _vault;
     private VaultSession? _session;
+    private FiltersViewModel? _filters;
+    private OverviewViewModel? _overview;
     private ImportViewModel? _import;
     private HouseholdViewModel? _household;
     private bool _wired;
@@ -45,8 +47,12 @@ public partial class MainWindow : Window
         }
 
         _wired = true;
+        _filters = new FiltersViewModel(() => _session, () => main.Texts);
+        _overview = new OverviewViewModel(() => _session, () => main.Texts, _filters);
         _import = new ImportViewModel(() => _session, () => main.Texts);
         _household = new HouseholdViewModel(() => _session, () => main.Texts);
+        FiltersView.DataContext = _filters;
+        OverviewView.DataContext = _overview;
         ImportView.DataContext = _import;
         HouseholdView.DataContext = _household;
         main.PropertyChanged += (_, args) =>
@@ -57,6 +63,8 @@ public partial class MainWindow : Window
             }
             else if (args.PropertyName == nameof(MainViewModel.Texts))
             {
+                _filters.RefreshTexts();
+                _overview.RefreshTexts();
                 _import.RefreshTexts();
                 _household.RefreshTexts();
             }
@@ -66,9 +74,19 @@ public partial class MainWindow : Window
 
     private void ShowScreen(Screen screen)
     {
-        PlaceholderView.IsVisible = screen is not Screen.Import and not Screen.Household;
+        var overview = screen == Screen.Overview;
+        PlaceholderView.IsVisible = screen is not Screen.Overview and not Screen.Import and not Screen.Household;
+        OverviewView.IsVisible = overview;
         ImportView.IsVisible = screen == Screen.Import;
         HouseholdView.IsVisible = screen == Screen.Household;
+        // The filter bar shows only on a screen that uses the filters.
+        FiltersView.IsVisible = overview;
+        if (overview)
+        {
+            _filters?.Refresh();
+            _overview?.Refresh();
+        }
+
         if (screen == Screen.Household)
         {
             _household?.Refresh();
@@ -101,6 +119,8 @@ public partial class MainWindow : Window
     internal void UseRestoredSession(VaultSession opened)
     {
         _session = opened;
+        _filters?.Refresh();
+        _overview?.Refresh();
         _household?.Refresh();
         _import?.Clear();
     }

@@ -58,7 +58,13 @@
           </StackPanel>
         </Border>
 
+        <local:FiltersView x:Name="FiltersView"
+                           DockPanel.Dock="Top"
+                           Margin="16,8,16,0"
+                           IsVisible="False" />
+
         <TextBlock x:Name="Heading"
+                   DockPanel.Dock="Top"
                    Margin="16,12,16,0"
                    FontSize="16" FontWeight="SemiBold"
                    AutomationProperties.HeadingLevel="1"
@@ -71,6 +77,7 @@
                        TextWrapping="Wrap"
                        Text="{Binding Texts.NotBuiltYet}" />
           </ScrollViewer>
+          <local:OverviewView x:Name="OverviewView" IsVisible="False" />
           <local:ImportView x:Name="ImportView" IsVisible="False" />
           <local:HouseholdView x:Name="HouseholdView" IsVisible="False" />
         </Panel>

@@ -1,0 +1,126 @@
+using System.ComponentModel;
+using NetWorth.DAL;
+using NetWorth.Lib;
+
+namespace NetWorth.App;
+
+/// <summary>
+/// The filters above the screens: person, account and period. One instance is shared by the screens
+/// that use filters, so a choice stays when the screen changes. The account list follows the person:
+/// the other person's own accounts are not offered, and a joint account is offered for its half.
+/// </summary>
+public sealed class FiltersViewModel : INotifyPropertyChanged
+{
+    private static readonly int[] Periods = [24, 12, 6];
+
+    private readonly Func<VaultSession?> _session;
+    private readonly Func<Texts> _texts;
+    private int _personIndex;
+    private int _accountIndex;
+    private int _periodIndex;
+    private long[] _accountIds = [];
+    public FiltersViewModel(Func<VaultSession?> session, Func<Texts> texts)
+    {
+        _session = session;
+        _texts = texts;
+        AccountNames = [texts().AllAccounts];
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public Texts Texts => _texts();
+
+    public IReadOnlyList<string> PersonNames => [Texts.Household, Texts.OwnerMe, Texts.OwnerPartner];
+
+    public int PersonIndex
+    {
+        get => _personIndex;
+        set
+        {
+            // The combo box reports -1 while its list is replaced (a language switch); keep the value.
+            if (value < 0 || value == _personIndex)
+                return;
+
+            _personIndex = value;
+            _accountIndex = 0;
+            Changed(nameof(PersonIndex));
+            Changed(nameof(Person));
+            Changed(nameof(HasJointNote));
+            Refresh();
+        }
+    }
+
+    /// <summary>The picked person; the index and the enum run in the same order.</summary>
+    public PersonFilter Person => (PersonFilter)_personIndex;
+
+    public IReadOnlyList<string> AccountNames { get; private set; }
+
+    public int AccountIndex
+    {
+        get => _accountIndex;
+        set
+        {
+            if (value < 0 || value == _accountIndex)
+                return;
+
+            _accountIndex = value;
+            Changed(nameof(AccountIndex));
+            Changed(nameof(AccountId));
+        }
+    }
+
+    /// <summary>The picked account, or null for all accounts.</summary>
+    public long? AccountId => _accountIndex > 0 && _accountIndex <= _accountIds.Length ? _accountIds[_accountIndex - 1] : null;
+
+    public IReadOnlyList<string> PeriodNames => Periods.Select(months => string.Format(Texts.LastMonths, months)).ToList();
+
+    public int PeriodIndex
+    {
+        get => _periodIndex;
+        set
+        {
+            if (value < 0 || value == _periodIndex)
+                return;
+
+            _periodIndex = value;
+            Changed(nameof(PeriodIndex));
+            Changed(nameof(PeriodMonths));
+        }
+    }
+
+    public int PeriodMonths => Periods[_periodIndex];
+
+    public bool HasJointNote => Person != PersonFilter.Household;
+
+    public string JointNote => Texts.JointCountsHalf;
+
+    /// <summary>Reads the accounts from the database, keeping the account pick when it still exists.</summary>
+    public void Refresh()
+    {
+        var accounts = _session()?.ListAccounts() ?? [];
+        var visible = accounts.Where(account => Shares.Of(account.Owner, Person) > 0).ToList();
+        var previousId = AccountId;
+        _accountIds = visible.Select(account => account.Id).ToArray();
+        AccountNames = [Texts.AllAccounts, .. visible.Select(account => account.Iban)];
+        _accountIndex = previousId is { } id && _accountIds.Contains(id) ? Array.IndexOf(_accountIds, id) + 1 : 0;
+        Changed(nameof(AccountNames));
+        Changed(nameof(AccountIndex));
+        Changed(nameof(AccountId));
+    }
+
+    /// <summary>Re-builds every text after a language switch.</summary>
+    public void RefreshTexts()
+    {
+        Changed(nameof(Texts));
+        Changed(nameof(PersonNames));
+        Changed(nameof(PeriodNames));
+        Changed(nameof(JointNote));
+        Refresh();
+        // The new name lists clear the combo boxes; push the kept indices back into them.
+        Changed(nameof(PersonIndex));
+        Changed(nameof(AccountIndex));
+        Changed(nameof(PeriodIndex));
+    }
+
+    private void Changed(string property) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
+}
