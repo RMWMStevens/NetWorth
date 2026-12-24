@@ -87,9 +87,15 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
 
             var (balances, dataUpTo) = BalancesOf(session!, account);
             var carried = BalanceSeries.CarryForward(balances, firstMonth, currentMonth);
-            series.Add(new AccountSeries(carried, share));
+            // Only euros count in the total; another currency would add apples and pears. The
+            // account stays in the list, with its own currency on its balance.
+            if (account.Currency == "EUR")
+            {
+                series.Add(new AccountSeries(carried, share));
+            }
+
             var balance = carried.Count > 0
-                ? AmountText.Euros((long)Math.Round(share * carried[^1].BalanceCents, MidpointRounding.AwayFromZero), withCents: true)
+                ? AmountText.InCurrency(account.Currency, (long)Math.Round(share * carried[^1].BalanceCents, MidpointRounding.AwayFromZero), withCents: true)
                 : "-";
             rows.Add(new OverviewAccountRow(
                 account.Iban,

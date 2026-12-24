@@ -91,6 +91,22 @@ public sealed class OverviewViewModelTests : IDisposable
         new RabobankImporter().ImportFile(Session, path, choices);
     }
 
+    // The same export as a USD account, so the overview has a currency that is not euro.
+    private void ImportUsdAccount()
+    {
+        var path = _temp.PathTo("rabobank-usd.csv");
+        var lines = File.ReadAllLines(TestFiles.PathOf("rabobank.csv"))
+            .Select(line => line
+                .Replace("NL00TEST0000000001", "NL00TEST0000000009", StringComparison.Ordinal)
+                .Replace("\"EUR\"", "\"USD\"", StringComparison.Ordinal));
+        File.WriteAllLines(path, lines);
+        var choices = new Dictionary<AccountKey, NewAccountChoice>
+        {
+            [new AccountKey("NL00TEST0000000009", "USD")] = new(AccountOwner.Me, AccountLevel.Everything),
+        };
+        new RabobankImporter().ImportFile(Session, path, choices);
+    }
+
     [Fact]
     public void Refresh_WithOneAccount_ShowsTheNetWorthAndTheAccount()
     {
@@ -119,6 +135,20 @@ public sealed class OverviewViewModelTests : IDisposable
         Assert.Equal(_texts.OwnerMe, row.OwnerName);
         Assert.Equal("31-01-2026", row.DataUpTo);
         Assert.Equal(AmountText.Euros(82575, withCents: true), row.Balance);
+    }
+
+    [Fact]
+    public void Refresh_WithAnAccountInAnotherCurrency_LeavesItOutOfTheTotalAndShowsItsCurrency()
+    {
+        ImportRabobank();
+        ImportUsdAccount();
+        var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
+
+        Assert.Equal(AmountText.Euros(82575), model.NetWorthText);
+        Assert.Equal(2, model.Accounts.Count);
+        var usd = model.Accounts.Single(row => row.Iban == "NL00TEST0000000009");
+        Assert.Equal(AmountText.InCurrency("USD", 82575, withCents: true), usd.Balance);
+        Assert.DoesNotContain("€", usd.Balance, StringComparison.Ordinal);
     }
 
     [Fact]
