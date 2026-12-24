@@ -133,5 +133,7 @@ public sealed class NetWorthChart : Control
     }
 
     private static IBrush Resource(string key) =>
-        Application.Current!.TryGetResource(key, ThemeVariant.Dark, out var value) ? (IBrush)value! : Brushes.Transparent;
+        Application.Current!.TryGetResource(key, ThemeVariant.Dark, out var value)
+            ? (IBrush)value!
+            : throw new InvalidOperationException($"The app has no brush named '{key}', so the chart cannot draw.");
 }
