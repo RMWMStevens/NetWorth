@@ -63,6 +63,12 @@ public sealed class SpendingViewModel : INotifyPropertyChanged
 
     public bool HasBalancesOnlyNote => BalancesOnlyNote is not null;
 
+    public string? DataUpToNote { get; private set; }
+
+    public bool HasDataUpToNote => DataUpToNote is not null;
+
+    public string PaymentsTitle { get; private set; } = "";
+
     public string Title { get; private set; } = "";
 
     public string TotalText { get; private set; } = "";
@@ -196,7 +202,9 @@ public sealed class SpendingViewModel : INotifyPropertyChanged
         // The column is narrow and the title above it has the year, so the heading is the month alone.
         MonthHeader = BalanceSeries.DateOf(month).ToString("MMMM", CultureInfo.CurrentCulture);
         Title = string.Format(Texts.SpendingIn, SpendingPanels.MonthName(month));
-        TotalText = flows is null ? "-" : AmountText.Euros(SpendingPanels.Total(flows, month, filter));
+        TotalText = flows is null ? "-" : SpendingPanels.TotalText(flows, month, filter);
+        DataUpToNote = flows is null ? null : SpendingPanels.PaymentsUpToNote(Texts, flows, month);
+        PaymentsTitle = string.Format(Texts.PaymentsIn, SpendingPanels.MonthName(month));
         Rows = flows is null ? [] : SpendingPanels.Rows(flows, month, filter, Texts);
         BuildYear(flows, month, filter);
 
@@ -209,6 +217,9 @@ public sealed class SpendingViewModel : INotifyPropertyChanged
         Changed(nameof(MonthHeader));
         Changed(nameof(Title));
         Changed(nameof(TotalText));
+        Changed(nameof(DataUpToNote));
+        Changed(nameof(HasDataUpToNote));
+        Changed(nameof(PaymentsTitle));
         Changed(nameof(HasRows));
         Changed(nameof(HasNoRows));
         BuildDetail();
@@ -224,13 +235,17 @@ public sealed class SpendingViewModel : INotifyPropertyChanged
         }
         else
         {
-            var rows = Rows.Select(row =>
+            // A month the payments do not reach shows a dash, not zero.
+            var known = flows.Known(months).ToHashSet(StringComparer.Ordinal);
+            SpendingYearRow RowOf(string name, Func<string, long> spent, bool isTotal)
             {
-                var cents = months.Select(shown => flows.Spending(shown, row.Category)).ToList();
-                return new SpendingYearRow(row.Name, cents.Select(value => AmountText.Euros(value)).ToList(), AmountText.Euros(cents.Sum()), false);
-            }).ToList();
-            var totals = months.Select(shown => SpendingPanels.Total(flows, shown, filter)).ToList();
-            rows.Add(new SpendingYearRow(Texts.Total, totals.Select(value => AmountText.Euros(value)).ToList(), AmountText.Euros(totals.Sum()), true));
+                var cents = months.Select(spent).ToList();
+                var cells = months.Select((shown, index) => known.Contains(shown) ? AmountText.Euros(cents[index]) : "-").ToList();
+                return new SpendingYearRow(name, cells, AmountText.Euros(cents.Sum()), isTotal);
+            }
+
+            var rows = Rows.Select(row => RowOf(row.Name, shown => flows.Spending(shown, row.Category), false)).ToList();
+            rows.Add(RowOf(Texts.Total, shown => SpendingPanels.Total(flows, shown, filter), true));
             YearRows = rows;
         }
 
@@ -246,7 +261,8 @@ public sealed class SpendingViewModel : INotifyPropertyChanged
             var months = flows.Known(BalanceSeries.MonthsUpTo(month, _filters.PeriodMonths));
             DetailTitle = string.Format(Texts.CategoryPerMonth, picked.Name);
             Bars = months.Select(shown => new MonthBar(shown, flows.Spending(shown, picked.Category))).ToList();
-            AverageCents = flows.Average(months, picked.Category);
+            // The same average the table holds the month against, so the screen has one.
+            AverageCents = SpendingPanels.Average(flows, month, picked.Category);
             DetailMonths = months.Reverse()
                 .Select(shown => new MonthRow(SpendingPanels.MonthName(shown), AmountText.Euros(flows.Spending(shown, picked.Category))))
                 .ToList();

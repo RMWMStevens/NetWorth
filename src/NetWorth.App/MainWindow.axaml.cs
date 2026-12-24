@@ -109,13 +109,9 @@ public partial class MainWindow : Window
         ImportView.IsVisible = screen == Screen.Import;
         HouseholdView.IsVisible = screen == Screen.Household;
         TransactionsView.IsVisible = transactions;
-        // The filter bar shows only on a screen that uses the filters. All of those read categories.
+        // The filter bar shows only on a screen that uses the filters.
         var filtered = overview || spending || transactions;
         FiltersView.IsVisible = filtered;
-        if (_filters is not null)
-        {
-            _filters.CategoryFilterVisible = filtered;
-        }
 
         // A filter pick refreshes only the visible screen; this method refreshes a screen when it
         // opens, so a hidden screen reads nothing.

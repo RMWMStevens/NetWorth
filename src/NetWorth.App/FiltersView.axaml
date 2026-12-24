@@ -30,7 +30,7 @@
                 SelectedIndex="{Binding PeriodIndex}"
                 AutomationProperties.Name="{Binding Texts.Period}" />
     </StackPanel>
-    <StackPanel Spacing="2" Margin="0,0,16,8" IsVisible="{Binding CategoryFilterVisible}">
+    <StackPanel Spacing="2" Margin="0,0,16,8">
       <Label Content="{Binding Texts.Category}" Target="CategoryBox" Foreground="{StaticResource Muted}" />
       <ComboBox x:Name="CategoryBox"
                 MinHeight="44" MinWidth="200"

@@ -7,6 +7,10 @@
   <Panel>
     <ScrollViewer IsVisible="{Binding HasPayments}">
       <StackPanel Spacing="12">
+        <TextBlock Text="{Binding DataUpToNote}"
+                   IsVisible="{Binding HasDataUpToNote}"
+                   TextWrapping="Wrap"
+                   Foreground="{StaticResource Muted}" />
         <TextBlock Text="{Binding BalancesOnlyNote}"
                    IsVisible="{Binding HasBalancesOnlyNote}"
                    TextWrapping="Wrap"
@@ -26,10 +30,10 @@
                 <TextBlock Grid.Column="1" Text="{Binding TotalText}" FontSize="16" FontWeight="Bold" />
               </Grid>
               <!-- The margins match the padding and bar of a list row, so the headings line up. -->
-              <Grid ColumnDefinitions="3*,2*,80,104" Margin="15,0,12,0" MinHeight="30">
+              <Grid ColumnDefinitions="3*,2*,80,124" Margin="15,0,12,0" MinHeight="30">
                 <TextBlock Text="{Binding Texts.Category}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="1" Text="{Binding Texts.CategoryBarHeader}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" />
-                <TextBlock Grid.Column="2" Text="{Binding MonthHeader}" Foreground="{StaticResource Muted}" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="2" Text="{Binding MonthHeader}" Foreground="{StaticResource Muted}" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
                 <TextBlock Grid.Column="3" Text="{Binding Texts.AgainstAverage}" Foreground="{StaticResource Muted}" HorizontalAlignment="Right" VerticalAlignment="Center" TextWrapping="Wrap" />
               </Grid>
               <TextBlock Text="{Binding Texts.NoSpending}"
@@ -91,6 +95,7 @@
                 </ItemsControl>
               </StackPanel>
 
+              <TextBlock Text="{Binding PaymentsTitle}" FontWeight="SemiBold" AutomationProperties.HeadingLevel="3" TextWrapping="Wrap" />
               <StackPanel Grid.IsSharedSizeScope="True">
                 <Grid MinHeight="30">
                   <Grid.ColumnDefinitions>
@@ -104,7 +109,7 @@
                   <TextBlock Grid.Column="2" Text="{Binding Texts.Account}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
                   <TextBlock Grid.Column="3" Text="{Binding Texts.Amount}" Foreground="{StaticResource Muted}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                 </Grid>
-                <ItemsControl ItemsSource="{Binding Payments}" AutomationProperties.Name="{Binding DetailTitle}">
+                <ItemsControl ItemsSource="{Binding Payments}" AutomationProperties.Name="{Binding PaymentsTitle}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="local:SpendingPaymentRow">
                       <Grid MinHeight="30">
@@ -140,7 +145,18 @@
                 IsVisible="{Binding HasRows}">
           <StackPanel Spacing="8">
             <TextBlock Text="{Binding Texts.TwelveMonths}" FontSize="16" FontWeight="SemiBold" AutomationProperties.HeadingLevel="2" />
-            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+            <!-- Focusable, so the arrow keys reach the months that a narrow window cuts off. -->
+            <ScrollViewer x:Name="YearScroll"
+                          HorizontalScrollBarVisibility="Auto"
+                          VerticalScrollBarVisibility="Disabled"
+                          Focusable="True"
+                          KeyDown="YearScrollKeyDown"
+                          AutomationProperties.Name="{Binding Texts.TwelveMonths}">
+              <ScrollViewer.FocusAdorner>
+                <FocusAdornerTemplate>
+                  <Border BorderBrush="{StaticResource Accent}" BorderThickness="2" />
+                </FocusAdornerTemplate>
+              </ScrollViewer.FocusAdorner>
               <StackPanel x:Name="YearTable" Grid.IsSharedSizeScope="True" MinWidth="960">
                 <Grid x:Name="YearHeader" MinHeight="30">
                   <Grid.ColumnDefinitions>
@@ -185,7 +201,7 @@
                 <ItemsControl ItemsSource="{Binding YearRows}" AutomationProperties.Name="{Binding Texts.TwelveMonths}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="local:SpendingYearRow">
-                      <Grid MinHeight="30" Classes.total="{Binding IsTotal}" AutomationProperties.Name="{Binding AutomationName}">
+                      <Grid MinHeight="30" Classes.total="{Binding IsTotal}">
                         <Grid.ColumnDefinitions>
                           <ColumnDefinition Width="*" />
                           <ColumnDefinition Width="Auto" SharedSizeGroup="Year1" />

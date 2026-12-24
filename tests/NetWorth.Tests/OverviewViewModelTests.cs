@@ -365,7 +365,13 @@ public sealed class OverviewViewModelTests : IDisposable
         Assert.Equal(AmountText.SignedEuros(180_000), model.LeftOverText);
         // Income 6000, spent 2200.
         Assert.Equal("63%", model.SavingsRateText);
-        Assert.Equal(12, model.FlowBars.Count);
+        // Only the months with data: October and November.
+        Assert.Equal(2, model.FlowBars.Count);
+        Assert.Equal(2, model.FlowRows.Count);
+        Assert.Equal(string.Format(_texts.PaymentsUpTo, "25-11-2026"), model.DataUpToNote);
+        model.ToggleFlowTable();
+        Assert.True(model.IsFlowTableVisible);
+        Assert.Equal(_texts.HideTable, model.FlowTableButtonText);
         Assert.Equal(new MonthBar("2026-11", 120_000, 300_000), model.FlowBars[^1]);
         Assert.Equal("November 2026", model.FlowRows[0].Month);
         Assert.Equal($"{string.Format(_texts.SpendingIn, "November 2026")}: {AmountText.Euros(120_000)}", model.SpendingTitle);
@@ -378,6 +384,17 @@ public sealed class OverviewViewModelTests : IDisposable
         Assert.Equal([Category.Groceries], model.SpendingRows.Select(row => row.Category!.Value));
         Assert.Equal("63%", model.SavingsRateText);
         Assert.Equal(AmountText.SignedEuros(180_000), model.LeftOverText);
+
+        // The account filter narrows the strip, the chart and the panel.
+        var other = Session.AddAccount(2);
+        Session.Pay(other, new DateOnly(2026, 11, 8), -5_000, Category.Groceries);
+        filters.Refresh();
+        filters.AccountIndex = filters.AccountNames.ToList().IndexOf(other.Iban);
+        model.Refresh();
+
+        Assert.Equal(AmountText.SignedEuros(-5_000), model.LeftOverText);
+        Assert.Equal([new MonthBar("2026-11", 5_000, 0)], model.FlowBars);
+        Assert.Equal(AmountText.Euros(5_000), model.SpendingRows.Single().Amount);
     }
 
     [Fact]

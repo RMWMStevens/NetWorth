@@ -170,6 +170,14 @@ public class OverviewWindowTests
                 Assert.True(block.Bounds.Width + 1 >= needed, $"'{block.Text}' needs {needed:0} px but its cell has {block.Bounds.Width:0} px");
             }
 
+            // The strip wraps: none of its numbers falls off the window.
+            foreach (var block in Find<WrapPanel>(overview, "Strip").GetVisualDescendants().OfType<TextBlock>())
+            {
+                var end = block.TranslatePoint(new Point(block.Bounds.Width, 0), overview)!.Value.X;
+                Assert.True(end <= overview.Bounds.Width, $"'{block.Text}' ends at {end:0} px in a view of {overview.Bounds.Width:0} px");
+                Assert.True(block.Bounds.Width + 1 >= TextWidth(block), $"'{block.Text}' is clipped");
+            }
+
             // The header and the rows share their column widths, so the columns line up.
             var rows = accounts.GetVisualDescendants().OfType<Grid>().Where(grid => grid.ColumnDefinitions.Count == 4).ToList();
             Assert.NotEmpty(rows);

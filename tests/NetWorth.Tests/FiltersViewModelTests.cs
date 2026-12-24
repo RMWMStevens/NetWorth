@@ -242,7 +242,6 @@ public sealed class FiltersViewModelTests : IDisposable
         Assert.Contains(_texts.CategoryOwnTransfer, names);
         // Every category, the three groups and the "All categories" line.
         Assert.Equal(Enum.GetValues<Category>().Length + Enum.GetValues<CategoryGroup>().Length + 1, names.Count);
-        Assert.False(model.CategoryFilterVisible);
         Assert.Equal(CategoryFilter.All, model.SelectedCategoryFilter);
     }
 

@@ -1,16 +1,5 @@
 namespace NetWorth.Lib;
 
-/// <summary>What a payment is for the totals: money in, money spent, or neither.</summary>
-public enum FlowKind
-{
-    Income,
-    Spending,
-    Neither,
-}
-
-/// <summary>One payment as the totals count it: its date, its category and the counted amount.</summary>
-public readonly record struct Flow(DateOnly Date, Category? Category, long AmountCents);
-
 /// <summary>
 /// Income and spending per month and category. A payment in the category Income counts as income,
 /// an own transfer counts as neither, and any other category counts as spending, where money back
@@ -25,13 +14,14 @@ public sealed class MonthlyFlows
 
     public MonthlyFlows(IEnumerable<Flow> flows)
     {
+        DateOnly? first = null;
         foreach (var (date, category, amount) in flows)
         {
             var month = BalanceSeries.MonthOf(date);
-            if (FirstMonth is null || string.CompareOrdinal(month, FirstMonth) < 0)
-            {
-                FirstMonth = month;
-            }
+            if (first is null || date < first)
+                first = date;
+            if (LastDate is null || date > LastDate)
+                LastDate = date;
 
             switch (KindOf(category, amount))
             {
@@ -44,10 +34,15 @@ public sealed class MonthlyFlows
                     break;
             }
         }
+
+        FirstMonth = first is { } oldest ? BalanceSeries.MonthOf(oldest) : null;
     }
 
     /// <summary>The month (yyyy-MM) of the oldest payment, or null without payments.</summary>
     public string? FirstMonth { get; }
+
+    /// <summary>The date of the newest payment, or null without payments.</summary>
+    public DateOnly? LastDate { get; }
 
     public static FlowKind KindOf(Category? category, long amountCents) => category switch
     {
@@ -65,8 +60,8 @@ public sealed class MonthlyFlows
     public long TotalSpending(string month) => _totalSpending.GetValueOrDefault(month);
 
     /// <summary>
-    /// The mean spending in a category over the given months, leaving out the months before the
-    /// first payment. Null when none of the months is left.
+    /// The mean spending in a category over the given months, leaving out the months the payments do
+    /// not reach. Null when none of the months is left.
     /// </summary>
     public long? Average(IReadOnlyList<string> months, Category? category)
     {
@@ -76,9 +71,18 @@ public sealed class MonthlyFlows
             : (long)Math.Round(known.Sum(month => Spending(month, category)) / (double)known.Count, MidpointRounding.AwayFromZero);
     }
 
-    /// <summary>The months from the first payment on.</summary>
-    public IReadOnlyList<string> Known(IReadOnlyList<string> months) =>
-        months.Where(month => FirstMonth is not null && string.CompareOrdinal(month, FirstMonth) >= 0).ToList();
+    /// <summary>
+    /// The months from the first payment to the last one. A month outside that has no data, which is
+    /// not the same as nothing spent.
+    /// </summary>
+    public IReadOnlyList<string> Known(IReadOnlyList<string> months)
+    {
+        if (FirstMonth is not { } first || LastDate is not { } newest)
+            return [];
+
+        var last = BalanceSeries.MonthOf(newest);
+        return months.Where(month => string.CompareOrdinal(month, first) >= 0 && string.CompareOrdinal(month, last) <= 0).ToList();
+    }
 
     /// <summary>The part of the income of these months that was not spent, or null without income.</summary>
     public double? SavingsRate(IReadOnlyList<string> months)

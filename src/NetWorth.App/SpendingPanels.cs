@@ -4,24 +4,6 @@ using NetWorth.Lib;
 
 namespace NetWorth.App;
 
-/// <summary>
-/// One category of the spending of a month: its amount against the average of the months before,
-/// as texts and as parts of the largest value for the bar. A null category is spending without one.
-/// </summary>
-public sealed record CategorySpendingRow(
-    Category? Category,
-    string Name,
-    double NowPart,
-    double? AveragePart,
-    string Amount,
-    string Difference,
-    bool IsMore,
-    bool IsLess)
-{
-    /// <summary>The name a screen reader announces for the row.</summary>
-    public string AutomationName => $"{Name}, {Amount}, {Difference}";
-}
-
 /// <summary>What the Spending screen and the overview both show about spending.</summary>
 internal static class SpendingPanels
 {
@@ -60,20 +42,34 @@ internal static class SpendingPanels
         accounts > 0 ? string.Format(texts.BalancesOnlyNote, accounts) : null;
 
     /// <summary>
+    /// How far the payments go, when they stop before the end of the shown month: its numbers may
+    /// then be short. Null when they reach the end.
+    /// </summary>
+    public static string? PaymentsUpToNote(Texts texts, MonthlyFlows flows, string month) =>
+        flows.LastDate is { } last && last < BalanceSeries.DateOf(month).AddMonths(1).AddDays(-1)
+            ? string.Format(texts.PaymentsUpTo, last.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture))
+            : null;
+
+    /// <summary>The average a month's spending in a category is held against: that of the months before it.</summary>
+    public static long? Average(MonthlyFlows flows, string month, Category? category) =>
+        flows.Average(BalanceSeries.MonthsUpTo(BalanceSeries.MonthsBefore(month, 1), AverageMonths), category);
+
+    /// <summary>
     /// The spending categories the filter shows, the largest of the month first. The row for
-    /// spending without a category is there only when it holds something.
+    /// spending without a category is there only when it holds something. A month the payments do
+    /// not reach has no amounts.
     /// </summary>
     public static IReadOnlyList<CategorySpendingRow> Rows(MonthlyFlows flows, string month, CategoryFilter filter, Texts texts)
     {
-        var before = BalanceSeries.MonthsUpTo(BalanceSeries.MonthsBefore(month, 1), AverageMonths);
         var year = BalanceSeries.MonthsUpTo(month, AverageMonths);
+        var known = flows.Known([month]).Count > 0;
         var values = Enum.GetValues<CategoryGroup>()
             .SelectMany(Categories.Of)
             .Select(category => (Category?)category)
             .Append(null)
             .Where(filter.Matches)
             .Where(category => category is not null || year.Any(shown => flows.Spending(shown, null) != 0))
-            .Select(category => (Category: category, Now: flows.Spending(month, category), Average: flows.Average(before, category)))
+            .Select(category => (Category: category, Now: flows.Spending(month, category), Average: Average(flows, month, category)))
             .OrderByDescending(value => value.Now)
             .ThenByDescending(value => value.Average ?? 0)
             .ToList();
@@ -81,7 +77,7 @@ internal static class SpendingPanels
 
         return values.Select(value =>
         {
-            var difference = value.Now - value.Average;
+            var difference = known ? value.Now - value.Average : null;
             var isMore = difference >= UsualWithinCents;
             var isLess = difference <= -UsualWithinCents;
             var text = difference is not { } cents ? "-"
@@ -93,7 +89,7 @@ internal static class SpendingPanels
                 NameOf(texts, value.Category),
                 Math.Max(0, value.Now) / top,
                 value.Average is { } average ? Math.Max(0, average) / top : null,
-                AmountText.Euros(value.Now),
+                known ? AmountText.Euros(value.Now) : "-",
                 text,
                 isMore,
                 isLess);
@@ -105,4 +101,8 @@ internal static class SpendingPanels
         Categories.All.Select(category => (Category?)category).Append(null)
             .Where(filter.Matches)
             .Sum(category => flows.Spending(month, category));
+
+    /// <summary>The total as text; a dash for a month the payments do not reach.</summary>
+    public static string TotalText(MonthlyFlows flows, string month, CategoryFilter filter) =>
+        flows.Known([month]).Count > 0 ? AmountText.Euros(Total(flows, month, filter)) : "-";
 }

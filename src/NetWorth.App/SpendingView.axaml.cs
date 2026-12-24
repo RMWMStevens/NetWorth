@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 
 namespace NetWorth.App;
@@ -11,6 +12,9 @@ public partial class SpendingView : UserControl
     // gets seven twelfths of the width, and its rows need about 550 px.
     private const double StackBelowWidth = 1040;
 
+    // One arrow key moves the twelve-month table about one month column.
+    private const double ScrollStep = 80;
+
     public SpendingView()
     {
         InitializeComponent();
@@ -20,6 +24,18 @@ public partial class SpendingView : UserControl
     private SpendingViewModel Model => (SpendingViewModel)DataContext!;
 
     private void ToggleTableClick(object? sender, RoutedEventArgs e) => Model.ToggleTable();
+
+    // A ScrollViewer does nothing with the arrow keys by itself.
+    private void YearScrollKeyDown(object? sender, KeyEventArgs e)
+    {
+        var step = e.Key switch { Key.Right => ScrollStep, Key.Left => -ScrollStep, _ => 0 };
+        if (step == 0)
+            return;
+
+        var furthest = Math.Max(0, YearScroll.Extent.Width - YearScroll.Viewport.Width);
+        YearScroll.Offset = YearScroll.Offset.WithX(Math.Clamp(YearScroll.Offset.X + step, 0, furthest));
+        e.Handled = true;
+    }
 
     private void LayoutPanels(double width)
     {

@@ -5,9 +5,6 @@ using Avalonia.Media;
 
 namespace NetWorth.App;
 
-/// <summary>One month of a bar chart: the filled bar, and the wider outlined bar behind it when it has one.</summary>
-public sealed record MonthBar(string Month, long Cents, long? OutlineCents = null);
-
 /// <summary>
 /// Bars per month over a zero line, with an optional dashed line at the average. The spending of a
 /// category is one bar a month; income against spending adds the income as an outline, so the two
@@ -63,7 +60,7 @@ public sealed class MonthBarsChart : Control
             return;
         }
 
-        var values = bars.SelectMany(bar => new[] { bar.Cents, bar.OutlineCents ?? 0 }).Append(0).ToList();
+        var values = bars.SelectMany(bar => new[] { bar.Cents, bar.OutlineCents ?? 0 }).Append(0).Append(_averageCents ?? 0).ToList();
         var lowest = values.Min();
         var highest = values.Max();
         if (highest == lowest)
@@ -79,9 +76,10 @@ public sealed class MonthBarsChart : Control
         var outline = new Pen(ChartParts.Resource("Good"), 2);
         var muted = ChartParts.Resource("Muted");
 
-        // A bar from the zero line to its value, this part of the slot wide.
+        // A bar from the zero line to its value, this part of the slot wide. A value below zero
+        // hangs under the line: a rectangle needs its top first, or nothing is drawn.
         Rect BarAt(int index, double part, long cents) =>
-            new(new Point(left + (index * slot) + (slot * (1 - part) / 2), Y(cents)), new Point(left + (index * slot) + (slot * (1 + part) / 2), Y(0)));
+            new(left + (index * slot) + (slot * (1 - part) / 2), Math.Min(Y(cents), Y(0)), slot * part, Math.Abs(Y(cents) - Y(0)));
 
         var every = ChartParts.LabelInterval(bars.Count, plotWidth);
         for (var index = 0; index < bars.Count; index++)
@@ -105,7 +103,7 @@ public sealed class MonthBarsChart : Control
             }
         }
 
-        if (_averageCents is { } average && average >= lowest && average <= highest)
+        if (_averageCents is { } average)
         {
             var dashed = new Pen(ChartParts.Resource("Ink"), 2, new DashStyle([3, 2], 0));
             context.DrawLine(dashed, new Point(left, Y(average)), new Point(left + plotWidth, Y(average)));

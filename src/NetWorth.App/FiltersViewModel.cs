@@ -21,7 +21,6 @@ public sealed class FiltersViewModel : INotifyPropertyChanged
     private int _accountIndex;
     private int _periodIndex;
     private int _categoryIndex;
-    private bool _categoryFilterVisible;
     private long[] _accountIds = [];
     public FiltersViewModel(Func<VaultSession?> session, Func<Texts> texts)
     {
@@ -134,20 +133,6 @@ public sealed class FiltersViewModel : INotifyPropertyChanged
     /// <summary>The picked category filter; index 0 is all categories.</summary>
     public CategoryFilter SelectedCategoryFilter =>
         _categoryIndex >= 0 && _categoryIndex < CategoryItems.Count ? CategoryItems[_categoryIndex].Filter : CategoryFilter.All;
-
-    /// <summary>Whether the bar shows the category filter: only on a screen that reads categories.</summary>
-    public bool CategoryFilterVisible
-    {
-        get => _categoryFilterVisible;
-        set
-        {
-            if (value == _categoryFilterVisible)
-                return;
-
-            _categoryFilterVisible = value;
-            Notify(nameof(CategoryFilterVisible));
-        }
-    }
 
     public bool HasJointNote => Person != PersonFilter.Household;
 

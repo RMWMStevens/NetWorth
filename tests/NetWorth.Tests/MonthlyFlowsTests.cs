@@ -51,6 +51,15 @@ public class MonthlyFlowsTests
     }
 
     [Fact]
+    public void Known_LeavesOutTheMonthsThePaymentsDoNotReach()
+    {
+        Assert.Equal(new DateOnly(2026, 11, 3), Flows.LastDate);
+        Assert.Equal(SeptemberToNovember, Flows.Known(["2026-08", "2026-09", "2026-10", "2026-11", "2026-12"]));
+        // December has no data, so it does not lower the average as a month with nothing spent would.
+        Assert.Equal(17_000, Flows.Average(["2026-11", "2026-12"], Category.Groceries));
+    }
+
+    [Fact]
     public void SavingsRate_IsThePartOfTheIncomeNotSpent()
     {
         // Income 6030, spent 1180 + 300 + 171 = 1651.

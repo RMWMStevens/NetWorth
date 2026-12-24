@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using NetWorth.App;
@@ -12,7 +13,7 @@ namespace NetWorth.Tests;
 
 /// <summary>
 /// The Spending screen and the overview's spending panels in the real window, with payments in every
-/// category for thirteen months up to today, so every row the screens can hold is there.
+/// category for the thirteen months before this one, so every row the screens can hold is there.
 /// </summary>
 public class SpendingWindowTests
 {
@@ -74,6 +75,62 @@ public class SpendingWindowTests
     }
 
     [AvaloniaFact]
+    public void YearTable_ScrollsWithTheArrowKeys()
+    {
+        using var temp = new TempFolder();
+        var (window, session) = Open(temp, 680, 800);
+        try
+        {
+            var scroll = Find<ScrollViewer>(Find<SpendingView>(window, "SpendingView"), "YearScroll");
+            Assert.True(scroll.Extent.Width > scroll.Viewport.Width, "the table is not cut off, so there is nothing to scroll");
+            Assert.True(scroll.Focus(NavigationMethod.Tab));
+            Dispatcher.UIThread.RunJobs();
+
+            window.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
+            Dispatcher.UIThread.RunJobs();
+            var right = scroll.Offset.X;
+            window.KeyPress(Key.Left, RawInputModifiers.None, PhysicalKey.ArrowLeft, null);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(right > 0, "the right arrow did not scroll");
+            Assert.Equal(0, scroll.Offset.X);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+            session.Dispose();
+        }
+    }
+
+    // The longest texts of a row: a Dutch difference next to an amount in thousands.
+    [AvaloniaTheory]
+    [InlineData(1920, 1080)]
+    [InlineData(1360, 800)]
+    public void Overview_InDutch_TheAmountAndTheDifferenceOfARowDoNotTouch(int width, int height)
+    {
+        using var temp = new TempFolder();
+        var (window, session) = Open(temp, width, height, Screen.Overview, Language.Dutch);
+        try
+        {
+            var overview = Find<OverviewView>(window, "OverviewView");
+            foreach (var row in overview.GetVisualDescendants().OfType<CategorySpendingRowView>())
+            {
+                var texts = row.GetVisualDescendants().OfType<TextBlock>().ToList();
+                var amountEnd = texts[1].TranslatePoint(new Point(texts[1].Bounds.Width, 0), row)!.Value.X;
+                var differenceStart = texts[2].TranslatePoint(new Point(0, 0), row)!.Value.X;
+                Assert.True(differenceStart - amountEnd >= 4, $"'{texts[1].Text}' and '{texts[2].Text}' are {differenceStart - amountEnd:0} px apart");
+            }
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+            session.Dispose();
+        }
+    }
+
+    [AvaloniaFact]
     public void Overview_WithEveryCategory_FitsA1920x1080ScreenWithoutScrolling()
     {
         using var temp = new TempFolder();
@@ -95,7 +152,7 @@ public class SpendingWindowTests
         }
     }
 
-    private static (MainWindow Window, VaultSession Session) Open(TempFolder temp, int width, int height, Screen screen = Screen.Spending)
+    private static (MainWindow Window, VaultSession Session) Open(TempFolder temp, int width, int height, Screen screen = Screen.Spending, Language language = Language.English)
     {
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
         vault.Create(RecoveryKey.Generate());
@@ -115,7 +172,7 @@ public class SpendingWindowTests
             }
         }
 
-        var window = new MainWindow(session, vault, Language.English, _ => { });
+        var window = new MainWindow(session, vault, language, _ => { });
         window.Show();
         window.Width = width;
         window.Height = height;
