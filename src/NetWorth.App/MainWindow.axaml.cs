@@ -23,6 +23,23 @@ public partial class MainWindow : Window
         MakeBackupItem.IsEnabled = false;
         RestoreBackupItem.IsEnabled = false;
         DataContextChanged += (_, _) => WireScreens();
+        PageScroll.LayoutUpdated += (_, _) => FitPage();
+    }
+
+    // A ScrollViewer measures its content with unbounded height, and the screens' lists need a
+    // bounded one. So the page gets an explicit height: the window's, or what the open screen needs
+    // under the filters and the heading when that is more. Only a screen with a MinHeight needs more.
+    private void FitPage()
+    {
+        var needed = TransactionsView.IsVisible
+            ? FiltersView.DesiredSize.Height + Heading.DesiredSize.Height
+                + ScreenHost.Margin.Top + ScreenHost.Margin.Bottom + TransactionsView.MinHeight
+            : 0;
+        var height = Math.Max(PageScroll.Bounds.Height, needed);
+        if (Page.Height != height)
+        {
+            Page.Height = height;
+        }
     }
 
     // The save action is a parameter so a test can pass a no-op and leave the real setting alone.

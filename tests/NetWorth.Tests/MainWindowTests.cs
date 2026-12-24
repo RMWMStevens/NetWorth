@@ -595,8 +595,8 @@ public class MainWindowTests
             var model = (TransactionsViewModel)view.DataContext!;
             model.Selected = model.Rows[0];
 
-            // At 800 high and at the window's own Minimum: stacked, both panels sit in star rows,
-            // so each scrolls inside its bounded row instead of drawing at its full content height.
+            // At 800 high and at the window's own Minimum: the list scrolls in a bounded height, and
+            // the panel shows in full under it, reached with the page's scroll.
             foreach (var height in new[] { 800.0, window.MinHeight })
             {
                 window.Height = height;
@@ -612,8 +612,8 @@ public class MainWindowTests
                     listScroll.Extent.Height > listScroll.Viewport.Height,
                     $"the list does not scroll at {height}: extent {listScroll.Extent.Height}, viewport {listScroll.Viewport.Height}");
                 Assert.True(
-                    panelScroll.Extent.Height > panelScroll.Viewport.Height,
-                    $"the panel does not scroll at {height}: extent {panelScroll.Extent.Height}, viewport {panelScroll.Viewport.Height}");
+                    panelScroll.Extent.Height <= panelScroll.Viewport.Height,
+                    $"the panel is cut off at {height}: extent {panelScroll.Extent.Height}, viewport {panelScroll.Viewport.Height}");
 
                 // The list stays inside its own row and does not draw over the panel.
                 var listBottom = list.TranslatePoint(new Point(0, list.Bounds.Height), window)!.Value.Y;
@@ -622,14 +622,67 @@ public class MainWindowTests
                     listBottom <= panelTop,
                     $"the list draws over the panel at {height}: the list ends at {listBottom}, the panel starts at {panelTop}");
 
-                // The correction panel sits under the table and stays inside the window, so its
-                // save buttons are reachable by scrolling the panel.
-                var panelBottom = panel.TranslatePoint(new Point(0, panel.Bounds.Height), window)!.Value.Y;
+                // The save buttons are reachable: bringing the first one into view, as keyboard
+                // focus does, scrolls the page to it.
+                var save = panel.GetVisualDescendants().OfType<Button>().First();
+                save.BringIntoView();
+                Dispatcher.UIThread.RunJobs();
+                var saveTop = save.TranslatePoint(new Point(0, 0), window)!.Value.Y;
                 Assert.True(
-                    panelBottom <= window.Bounds.Height,
-                    $"the panel ends at {panelBottom} in a window of {window.Bounds.Height} high");
+                    saveTop >= 0 && saveTop + save.Bounds.Height <= window.Bounds.Height,
+                    $"the save button sits at {saveTop} in a window of {window.Bounds.Height} high");
                 Assert.True(panel.Bounds.Width > 600, $"the stacked panel is {panel.Bounds.Width} wide");
             }
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(640)]
+    [InlineData(900)]
+    [InlineData(1360)]
+    public void TransactionsScreen_AtTheSmallestHeight_KeepsTheListUsableUnderTheHeading(double width)
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        vault.Create(RecoveryKey.Generate());
+        using var session = vault.OpenWithWindowsKey();
+        var csv = temp.PathTo("rabobank.csv");
+        File.Copy(TestFiles.PathOf("rabobank.csv"), csv);
+        new RabobankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
+        var window = new MainWindow(session, vault, Language.English, _ => { });
+        try
+        {
+            window.Show();
+            window.Width = width;
+            window.Height = window.MinHeight;
+            Dispatcher.UIThread.RunJobs();
+            var main = (MainViewModel)window.DataContext!;
+            main.Selected = main.Screens.Single(item => item.Screen == Screen.Transactions);
+            Dispatcher.UIThread.RunJobs();
+
+            var view = window.FindControl<TransactionsView>("TransactionsView")!;
+            var heading = window.FindControl<TextBlock>("Heading")!;
+            var search = view.GetVisualDescendants().OfType<TextBox>().First();
+            var list = view.GetVisualDescendants().OfType<ListBox>().Single();
+
+            var searchTop = search.TranslatePoint(new Point(0, 0), window)!.Value.Y;
+            var headingBottom = heading.TranslatePoint(new Point(0, heading.Bounds.Height), window)!.Value.Y;
+            Assert.True(searchTop >= headingBottom, $"the search box starts at {searchTop}, the heading ends at {headingBottom}");
+
+            // Room for two payments of 44 px.
+            Assert.True(list.Bounds.Height >= 88, $"the list is {list.Bounds.Height} high");
+
+            // Another screen gets the window's height back, without the page's own scroll.
+            var page = window.FindControl<ScrollViewer>("PageScroll")!;
+            Assert.True(page.Extent.Height > page.Viewport.Height, "the page does not scroll to the rest of the screen");
+            main.Selected = main.Screens.Single(item => item.Screen == Screen.Overview);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(page.Viewport.Height, page.Extent.Height);
         }
         finally
         {

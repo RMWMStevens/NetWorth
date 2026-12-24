@@ -88,8 +88,10 @@
               BorderThickness="1"
               CornerRadius="5"
               Padding="16,12">
+        <!-- The ScrollViewer lets the content report its full height, which the code-behind
+             reads; the screen is made tall enough, so it does not scroll. -->
         <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-          <StackPanel Spacing="8">
+          <StackPanel x:Name="CorrectionContent" Spacing="8">
             <TextBlock Text="{Binding Texts.CorrectPayment}"
                        FontSize="16" FontWeight="SemiBold"
                        AutomationProperties.HeadingLevel="2" />

@@ -11,10 +11,14 @@ public partial class TransactionsView : UserControl
     // three fifths of the width, as in the overview.
     private const double StackBelowWidth = 1040;
 
+    // The least height of the table: the search box, the column names and two payments.
+    private const double MinTableHeight = 220;
+
     public TransactionsView()
     {
         InitializeComponent();
         Layout.SizeChanged += (_, args) => LayoutPanels(args.NewSize.Width);
+        CorrectionContent.SizeChanged += (_, _) => LayoutPanels(Layout.Bounds.Width);
     }
 
     private TransactionsViewModel Model => (TransactionsViewModel)DataContext!;
@@ -27,12 +31,15 @@ public partial class TransactionsView : UserControl
     {
         var stacked = width < StackBelowWidth;
         Layout.ColumnDefinitions = new ColumnDefinitions(stacked ? "*" : "3*,2*");
-        // Stacked, both panels get a star row, so the list and the panel each scroll inside a
-        // bounded height at any window height. An Auto row measures its child with unbounded
-        // height: the panel then lays out at its full content height and its save buttons fall
-        // off a short window.
-        Layout.RowDefinitions = new RowDefinitions(stacked ? "*,*" : "*");
+        Layout.RowDefinitions = new RowDefinitions(stacked ? "*,Auto" : "*");
         Grid.SetRow(CorrectionPanel, stacked ? 1 : 0);
         Grid.SetColumn(CorrectionPanel, stacked ? 0 : 1);
+
+        // The correction panel always gets its full height, so it has no scrolling of its own. On
+        // a window too short for that and the table, the window scrolls the whole page.
+        var panel = CorrectionContent.Bounds.Height
+            + CorrectionPanel.Padding.Top + CorrectionPanel.Padding.Bottom
+            + CorrectionPanel.BorderThickness.Top + CorrectionPanel.BorderThickness.Bottom;
+        MinHeight = stacked ? MinTableHeight + Layout.RowSpacing + panel : Math.Max(MinTableHeight, panel);
     }
 }
