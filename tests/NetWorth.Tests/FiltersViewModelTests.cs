@@ -47,6 +47,23 @@ public sealed class FiltersViewModelTests : IDisposable
         new RabobankImporter().ImportFile(Session, path, choices);
     }
 
+    // One account per owner: mine, joint, and the partner's own, which a person pick must leave out.
+    private void ImportThreeAccounts()
+    {
+        var path = _temp.PathTo("rabobank-three-accounts.csv");
+        var lines = File.ReadAllLines(TestFiles.PathOf("rabobank-two-accounts.csv"));
+        var third = lines.Where(line => line.StartsWith("\"NL00TEST0000000002\"", StringComparison.Ordinal))
+            .Select(line => line.Replace("NL00TEST0000000002", "NL00TEST0000000003", StringComparison.Ordinal));
+        File.WriteAllLines(path, [lines[0], .. lines.Skip(1), .. third]);
+        var choices = new Dictionary<AccountKey, NewAccountChoice>
+        {
+            [new AccountKey("NL00TEST0000000001", "EUR")] = new(AccountOwner.Me, AccountLevel.Everything),
+            [new AccountKey("NL00TEST0000000002", "EUR")] = new(AccountOwner.Both, AccountLevel.Everything),
+            [new AccountKey("NL00TEST0000000003", "EUR")] = new(AccountOwner.Partner, AccountLevel.Everything),
+        };
+        new RabobankImporter().ImportFile(Session, path, choices);
+    }
+
     [Fact]
     public void Refresh_WithAccounts_ListsThemAfterAllAccounts()
     {
@@ -64,18 +81,19 @@ public sealed class FiltersViewModelTests : IDisposable
     [Fact]
     public void PersonIndex_Me_OffersOnlyHisOwnAndJointAccounts()
     {
-        ImportTwoAccounts(AccountOwner.Me, AccountOwner.Both);
+        ImportThreeAccounts();
         var model = NewModel();
         model.Refresh();
 
         model.PersonIndex = (int)PersonFilter.Me;
 
+        // His own and the joint account; the partner's own account is left out.
         Assert.Equal(new List<string> { _texts.AllAccounts, "NL00TEST0000000001", "NL00TEST0000000002" }, model.AccountNames);
         Assert.True(model.HasJointNote);
 
         model.PersonIndex = (int)PersonFilter.Partner;
 
-        Assert.Equal(new List<string> { _texts.AllAccounts, "NL00TEST0000000002" }, model.AccountNames);
+        Assert.Equal(new List<string> { _texts.AllAccounts, "NL00TEST0000000002", "NL00TEST0000000003" }, model.AccountNames);
     }
 
     [Fact]
@@ -119,7 +137,7 @@ public sealed class FiltersViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Refresh_AfterARestore_KeepsThePickWhenTheAccountStillExists()
+    public void Refresh_Twice_KeepsThePickWhenTheAccountStillExists()
     {
         ImportTwoAccounts(AccountOwner.Me, AccountOwner.Partner);
         var model = NewModel();
@@ -175,13 +193,15 @@ public sealed class FiltersViewModelTests : IDisposable
     public void RefreshTexts_InDutch_RebuildsEveryName()
     {
         ImportTwoAccounts(AccountOwner.Me, AccountOwner.Partner);
-        var dutch = Texts.For(Language.Dutch);
-        var model = new FiltersViewModel(() => Session, () => dutch);
+        var language = Language.English;
+        var model = new FiltersViewModel(() => Session, () => Texts.For(language));
         model.Refresh();
         model.PersonIndex = (int)PersonFilter.Me;
 
+        language = Language.Dutch;
         model.RefreshTexts();
 
+        var dutch = Texts.For(Language.Dutch);
         Assert.Equal([dutch.Household, dutch.OwnerMe, dutch.OwnerPartner], model.PersonNames);
         Assert.Equal(dutch.AllAccounts, model.AccountNames[0]);
         Assert.Equal(string.Format(dutch.LastMonths, 24), model.PeriodNames[0]);
