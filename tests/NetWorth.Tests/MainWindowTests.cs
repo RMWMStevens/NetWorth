@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
@@ -402,6 +403,41 @@ public class MainWindowTests
 
         window.Close();
         Dispatcher.UIThread.RunJobs();
+    }
+
+    [AvaloniaFact]
+    public void TransactionsScreen_Row_HasAReadableAutomationName()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        vault.Create(RecoveryKey.Generate());
+        using var session = vault.OpenWithWindowsKey();
+        var csv = temp.PathTo("rabobank.csv");
+        File.Copy(TestFiles.PathOf("rabobank.csv"), csv);
+        new RabobankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
+        var window = new MainWindow(session, vault, Language.English, _ => { });
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            var main = (MainViewModel)window.DataContext!;
+            main.Selected = main.Screens.Single(item => item.Screen == Screen.Transactions);
+            Dispatcher.UIThread.RunJobs();
+
+            var view = window.FindControl<TransactionsView>("TransactionsView")!;
+            var model = (TransactionsViewModel)view.DataContext!;
+            var list = view.GetVisualDescendants().OfType<ListBox>().Single();
+            var item = (ListBoxItem)list.ContainerFromIndex(0)!;
+            var row = model.Rows[0];
+
+            // Not the record's ToString (a dump of every field), but date, payee, category, amount.
+            Assert.Equal($"{row.Date}, {row.Payee}, {row.Category}, {row.Amount}", AutomationProperties.GetName(item));
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
     }
 
     [AvaloniaFact]
