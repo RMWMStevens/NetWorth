@@ -111,6 +111,45 @@ public sealed class CategorizerTests
     }
 
     [Fact]
+    public void Of_WithASavedCategory_UsesItWhenNothingElseMatches()
+    {
+        var result = Categorizer.Of(Fields(name: "Winkel Voorbeeld"), Household, [], null, Category.Groceries);
+
+        Assert.Equal(Category.Groceries, result.Category);
+        Assert.Equal(CategoryWhy.Saved, result.Why);
+    }
+
+    [Fact]
+    public void Of_WithAManualChoice_TheChoiceWinsOverTheSavedCategory()
+    {
+        var result = Categorizer.Of(Fields(name: "Winkel Voorbeeld"), Household, [], Category.Transport, Category.Groceries);
+
+        Assert.Equal(Category.Transport, result.Category);
+        Assert.Equal(CategoryWhy.Manual, result.Why);
+    }
+
+    [Fact]
+    public void Of_WithASavedCategory_ItWinsOverAMatchingRule()
+    {
+        // At the level that hides the texts a new rule may not re-categorize the row.
+        var rules = new List<CategoryRule> { new(1, 1, RuleKind.Name, "Winkel Voorbeeld", Category.Leisure) };
+
+        var result = Categorizer.Of(Fields(name: "Winkel Voorbeeld"), Household, rules, null, Category.Groceries);
+
+        Assert.Equal(Category.Groceries, result.Category);
+        Assert.Equal(CategoryWhy.Saved, result.Why);
+    }
+
+    [Fact]
+    public void Of_WithAnOwnTransferOnRead_ItWinsOverTheSavedCategory()
+    {
+        var result = Categorizer.Of(Fields(iban: "NL00TEST0000000002"), Household, [], null, Category.Groceries);
+
+        Assert.Equal(Category.OwnTransfer, result.Category);
+        Assert.Equal(CategoryWhy.OwnTransfer, result.Why);
+    }
+
+    [Fact]
     public void Of_WithNothingMatching_HasNoCategory()
     {
         var result = Categorizer.Of(Fields(name: "Iemand Voorbeeld"), Household, [], null, null);

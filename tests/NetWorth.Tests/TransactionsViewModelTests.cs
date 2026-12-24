@@ -56,7 +56,7 @@ public sealed class TransactionsViewModelTests : IDisposable
 
     // The same file, but the shop payment of the first account goes to the second account, and the
     // second account books the same amount back from the first: an own transfer between the two.
-    private void ImportTwoAccountsWithAnOwnTransfer()
+    private void ImportTwoAccountsWithAnOwnTransfer(AccountLevel level = AccountLevel.Everything)
     {
         var path = _temp.PathTo("rabobank-own-transfer.csv");
         var lines = File.ReadAllLines(TestFiles.PathOf("rabobank-two-accounts.csv"));
@@ -72,8 +72,8 @@ public sealed class TransactionsViewModelTests : IDisposable
         File.WriteAllLines(path, transformed);
         var choices = new Dictionary<AccountKey, NewAccountChoice>
         {
-            [new AccountKey("NL00TEST0000000001", "EUR")] = new(AccountOwner.Me, AccountLevel.Everything),
-            [new AccountKey("NL00TEST0000000002", "EUR")] = new(AccountOwner.Me, AccountLevel.Everything),
+            [new AccountKey("NL00TEST0000000001", "EUR")] = new(AccountOwner.Me, level),
+            [new AccountKey("NL00TEST0000000002", "EUR")] = new(AccountOwner.Me, level),
         };
         new RabobankImporter().ImportFile(Session, path, choices);
     }
@@ -111,6 +111,23 @@ public sealed class TransactionsViewModelTests : IDisposable
             Assert.Equal(_texts.CategoryOwnTransfer, side.Category);
             Assert.Equal(_texts.CategoryOwnTransfer, side.Why);
             Assert.Equal(Category.OwnTransfer, side.CurrentCategory);
+        }
+    }
+
+    [Fact]
+    public void Refresh_AtTheLevelThatHidesTheTexts_ShowsTheSavedOwnTransferOnBothSides()
+    {
+        ImportTwoAccountsWithAnOwnTransfer(AccountLevel.AmountsAndCategories);
+        var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
+
+        // The texts are gone, so the payee shows "-"; the category computed at the import remains.
+        var sides = model.Rows.Where(row => row.CurrentCategory == Category.OwnTransfer).ToList();
+        Assert.Equal(2, sides.Count);
+        foreach (var side in sides)
+        {
+            Assert.Equal("-", side.Payee);
+            Assert.Equal(_texts.CategoryOwnTransfer, side.Category);
+            Assert.Equal(_texts.WhySaved, side.Why);
         }
     }
 

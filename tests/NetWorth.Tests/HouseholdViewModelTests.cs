@@ -276,6 +276,53 @@ public sealed class HouseholdViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Save_StricterLevel_SavesTheComputedCategoryBeforeHidingTheTexts()
+    {
+        var id = ImportRabobank();
+        // A rule from another account stays and gives the shop row its category at the save.
+        var other = new Account { Iban = "NL00TEST0000000009", Currency = "EUR", Owner = AccountOwner.Me, Level = AccountLevel.Everything };
+        Session.AddAccount(other);
+        Session.AddOrUpdateRule(other.Id, RuleKind.Name, "Supermarkt Voorbeeld", Category.Groceries);
+        var model = NewModel();
+        model.Refresh();
+        model.Selected = model.Accounts[0];
+        model.LevelIndex = (int)AccountLevel.AmountsAndCategories;
+
+        model.Save();
+
+        Assert.Null(model.Error);
+        var transactions = Session.ListTransactions(id);
+        Assert.All(transactions, transaction => Assert.Null(transaction.Description));
+        var shop = transactions.Single(transaction => transaction.AmountCents == -4217);
+        Assert.Equal(Category.Groceries, shop.SavedCategory);
+    }
+
+    [Fact]
+    public void Save_WiderLevel_ThenTheSameFileAgain_ClearsTheSavedCategory()
+    {
+        var other = new Account { Iban = "NL00TEST0000000009", Currency = "EUR", Owner = AccountOwner.Me, Level = AccountLevel.Everything };
+        Session.AddAccount(other);
+        Session.AddOrUpdateRule(other.Id, RuleKind.Name, "Supermarkt Voorbeeld", Category.Groceries);
+        var path = ImportFile(CopyOf("rabobank.csv"), AccountLevel.AmountsAndCategories);
+        var id = Session.FindAccount("NL00TEST0000000001", "EUR")!.Id;
+        var shop = Session.ListTransactions(id).Single(transaction => transaction.AmountCents == -4217);
+        Assert.Equal(Category.Groceries, shop.SavedCategory);
+        var model = NewModel();
+        model.Refresh();
+        model.Selected = model.Accounts[0];
+        model.LevelIndex = (int)AccountLevel.Everything;
+        model.Save();
+        Assert.Null(model.Error);
+
+        var report = new RabobankImporter().ImportFile(Session, path, new Dictionary<AccountKey, NewAccountChoice>());
+
+        Assert.False(report.Stopped);
+        var filled = Session.ListTransactions(id).Single(transaction => transaction.AmountCents == -4217);
+        Assert.NotNull(filled.Description);
+        Assert.Null(filled.SavedCategory);
+    }
+
+    [Fact]
     public void Save_StricterLevel_DeletesTheRulesThatHoldThisAccountsTexts()
     {
         var id = ImportRabobank();
