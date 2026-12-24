@@ -27,7 +27,10 @@ public partial class TransactionsView : UserControl
     {
         var stacked = width < StackBelowWidth;
         Layout.ColumnDefinitions = new ColumnDefinitions(stacked ? "*" : "3*,2*");
-        Layout.RowDefinitions = new RowDefinitions(stacked ? "Auto,Auto" : "*");
+        // Stacked, the table takes the remaining height and scrolls its list; the correction panel
+        // keeps its own height and scrolls inside its ScrollViewer. Two Auto rows gave the list
+        // unlimited height, so it drew every payment and pushed the panel off the window.
+        Layout.RowDefinitions = new RowDefinitions(stacked ? "*,Auto" : "*");
         Grid.SetRow(CorrectionPanel, stacked ? 1 : 0);
         Grid.SetColumn(CorrectionPanel, stacked ? 0 : 1);
     }

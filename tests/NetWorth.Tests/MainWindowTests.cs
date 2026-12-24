@@ -404,6 +404,63 @@ public class MainWindowTests
         Dispatcher.UIThread.RunJobs();
     }
 
+    [AvaloniaFact]
+    public void TransactionsScreen_At900Px_StacksWithAScrollingListAndAReachablePanel()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        vault.Create(RecoveryKey.Generate());
+        using var session = vault.OpenWithWindowsKey();
+        // 30 rows, so the list must scroll at this height. The Volgnr makes each row its own key.
+        var lines = File.ReadAllLines(TestFiles.PathOf("rabobank.csv"));
+        var rows = new List<string> { lines[0] };
+        for (var i = 0; i < 30; i++)
+        {
+            var day = (i % 28) + 1;
+            var month = (i / 28) + 1;
+            rows.Add(lines[2].Replace("\"2\",\"2026-01-05\"", $"\"{10 + i}\",\"2026-{month:00}-{day:00}\"", StringComparison.Ordinal));
+        }
+
+        var csv = temp.PathTo("rabobank-many.csv");
+        File.WriteAllLines(csv, rows);
+        new RabobankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
+        var window = new MainWindow(session, vault, Language.English, _ => { });
+        try
+        {
+            window.Show();
+            window.Width = 900;
+            window.Height = 800;
+            Dispatcher.UIThread.RunJobs();
+            var main = (MainViewModel)window.DataContext!;
+            main.Selected = main.Screens.Single(item => item.Screen == Screen.Transactions);
+            Dispatcher.UIThread.RunJobs();
+            var view = window.FindControl<TransactionsView>("TransactionsView")!;
+            var model = (TransactionsViewModel)view.DataContext!;
+            model.Selected = model.Rows[0];
+            Dispatcher.UIThread.RunJobs();
+
+            // Stacked, the list keeps a bounded height and scrolls instead of drawing every payment.
+            var list = view.GetVisualDescendants().OfType<ListBox>().Single();
+            var scroll = list.GetVisualDescendants().OfType<ScrollViewer>().First();
+            Assert.True(
+                scroll.Extent.Height > scroll.Viewport.Height,
+                $"the list does not scroll: extent {scroll.Extent.Height}, viewport {scroll.Viewport.Height}");
+
+            // The correction panel sits under the table and stays inside the window.
+            var panel = view.FindControl<Border>("CorrectionPanel")!;
+            var bottom = panel.TranslatePoint(new Point(0, panel.Bounds.Height), window);
+            Assert.True(
+                bottom is { } point && point.Y <= window.Bounds.Height,
+                $"the panel ends at {bottom} in a window of {window.Bounds.Height} high");
+            Assert.True(panel.Bounds.Width > 600, $"the stacked panel is {panel.Bounds.Width} wide");
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
     private static List<string> TextsOf(Window window) =>
         [.. window.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text ?? "")
             .Concat(window.GetVisualDescendants().OfType<Label>().Select(label => label.Content as string ?? ""))];
