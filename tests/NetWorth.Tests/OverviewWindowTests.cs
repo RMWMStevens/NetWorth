@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -118,6 +119,30 @@ public class OverviewWindowTests
             Assert.Contains("Rekeningen", drawn);
             Assert.Contains("Toon als tabel", drawn);
             Assert.DoesNotContain("Net worth", drawn);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public void Chart_HasAnImagePeerThatCarriesItsName()
+    {
+        using var temp = new TempFolder();
+        var (vault, session) = OpenWithData(temp);
+        var window = new MainWindow(session, vault, Language.English, _ => { });
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            var chart = Find<OverviewView>(window, "OverviewView").GetVisualDescendants().OfType<NetWorthChart>().Single();
+            var peer = ControlAutomationPeer.CreatePeerForElement(chart);
+
+            Assert.Equal(AutomationControlType.Image, peer.GetAutomationControlType());
+            Assert.Equal("Net worth per month", peer.GetName());
         }
         finally
         {

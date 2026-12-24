@@ -1,5 +1,7 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Styling;
@@ -136,4 +138,19 @@ public sealed class NetWorthChart : Control
         Application.Current!.TryGetResource(key, ThemeVariant.Dark, out var value)
             ? (IBrush)value!
             : throw new InvalidOperationException($"The app has no brush named '{key}', so the chart cannot draw.");
+
+    // A screen reader gets the chart as an image with its name; the same numbers sit in the table
+    // next to it, so the chart itself draws no text to read.
+    protected override AutomationPeer OnCreateAutomationPeer() => new ChartAutomationPeer(this);
+
+    private sealed class ChartAutomationPeer : ControlAutomationPeer
+    {
+        private readonly NetWorthChart _chart;
+
+        public ChartAutomationPeer(NetWorthChart chart) : base(chart) => _chart = chart;
+
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Image;
+
+        protected override string? GetNameCore() => AutomationProperties.GetName(_chart);
+    }
 }
