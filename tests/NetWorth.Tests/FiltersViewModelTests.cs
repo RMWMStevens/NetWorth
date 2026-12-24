@@ -134,6 +134,32 @@ public sealed class FiltersViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Changed_OnARealPick_RaisesOnceAndNotOnRefresh()
+    {
+        ImportTwoAccounts(AccountOwner.Me, AccountOwner.Partner);
+        var model = NewModel();
+        var raised = 0;
+        model.Changed += () => raised++;
+
+        model.Refresh();
+        model.RefreshTexts();
+        Assert.Equal(0, raised);
+
+        model.PersonIndex = (int)PersonFilter.Me;
+        Assert.Equal(1, raised);
+
+        model.AccountIndex = 1;
+        Assert.Equal(2, raised);
+
+        model.PeriodIndex = 1;
+        Assert.Equal(3, raised);
+
+        // The same value again is not a real change.
+        model.PeriodIndex = 1;
+        Assert.Equal(3, raised);
+    }
+
+    [Fact]
     public void PeriodIndex_Pick_ChangesTheMonths()
     {
         var model = NewModel();

@@ -28,6 +28,13 @@ public sealed class FiltersViewModel : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
+    /// <summary>
+    /// Raised once per real change of the person, account or period pick. <see cref="Refresh"/> and
+    /// <see cref="RefreshTexts"/> never raise it: the window refreshes the screens itself after
+    /// those, so a screen reads the database once per change, not once per property.
+    /// </summary>
+    public event Action? Changed;
+
     public Texts Texts => _texts();
 
     public IReadOnlyList<string> PersonNames => [Texts.Household, Texts.OwnerMe, Texts.OwnerPartner];
@@ -43,10 +50,11 @@ public sealed class FiltersViewModel : INotifyPropertyChanged
 
             _personIndex = value;
             _accountIndex = 0;
-            Changed(nameof(PersonIndex));
-            Changed(nameof(Person));
-            Changed(nameof(HasJointNote));
+            Notify(nameof(PersonIndex));
+            Notify(nameof(Person));
+            Notify(nameof(HasJointNote));
             Refresh();
+            Changed?.Invoke();
         }
     }
 
@@ -64,8 +72,9 @@ public sealed class FiltersViewModel : INotifyPropertyChanged
                 return;
 
             _accountIndex = value;
-            Changed(nameof(AccountIndex));
-            Changed(nameof(AccountId));
+            Notify(nameof(AccountIndex));
+            Notify(nameof(AccountId));
+            Changed?.Invoke();
         }
     }
 
@@ -83,8 +92,9 @@ public sealed class FiltersViewModel : INotifyPropertyChanged
                 return;
 
             _periodIndex = value;
-            Changed(nameof(PeriodIndex));
-            Changed(nameof(PeriodMonths));
+            Notify(nameof(PeriodIndex));
+            Notify(nameof(PeriodMonths));
+            Changed?.Invoke();
         }
     }
 
@@ -101,23 +111,23 @@ public sealed class FiltersViewModel : INotifyPropertyChanged
         _accountIds = visible.Select(account => account.Id).ToArray();
         AccountNames = [Texts.AllAccounts, .. visible.Select(account => account.Iban)];
         _accountIndex = previousId is { } id && _accountIds.Contains(id) ? Array.IndexOf(_accountIds, id) + 1 : 0;
-        Changed(nameof(AccountNames));
-        Changed(nameof(AccountIndex));
-        Changed(nameof(AccountId));
+        Notify(nameof(AccountNames));
+        Notify(nameof(AccountIndex));
+        Notify(nameof(AccountId));
     }
 
     /// <summary>Re-builds every text after a language switch.</summary>
     public void RefreshTexts()
     {
-        Changed(nameof(Texts));
-        Changed(nameof(PersonNames));
-        Changed(nameof(PeriodNames));
+        Notify(nameof(Texts));
+        Notify(nameof(PersonNames));
+        Notify(nameof(PeriodNames));
         Refresh();
         // The new name lists clear the combo boxes; push the kept indices back into them.
-        Changed(nameof(PersonIndex));
-        Changed(nameof(AccountIndex));
-        Changed(nameof(PeriodIndex));
+        Notify(nameof(PersonIndex));
+        Notify(nameof(AccountIndex));
+        Notify(nameof(PeriodIndex));
     }
 
-    private void Changed(string property) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
+    private void Notify(string property) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
 }

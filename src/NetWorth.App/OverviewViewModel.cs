@@ -24,7 +24,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         _texts = texts;
         _filters = filters;
         _clock = clock ?? TimeProvider.System;
-        _filters.PropertyChanged += (_, _) => Refresh();
+        _filters.Changed += Refresh;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
