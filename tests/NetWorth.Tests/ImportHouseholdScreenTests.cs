@@ -128,6 +128,8 @@ public sealed class ImportHouseholdScreenTests
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         Dispatcher.UIThread.RunJobs();
         var ibanNote = view.FindControl<TextBlock>("IbanNoteText")!;
+        var ibanNoteTop = ibanNote.TranslatePoint(new Point(0, 0), form)!.Value.Y;
+        Assert.True(ibanNoteTop >= 0, $"the IBAN note starts at {ibanNoteTop}");
         Assert.True(Bottom(ibanNote, form) <= form.Bounds.Height, $"the IBAN note ends at {Bottom(ibanNote, form)} in {form.Bounds.Height}");
 
         // The warning before a Save that deletes details is in view without scrolling.

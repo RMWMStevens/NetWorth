@@ -48,6 +48,7 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
             }
 
             _note = null;
+            Error = null;
             Changed(nameof(Selected));
             Changed(nameof(HasSelection));
             Changed(nameof(OwnerIndex));
@@ -170,6 +171,7 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
             if (typed.Length > 0 && !LooksLikeIban(typed))
             {
                 Error = Texts.NotAnIban;
+                UpdateNote();
                 return;
             }
 
@@ -218,6 +220,7 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
         catch (Exception error)
         {
             Error = ErrorText.For(Texts, error);
+            UpdateNote();
         }
     }
 
