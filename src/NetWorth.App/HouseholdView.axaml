@@ -20,43 +20,45 @@
         </ListBox.ItemTemplate>
       </ListBox>
 
-      <StackPanel Grid.Column="1" Margin="16,0,0,0" Spacing="8" IsVisible="{Binding HasSelection}">
-        <Label Content="{Binding Texts.OwnerLabel}" Target="OwnerBox" Foreground="{StaticResource Muted}" />
-        <ComboBox x:Name="OwnerBox"
-                  MinHeight="44"
-                  HorizontalAlignment="Left" MinWidth="240"
-                  ItemsSource="{Binding OwnerNames}"
-                  SelectedIndex="{Binding OwnerIndex}"
-                  AutomationProperties.Name="{Binding Texts.OwnerLabel}" />
-        <Label Content="{Binding Texts.LevelLabel}" Target="LevelBox" Foreground="{StaticResource Muted}" />
-        <ComboBox x:Name="LevelBox"
-                  MinHeight="44"
-                  HorizontalAlignment="Left" MinWidth="240"
-                  ItemsSource="{Binding LevelNames}"
-                  SelectedIndex="{Binding LevelIndex}"
-                  AutomationProperties.Name="{Binding Texts.LevelLabel}" />
-        <StackPanel Spacing="8" IsVisible="{Binding AsksTransferIban}">
-          <Label Content="{Binding Texts.TransferIbanLabel}" Target="IbanBox" Foreground="{StaticResource Muted}" />
-          <TextBox x:Name="IbanBox"
-                   MinHeight="44"
-                   HorizontalAlignment="Left" MinWidth="240"
-                   Text="{Binding TransferIban}"
-                   AutomationProperties.Name="{Binding Texts.TransferIbanLabel}" />
-          <TextBlock Text="{Binding Texts.TransferIbanNote}"
+      <ScrollViewer x:Name="AccountForm" Grid.Column="1" Margin="16,0,0,0" IsVisible="{Binding HasSelection}">
+        <StackPanel Spacing="8">
+          <Label Content="{Binding Texts.OwnerLabel}" Target="OwnerBox" Foreground="{StaticResource Muted}" />
+          <ComboBox x:Name="OwnerBox"
+                    MinHeight="44"
+                    HorizontalAlignment="Left" MinWidth="240"
+                    ItemsSource="{Binding OwnerNames}"
+                    SelectedIndex="{Binding OwnerIndex}"
+                    AutomationProperties.Name="{Binding Texts.OwnerLabel}" />
+          <Label Content="{Binding Texts.LevelLabel}" Target="LevelBox" Foreground="{StaticResource Muted}" />
+          <ComboBox x:Name="LevelBox"
+                    MinHeight="44"
+                    HorizontalAlignment="Left" MinWidth="240"
+                    ItemsSource="{Binding LevelNames}"
+                    SelectedIndex="{Binding LevelIndex}"
+                    AutomationProperties.Name="{Binding Texts.LevelLabel}" />
+          <StackPanel Spacing="8" IsVisible="{Binding AsksTransferIban}">
+            <Label Content="{Binding Texts.TransferIbanLabel}" Target="IbanBox" Foreground="{StaticResource Muted}" />
+            <TextBox x:Name="IbanBox"
+                     MinHeight="44"
+                     HorizontalAlignment="Left" MinWidth="240"
+                     Text="{Binding TransferIban}"
+                     AutomationProperties.Name="{Binding Texts.TransferIbanLabel}" />
+            <TextBlock Text="{Binding Texts.TransferIbanNote}"
+                       TextWrapping="Wrap"
+                       Foreground="{StaticResource Muted}" />
+          </StackPanel>
+          <TextBlock Text="{Binding Note}"
+                     IsVisible="{Binding HasNote}"
                      TextWrapping="Wrap"
-                     Foreground="{StaticResource Muted}" />
+                     Foreground="{StaticResource Muted}"
+                     AutomationProperties.LiveSetting="Polite" />
+          <TextBlock Text="{Binding Error}"
+                     IsVisible="{Binding HasError}"
+                     TextWrapping="Wrap"
+                     Foreground="{StaticResource Muted}"
+                     AutomationProperties.LiveSetting="Polite" />
         </StackPanel>
-        <TextBlock Text="{Binding Note}"
-                   IsVisible="{Binding HasNote}"
-                   TextWrapping="Wrap"
-                   Foreground="{StaticResource Muted}"
-                   AutomationProperties.LiveSetting="Polite" />
-        <TextBlock Text="{Binding Error}"
-                   IsVisible="{Binding HasError}"
-                   TextWrapping="Wrap"
-                   Foreground="{StaticResource Muted}"
-                   AutomationProperties.LiveSetting="Polite" />
-      </StackPanel>
+      </ScrollViewer>
     </Grid>
   </DockPanel>
 </UserControl>

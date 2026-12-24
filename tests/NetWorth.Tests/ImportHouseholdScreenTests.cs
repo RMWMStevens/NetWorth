@@ -95,6 +95,34 @@ public sealed class ImportHouseholdScreenTests
         Dispatcher.UIThread.RunJobs();
     }
 
+    // 960 by 520 is a full screen of 1920 by 1080 at 200% zoom.
+    [AvaloniaFact]
+    public void Household_WithATradeRepublicAccountAtDoubleZoom_ScrollsToTheEndOfTheForm()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        vault.Create(RecoveryKey.Generate());
+        using var session = vault.OpenWithWindowsKey();
+        session.AddAccount(new Account { Iban = "Trade Republic", Currency = "EUR", Bank = Bank.TradeRepublic });
+        var window = new MainWindow(session, vault, Language.Dutch, _ => { });
+        window.Show();
+        window.Width = 960;
+        window.Height = 520;
+        var main = (MainViewModel)window.DataContext!;
+
+        main.Selected = main.Screens.Single(item => item.Screen == Screen.Household);
+        Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Dispatcher.UIThread.RunJobs();
+
+        var view = window.FindControl<HouseholdView>("HouseholdView")!;
+        var form = view.FindControl<ScrollViewer>("AccountForm")!;
+        Assert.True(form.Extent.Height > form.Viewport.Height, $"the form is {form.Extent.Height} high in {form.Viewport.Height}");
+        Assert.True(form.Bounds.Bottom <= view.Bounds.Height, "the scroll area runs off the screen");
+        window.Close();
+        Dispatcher.UIThread.RunJobs();
+    }
+
     [AvaloniaFact]
     public void Navigation_ToHousehold_ShowsTheAccountsAndTheEditor()
     {
