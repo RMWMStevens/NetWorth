@@ -24,11 +24,12 @@ public partial class MainWindow : Window
         DataContextChanged += (_, _) => WireScreens();
     }
 
-    internal MainWindow(VaultSession session, Vault vault, Language language) : this()
+    // The save action is a parameter so a test can pass a no-op and leave the real setting alone.
+    internal MainWindow(VaultSession session, Vault vault, Language language, Action<Language> save) : this()
     {
         _session = session;
         _vault = vault;
-        DataContext = new MainViewModel(language, LanguageFile.Write);
+        DataContext = new MainViewModel(language, save);
         MakeBackupItem.IsEnabled = true;
         RestoreBackupItem.IsEnabled = true;
         // Dispose releases the lock on the database file.

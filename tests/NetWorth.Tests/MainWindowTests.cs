@@ -146,7 +146,7 @@ public class MainWindowTests
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
         vault.Create(RecoveryKey.Generate());
         using var session = vault.OpenWithWindowsKey();
-        var window = new MainWindow(session, vault, Language.English);
+        var window = new MainWindow(session, vault, Language.English, _ => { });
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
@@ -179,7 +179,7 @@ public class MainWindowTests
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
         vault.Create(RecoveryKey.Generate());
         var session = vault.OpenWithWindowsKey();
-        var window = new MainWindow(session, vault, Language.English);
+        var window = new MainWindow(session, vault, Language.English, _ => { });
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
@@ -211,7 +211,7 @@ public class MainWindowTests
                 .Where(line => line.StartsWith("\"IBAN/BBAN\"", StringComparison.Ordinal) || line.StartsWith("\"NL00TEST0000000002\"", StringComparison.Ordinal))));
         new RabobankImporter().ImportFile(session, second, new Dictionary<AccountKey, NewAccountChoice>());
 
-        var window = new MainWindow(session, vault, Language.English);
+        var window = new MainWindow(session, vault, Language.English, _ => { });
         window.Show();
         Dispatcher.UIThread.RunJobs();
         var main = (MainViewModel)window.DataContext!;

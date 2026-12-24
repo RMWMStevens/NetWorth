@@ -18,7 +18,7 @@ public class OverviewWindowTests
     {
         using var temp = new TempFolder();
         var (vault, session) = OpenWithData(temp);
-        var window = new MainWindow(session, vault, Language.English);
+        var window = new MainWindow(session, vault, Language.English, _ => { });
         try
         {
             window.Show();
@@ -46,7 +46,7 @@ public class OverviewWindowTests
     {
         using var temp = new TempFolder();
         var (vault, session) = OpenWithData(temp);
-        var window = new MainWindow(session, vault, Language.English);
+        var window = new MainWindow(session, vault, Language.English, _ => { });
         try
         {
             window.Show();
@@ -79,7 +79,7 @@ public class OverviewWindowTests
     {
         using var temp = new TempFolder();
         var (vault, session) = OpenWithData(temp);
-        var window = new MainWindow(session, vault, Language.English);
+        var window = new MainWindow(session, vault, Language.English, _ => { });
         try
         {
             window.Show();
@@ -103,7 +103,7 @@ public class OverviewWindowTests
     {
         using var temp = new TempFolder();
         var (vault, session) = OpenWithData(temp);
-        var window = new MainWindow(session, vault, Language.English);
+        var window = new MainWindow(session, vault, Language.English, _ => { });
         try
         {
             window.Show();
@@ -131,7 +131,7 @@ public class OverviewWindowTests
     {
         using var temp = new TempFolder();
         var (vault, session) = OpenWithData(temp);
-        var window = new MainWindow(session, vault, Language.English);
+        var window = new MainWindow(session, vault, Language.English, _ => { });
         try
         {
             window.Show();

@@ -19,7 +19,7 @@ public sealed class ImportHouseholdScreenTests
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
         vault.Create(RecoveryKey.Generate());
         using var session = vault.OpenWithWindowsKey();
-        var window = new MainWindow(session, vault, Language.English);
+        var window = new MainWindow(session, vault, Language.English, _ => { });
         window.Show();
         Dispatcher.UIThread.RunJobs();
         var main = (MainViewModel)window.DataContext!;
@@ -47,7 +47,7 @@ public sealed class ImportHouseholdScreenTests
         var path = temp.PathTo("rabobank.csv");
         File.Copy(TestFiles.PathOf("rabobank.csv"), path);
         new RabobankImporter().ImportFile(session, path, new Dictionary<AccountKey, NewAccountChoice>());
-        var window = new MainWindow(session, vault, Language.English);
+        var window = new MainWindow(session, vault, Language.English, _ => { });
         window.Show();
         Dispatcher.UIThread.RunJobs();
         var main = (MainViewModel)window.DataContext!;
@@ -105,7 +105,7 @@ public sealed class ImportHouseholdScreenTests
         var path = temp.PathTo("rabobank.csv");
         File.Copy(TestFiles.PathOf("rabobank.csv"), path);
         new RabobankImporter().ImportFile(session, path, new Dictionary<AccountKey, NewAccountChoice>());
-        var window = new MainWindow(session, vault, Language.English);
+        var window = new MainWindow(session, vault, Language.English, _ => { });
         window.Show();
         Dispatcher.UIThread.RunJobs();
         var main = (MainViewModel)window.DataContext!;
