@@ -413,18 +413,50 @@ public class MainWindowTests
         var list = window.FindControl<TransactionsView>("TransactionsView")!.GetVisualDescendants().OfType<ListBox>().Single();
         Assert.Same(model.Selected, list.SelectedItem);
 
-        // A search that keeps the payment keeps the selection and the message under the panel.
-        model.ApplyOnlyThisOne();
-        Dispatcher.UIThread.RunJobs();
-        Assert.True(model.HasNote);
-        model.SearchText = "Supermarkt";
-        Dispatcher.UIThread.RunJobs();
-        Assert.Equal(picked, model.Selected?.Id);
-        Assert.Same(model.Selected, list.SelectedItem);
-        Assert.True(model.HasNote);
-
         window.Close();
         Dispatcher.UIThread.RunJobs();
+    }
+
+    [AvaloniaFact]
+    public void TransactionsScreen_SearchThatKeepsThePickedPayment_KeepsTheSelectionAndTheNote()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        vault.Create(RecoveryKey.Generate());
+        using var session = vault.OpenWithWindowsKey();
+        var csv = temp.PathTo("rabobank.csv");
+        File.Copy(TestFiles.PathOf("rabobank.csv"), csv);
+        new RabobankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
+        var window = new MainWindow(session, vault, Language.English, _ => { });
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            var main = (MainViewModel)window.DataContext!;
+            main.Selected = main.Screens.Single(item => item.Screen == Screen.Transactions);
+            Dispatcher.UIThread.RunJobs();
+            var view = window.FindControl<TransactionsView>("TransactionsView")!;
+            var model = (TransactionsViewModel)view.DataContext!;
+            var list = view.GetVisualDescendants().OfType<ListBox>().Single();
+            model.Selected = model.Rows.First(row => row.Payee == "Supermarkt Voorbeeld");
+            model.CategoryIndex = 1;
+            model.ApplyOnlyThisOne();
+            Dispatcher.UIThread.RunJobs();
+            var picked = model.Selected!.Id;
+            Assert.True(model.HasNote);
+
+            model.SearchText = "Supermarkt";
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(picked, model.Selected?.Id);
+            Assert.Same(model.Selected, list.SelectedItem);
+            Assert.True(model.HasNote);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
     }
 
     [AvaloniaFact]
