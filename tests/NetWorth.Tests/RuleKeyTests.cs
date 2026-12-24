@@ -54,6 +54,16 @@ public sealed class RuleKeyTests
     }
 
     [Fact]
+    public void For_OnAProcessorPaymentWithACreditorId_KeysOnTheShopNameNotTheCreditorId()
+    {
+        // A direct debit collected under the processor's own creditor ID would put all its shops in
+        // one category.
+        var fields = new PaymentFields("NL00TEST0000000009", "Webwinkel Alles", "NL00ZZZ012345670000", "iDEAL via Mollie, order 123");
+
+        Assert.Equal(new RuleKeyMatch(RuleKind.Name, "Webwinkel Alles"), RuleKey.For(fields));
+    }
+
+    [Fact]
     public void For_OnAProcessorPaymentWhoseNameIsTheProcessor_KeysOnTheDescription()
     {
         var fields = new PaymentFields("NL00TEST0000000009", "Mollie", null, "iDEAL via Mollie, order 123");

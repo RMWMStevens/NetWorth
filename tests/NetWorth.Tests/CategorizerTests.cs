@@ -77,6 +77,40 @@ public sealed class CategorizerTests
     }
 
     [Fact]
+    public void Of_WithAnIbanRule_AProcessorPaymentSkipsIt()
+    {
+        // The IBAN rule was made from a payment whose texts do not name the processor; it may not
+        // catch every shop the processor serves.
+        var rules = new List<CategoryRule>
+        {
+            new(1, 1, RuleKind.Iban, "NL00TEST0000000009", Category.Transport),
+            new(2, 1, RuleKind.Name, "Webwinkel Alles", Category.Groceries),
+        };
+        var fields = Fields(iban: "NL00TEST0000000009", name: "Webwinkel Alles", description: "iDEAL via Mollie, order 123");
+
+        var result = Categorizer.Of(fields, Household, rules, null);
+
+        Assert.Equal(Category.Groceries, result.Category);
+        Assert.Equal(CategoryWhy.RuleName, result.Why);
+    }
+
+    [Fact]
+    public void Of_WithACreditorIdRule_AProcessorPaymentSkipsIt()
+    {
+        var rules = new List<CategoryRule>
+        {
+            new(1, 1, RuleKind.CreditorId, "NL00ZZZ012345670000", Category.Insurance),
+            new(2, 1, RuleKind.Name, "Webwinkel Alles", Category.Groceries),
+        };
+        var fields = Fields(name: "Webwinkel Alles", creditorId: "NL00ZZZ012345670000", description: "Incasso via Mollie");
+
+        var result = Categorizer.Of(fields, Household, rules, null);
+
+        Assert.Equal(Category.Groceries, result.Category);
+        Assert.Equal(CategoryWhy.RuleName, result.Why);
+    }
+
+    [Fact]
     public void Of_WithNothingMatching_HasNoCategory()
     {
         var result = Categorizer.Of(Fields(name: "Iemand Voorbeeld"), Household, [], null);

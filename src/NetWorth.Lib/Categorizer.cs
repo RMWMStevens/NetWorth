@@ -24,11 +24,12 @@ public static class Categorizer
             return new Categorization(choice, CategoryWhy.Manual);
         }
 
+        var processor = RuleKey.IsProcessorPayment(fields);
         foreach (var kind in Enum.GetValues<RuleKind>())
         {
             foreach (var rule in rules)
             {
-                if (rule.Kind == kind && Matches(rule.Key, kind, fields))
+                if (rule.Kind == kind && Matches(rule.Key, kind, fields, processor))
                 {
                     return new Categorization(rule.Category, WhyOf(kind));
                 }
@@ -38,10 +39,12 @@ public static class Categorizer
         return new Categorization(null, null);
     }
 
-    private static bool Matches(string key, RuleKind kind, PaymentFields fields) => kind switch
+    // A processor payment never matches an IBAN or creditor ID rule: one processor IBAN serves many
+    // shops and one creditor ID collects for all of them, so such a rule would catch every shop.
+    private static bool Matches(string key, RuleKind kind, PaymentFields fields, bool processor) => kind switch
     {
-        RuleKind.CreditorId => fields.CreditorId is not null && string.Equals(fields.CreditorId, key, StringComparison.OrdinalIgnoreCase),
-        RuleKind.Iban => fields.CounterpartyIban is not null && Ibans.KeyOf(fields.CounterpartyIban) == Ibans.KeyOf(key),
+        RuleKind.CreditorId => !processor && fields.CreditorId is not null && string.Equals(fields.CreditorId, key, StringComparison.OrdinalIgnoreCase),
+        RuleKind.Iban => !processor && fields.CounterpartyIban is not null && Ibans.KeyOf(fields.CounterpartyIban) == Ibans.KeyOf(key),
         RuleKind.Name => fields.CounterpartyName is not null && string.Equals(fields.CounterpartyName, key, StringComparison.OrdinalIgnoreCase),
         RuleKind.Keyword => fields.Description is not null && fields.Description.Contains(key, StringComparison.OrdinalIgnoreCase),
         _ => false,
