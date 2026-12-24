@@ -366,7 +366,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         var accounts = session.ListAccounts();
         var ibanKeys = new HashSet<string>(accounts.Select(account => Ibans.KeyOf(account.Iban)), StringComparer.Ordinal);
         var rules = session.ListRules();
-        var withRule = rules.Where(rule => !(rule.Kind == kind && string.Equals(rule.Key, key, StringComparison.OrdinalIgnoreCase))).ToList();
+        var withRule = rules.Where(rule => !(rule.Kind == kind && RuleKey.IsSame(kind, rule.Key, key))).ToList();
         withRule.Add(new CategoryRule(0, accountId, kind, key, category));
 
         var changed = 0;

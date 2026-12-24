@@ -43,9 +43,9 @@ public static class Categorizer
     // shops and one creditor ID collects for all of them, so such a rule would catch every shop.
     private static bool Matches(string key, RuleKind kind, PaymentFields fields, bool processor) => kind switch
     {
-        RuleKind.CreditorId => !processor && fields.CreditorId is not null && string.Equals(fields.CreditorId, key, StringComparison.OrdinalIgnoreCase),
-        RuleKind.Iban => !processor && fields.CounterpartyIban is not null && Ibans.KeyOf(fields.CounterpartyIban) == Ibans.KeyOf(key),
-        RuleKind.Name => fields.CounterpartyName is not null && string.Equals(fields.CounterpartyName, key, StringComparison.OrdinalIgnoreCase),
+        RuleKind.CreditorId => !processor && fields.CreditorId is not null && RuleKey.IsSame(kind, key, fields.CreditorId),
+        RuleKind.Iban => !processor && fields.CounterpartyIban is not null && RuleKey.IsSame(kind, key, fields.CounterpartyIban),
+        RuleKind.Name => fields.CounterpartyName is not null && RuleKey.IsSame(kind, key, fields.CounterpartyName),
         RuleKind.Keyword => fields.Description is not null && fields.Description.Contains(key, StringComparison.OrdinalIgnoreCase),
         _ => false,
     };

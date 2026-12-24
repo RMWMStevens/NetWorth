@@ -229,27 +229,22 @@ public sealed class VaultSession : IDisposable
     }
 
     /// <summary>
-    /// Saves a learned rule. A rule with the same kind and key (case ignored) gets the new category
-    /// instead of a second row, so a correction can move a payee to another category.
+    /// Saves a learned rule. A rule with the same kind and key gets the new category instead of a
+    /// second row, so a correction can move a payee to another category. "Same" is decided by
+    /// <see cref="RuleKey.IsSame"/>: the case is ignored, and an IBAN is compared without its spaces.
     /// </summary>
     public void AddOrUpdateRule(long accountId, RuleKind kind, string key, Category category)
     {
-        using (var find = _connection.CreateCommand())
+        var existing = ListRules().FirstOrDefault(rule => rule.Kind == kind && RuleKey.IsSame(kind, rule.Key, key));
+        if (existing is not null)
         {
-            find.CommandText = "SELECT Id FROM CategoryRules WHERE Kind = $kind AND Key = $key COLLATE NOCASE";
-            find.Parameters.AddWithValue("$kind", (long)kind);
-            find.Parameters.AddWithValue("$key", key);
-            var existing = find.ExecuteScalar();
-            if (existing is not null)
-            {
-                using var update = _connection.CreateCommand();
-                update.CommandText = "UPDATE CategoryRules SET AccountId = $accountId, Category = $category WHERE Id = $id";
-                update.Parameters.AddWithValue("$accountId", accountId);
-                update.Parameters.AddWithValue("$category", (long)category);
-                update.Parameters.AddWithValue("$id", Convert.ToInt64(existing, CultureInfo.InvariantCulture));
-                update.ExecuteNonQuery();
-                return;
-            }
+            using var update = _connection.CreateCommand();
+            update.CommandText = "UPDATE CategoryRules SET AccountId = $accountId, Category = $category WHERE Id = $id";
+            update.Parameters.AddWithValue("$accountId", accountId);
+            update.Parameters.AddWithValue("$category", (long)category);
+            update.Parameters.AddWithValue("$id", existing.Id);
+            update.ExecuteNonQuery();
+            return;
         }
 
         using var command = _connection.CreateCommand();

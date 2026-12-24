@@ -61,6 +61,30 @@ public sealed class CategoryRulesTests : IDisposable
     }
 
     [Fact]
+    public void AddOrUpdateRule_OnTheSameKeyWithAccentedCapitals_UpdatesInsteadOfDoubling()
+    {
+        // SQLite's NOCASE ignores the case of A to Z only; the comparison of RuleKey.IsSame does not.
+        Session.AddOrUpdateRule(AccountId("NL00TEST0000000001"), RuleKind.Name, "Café Voorbeeld", Category.Groceries);
+
+        Session.AddOrUpdateRule(AccountId("NL00TEST0000000002"), RuleKind.Name, "CAFÉ VOORBEELD", Category.Leisure);
+
+        var rule = Assert.Single(Session.ListRules());
+        Assert.Equal(AccountId("NL00TEST0000000002"), rule.AccountId);
+        Assert.Equal(Category.Leisure, rule.Category);
+    }
+
+    [Fact]
+    public void AddOrUpdateRule_OnTheSameIbanWithSpaces_UpdatesInsteadOfDoubling()
+    {
+        Session.AddOrUpdateRule(AccountId("NL00TEST0000000001"), RuleKind.Iban, "NL00TEST0000000005", Category.Groceries);
+
+        Session.AddOrUpdateRule(AccountId("NL00TEST0000000002"), RuleKind.Iban, "nl00 test 0000 0000 05", Category.Leisure);
+
+        var rule = Assert.Single(Session.ListRules());
+        Assert.Equal(Category.Leisure, rule.Category);
+    }
+
+    [Fact]
     public void SetManualCategory_SavesAndClearsTheChoiceOfOnePayment()
     {
         var accountId = AccountId("NL00TEST0000000001");

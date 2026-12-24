@@ -14,6 +14,14 @@ public static class RuleKey
     public static bool IsProcessorPayment(PaymentFields fields) =>
         ContainsProcessor(fields.CounterpartyName) || ContainsProcessor(fields.Description);
 
+    /// <summary>
+    /// Whether two keys are the same rule key of a kind: the case is ignored, and an IBAN is
+    /// compared without its spaces. Every place that asks "same rule" uses this one comparison.
+    /// </summary>
+    public static bool IsSame(RuleKind kind, string a, string b) => kind == RuleKind.Iban
+        ? Ibans.KeyOf(a) == Ibans.KeyOf(b)
+        : string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>The kind and key for a new rule, or null when the payment holds nothing a rule can key on.</summary>
     public static RuleKeyMatch? For(PaymentFields fields)
     {

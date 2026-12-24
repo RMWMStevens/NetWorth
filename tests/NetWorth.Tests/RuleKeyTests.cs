@@ -84,4 +84,18 @@ public sealed class RuleKeyTests
     {
         Assert.False(RuleKey.IsProcessorPayment(new PaymentFields("NL00TEST0000000005", "Winkel Voorbeeld", null, "Boodschappen")));
     }
+
+    [Fact]
+    public void IsSame_WithAnAccentedName_IgnoresTheCase()
+    {
+        Assert.True(RuleKey.IsSame(RuleKind.Name, "Café Voorbeeld", "CAFÉ VOORBEELD"));
+        Assert.False(RuleKey.IsSame(RuleKind.Name, "Café Voorbeeld", "Café Andere"));
+    }
+
+    [Fact]
+    public void IsSame_WithAnIban_IgnoresSpacesAndCase()
+    {
+        Assert.True(RuleKey.IsSame(RuleKind.Iban, "NL00 TEST 0000 0000 05", "nl00test0000000005"));
+        Assert.False(RuleKey.IsSame(RuleKind.Iban, "NL00TEST0000000005", "NL00TEST0000000009"));
+    }
 }
