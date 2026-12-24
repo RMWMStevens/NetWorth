@@ -14,6 +14,8 @@
     <SolidColorBrush x:Key="Edge" Color="#7d8c97" />
     <SolidColorBrush x:Key="Accent" Color="#74c9dc" />
     <SolidColorBrush x:Key="Soft" Color="#1c3540" />
+    <SolidColorBrush x:Key="Good" Color="#86d6ab" />
+    <SolidColorBrush x:Key="Bad" Color="#f59aa8" />
 
     <StaticResource x:Key="ComboBoxBackground" ResourceKey="Raised" />
     <StaticResource x:Key="ComboBoxBorderBrush" ResourceKey="Edge" />

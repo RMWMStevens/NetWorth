@@ -90,6 +90,10 @@ public sealed class FiltersViewModel : INotifyPropertyChanged
     /// <summary>The picked account, or null for all accounts.</summary>
     public long? AccountId => _accountIndex > 0 && _accountIndex <= _accountIds.Length ? _accountIds[_accountIndex - 1] : null;
 
+    /// <summary>The part of an account the person and account filters count: 0 when they leave it out.</summary>
+    public double ShareOf(Account account) =>
+        AccountId is { } id && account.Id != id ? 0 : Shares.Of(account.Owner, Person);
+
     public IReadOnlyList<string> PeriodNames => Periods.Select(months => string.Format(Texts.LastMonths, months)).ToList();
 
     public int PeriodIndex

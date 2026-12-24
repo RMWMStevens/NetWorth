@@ -49,7 +49,7 @@ public class MainWindowTests
 
         // A screen that is not built yet still shows its placeholder, now in Dutch.
         var main = (MainViewModel)window.DataContext!;
-        main.Selected = main.Screens.Single(item => item.Screen == Screen.Spending);
+        main.Selected = main.Screens.Single(item => item.Screen == Screen.FixedCosts);
         Dispatcher.UIThread.RunJobs();
         Assert.Contains("Dit scherm komt in een latere versie.", TextsOf(window));
     }
@@ -367,8 +367,8 @@ public class MainWindowTests
         var drawn = window.FindControl<TransactionsView>("TransactionsView")!.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text).ToList();
         Assert.Contains("Supermarkt Voorbeeld", drawn);
 
-        // Another screen hides the category filter again.
-        main.Selected = main.Screens.Single(item => item.Screen == Screen.Overview);
+        // A screen without categories hides the category filter again.
+        main.Selected = main.Screens.Single(item => item.Screen == Screen.Household);
         Dispatcher.UIThread.RunJobs();
         Assert.False(filters.CategoryFilterVisible);
 

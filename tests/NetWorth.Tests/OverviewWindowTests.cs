@@ -159,7 +159,9 @@ public class OverviewWindowTests
             var accounts = panels.Single(border => border.Name == "AccountsPanel");
 
             // The accounts panel sits below the chart, not next to it.
-            Assert.True(accounts.Bounds.Top >= chart.Bounds.Bottom, $"the accounts panel starts at {accounts.Bounds.Top}, the chart ends at {chart.Bounds.Bottom}");
+            var accountsTop = accounts.TranslatePoint(new Point(0, 0), overview)!.Value.Y;
+            var chartBottom = chart.TranslatePoint(new Point(0, chart.Bounds.Height), overview)!.Value.Y;
+            Assert.True(accountsTop >= chartBottom, $"the accounts panel starts at {accountsTop}, the chart ends at {chartBottom}");
 
             // No cell is narrower than its text.
             foreach (var block in accounts.GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsVisible && !string.IsNullOrEmpty(block.Text)))
@@ -229,7 +231,7 @@ public class OverviewWindowTests
             Assert.NotEmpty(model.Months);
 
             // A real click on the button, not the view model's own method.
-            var button = overview.GetVisualDescendants().OfType<Button>().Single(item => Equals(item.Content, model.TableButtonText));
+            var button = Find<Border>(overview, "ChartPanel").GetVisualDescendants().OfType<Button>().Single(item => Equals(item.Content, model.TableButtonText));
             var center = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window);
             Assert.NotNull(center);
             window.MouseMove(center.Value, RawInputModifiers.None);

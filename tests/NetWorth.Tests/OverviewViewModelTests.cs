@@ -350,6 +350,37 @@ public sealed class OverviewViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Refresh_ShowsLeftOverSavingsRateAndSpendingPerCategory()
+    {
+        var account = Session.AddAccount(1);
+        Session.Pay(account, new DateOnly(2026, 10, 25), 300_000, Category.Income);
+        Session.Pay(account, new DateOnly(2026, 10, 2), -100_000, Category.Housing);
+        Session.Pay(account, new DateOnly(2026, 11, 25), 300_000, Category.Income);
+        Session.Pay(account, new DateOnly(2026, 11, 2), -100_000, Category.Housing);
+        Session.Pay(account, new DateOnly(2026, 11, 9), -20_000, Category.Groceries);
+
+        var (model, filters) = NewModel(new DateTimeOffset(2026, 12, 24, 12, 0, 0, TimeSpan.Zero));
+
+        Assert.Equal(string.Format(_texts.LeftOverIn, "November 2026"), model.LeftOverLabel);
+        Assert.Equal(AmountText.SignedEuros(180_000), model.LeftOverText);
+        // Income 6000, spent 2200.
+        Assert.Equal("63%", model.SavingsRateText);
+        Assert.Equal(12, model.FlowBars.Count);
+        Assert.Equal(new MonthBar("2026-11", 120_000, 300_000), model.FlowBars[^1]);
+        Assert.Equal("November 2026", model.FlowRows[0].Month);
+        Assert.Equal($"{string.Format(_texts.SpendingIn, "November 2026")}: {AmountText.Euros(120_000)}", model.SpendingTitle);
+        Assert.Equal(Category.Housing, model.SpendingRows[0].Category);
+
+        // A category pick narrows only the panel per category.
+        filters.CategoryIndex = filters.CategoryItems.ToList()
+            .FindIndex(item => item.Filter == new CategoryFilter(null, Category.Groceries));
+
+        Assert.Equal([Category.Groceries], model.SpendingRows.Select(row => row.Category!.Value));
+        Assert.Equal("63%", model.SavingsRateText);
+        Assert.Equal(AmountText.SignedEuros(180_000), model.LeftOverText);
+    }
+
+    [Fact]
     public void ToggleTable_ShowsAndHidesTheTable()
     {
         ImportRabobank();

@@ -21,7 +21,7 @@ public class NetWorthChartTests
     [InlineData(120, 500.0)]
     public void LabelInterval_KeepsLabelsAtLeast64PxApart(int pointCount, double plotWidth)
     {
-        var every = NetWorthChart.LabelInterval(pointCount, plotWidth);
+        var every = ChartParts.LabelInterval(pointCount, plotWidth);
         // The chart spaces its points by plotWidth / (pointCount - 1); a single point has one label.
         var labelGap = pointCount > 1 ? every * plotWidth / (pointCount - 1) : plotWidth;
         Assert.True(
@@ -36,7 +36,7 @@ public class NetWorthChartTests
     [InlineData(0, 700.0, 1)]
     public void LabelInterval_RoundsUpAndNeverDropsBelowOne(int pointCount, double plotWidth, int expected)
     {
-        Assert.Equal(expected, NetWorthChart.LabelInterval(pointCount, plotWidth));
+        Assert.Equal(expected, ChartParts.LabelInterval(pointCount, plotWidth));
     }
 
     [AvaloniaFact]
@@ -68,11 +68,11 @@ public class NetWorthChartTests
 
             // Every balance is above zero, so the zero line is the plot's bottom edge; the open
             // line draws nothing along it.
-            var zeroY = bounds.Height - NetWorthChart.LabelHeight;
+            var zeroY = bounds.Height - ChartParts.LabelHeight;
             var band = new Rect(
-                origin.Value.X + NetWorthChart.LabelWidth + 16,
+                origin.Value.X + ChartParts.LabelWidth + 16,
                 origin.Value.Y + zeroY - 3,
-                bounds.Width - NetWorthChart.LabelWidth - NetWorthChart.RightPadding - 32,
+                bounds.Width - ChartParts.LabelWidth - ChartParts.RightPadding - 32,
                 6);
             var onZeroLine = FramePixels.Count(frame, band, accent);
             Assert.Equal(0, onZeroLine);

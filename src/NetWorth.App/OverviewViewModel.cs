@@ -25,6 +25,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         _filters = filters;
         _clock = clock ?? TimeProvider.System;
         _filters.Changed += OnFiltersChanged;
+        _filters.CategoryChanged += OnCategoryChanged;
     }
 
     /// <summary>
@@ -73,6 +74,53 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
     /// <summary>Shows or hides the table next to the chart.</summary>
     public void ToggleTable() => IsTableVisible = !IsTableVisible;
 
+    // Income against spending covers this many full months; so does the savings rate.
+    private const int FlowMonthCount = 12;
+
+    private MonthlyFlows? _flows;
+
+    public bool HasPayments { get; private set; }
+
+    public string LeftOverLabel { get; private set; } = "";
+
+    public string LeftOverText { get; private set; } = "-";
+
+    public string SavingsRateText { get; private set; } = "-";
+
+    /// <summary>Income and spending of the last full months, for the chart and its table.</summary>
+    public IReadOnlyList<MonthBar> FlowBars { get; private set; } = [];
+
+    public IReadOnlyList<FlowMonthRow> FlowRows { get; private set; } = [];
+
+    public string SpendingTitle { get; private set; } = "";
+
+    /// <summary>The spending of the last full month per category, under the category filter.</summary>
+    public IReadOnlyList<CategorySpendingRow> SpendingRows { get; private set; } = [];
+
+    public bool HasNoSpending => SpendingRows.Count == 0;
+
+    public string? BalancesOnlyNote { get; private set; }
+
+    public bool HasBalancesOnlyNote => BalancesOnlyNote is not null;
+
+    private bool _isFlowTableVisible;
+
+    public bool IsFlowTableVisible
+    {
+        get => _isFlowTableVisible;
+        private set
+        {
+            _isFlowTableVisible = value;
+            Changed(nameof(IsFlowTableVisible));
+            Changed(nameof(FlowTableButtonText));
+        }
+    }
+
+    public string FlowTableButtonText => IsFlowTableVisible ? Texts.HideTable : Texts.ShowAsTable;
+
+    /// <summary>Shows or hides the table next to the income and spending chart.</summary>
+    public void ToggleFlowTable() => IsFlowTableVisible = !IsFlowTableVisible;
+
     /// <summary>Reads the database and rebuilds every number and row for the current filters.</summary>
     public void Refresh()
     {
@@ -92,8 +140,13 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
             Series = [];
             Months = [];
             Accounts = [];
+            _flows = null;
+            HasPayments = false;
+            BalancesOnlyNote = null;
+            BuildFlows();
         }
 
+        ChangedFlows();
         Changed(nameof(HasAccounts));
         Changed(nameof(HasNoAccounts));
         Changed(nameof(NetWorthText));
@@ -124,14 +177,13 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         // Twelve months back always stays in reach, for the comparison of the strip.
         var firstMonth = BalanceSeries.MonthsBefore(currentMonth, Math.Max(period - 1, 12));
         var chartFirst = BalanceSeries.MonthsBefore(currentMonth, period - 1);
-        var picked = _filters.AccountId;
 
         var series = new List<AccountSeries>();
         var rows = new List<OverviewAccountRow>();
         foreach (var account in accounts)
         {
-            var share = Shares.Of(account.Owner, _filters.Person);
-            if (share == 0 || (picked is { } id && account.Id != id))
+            var share = _filters.ShareOf(account);
+            if (share == 0)
             {
                 continue;
             }
@@ -166,6 +218,75 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         Series = chart;
         Months = chart.Select(row => new MonthRow(MonthLabel(row.Month), AmountText.Euros(row.BalanceCents))).ToList();
         Accounts = rows;
+
+        var (flows, _, balancesOnly) = session is null ? (null, [], 0) : SpendingPanels.Read(session, _filters);
+        _flows = flows;
+        HasPayments = flows?.FirstMonth is not null;
+        BalancesOnlyNote = SpendingPanels.BalancesOnlyNote(Texts, balancesOnly);
+        BuildFlows();
+    }
+
+    // The strip numbers, the income and spending months and the spending per category.
+    private void BuildFlows()
+    {
+        var month = SpendingPanels.LastFullMonth(_clock);
+        LeftOverLabel = string.Format(Texts.LeftOverIn, SpendingPanels.MonthName(month));
+        var flows = _flows;
+        if (flows is null || !HasPayments)
+        {
+            LeftOverText = "-";
+            SavingsRateText = "-";
+            FlowBars = [];
+            FlowRows = [];
+            SpendingTitle = string.Format(Texts.SpendingIn, SpendingPanels.MonthName(month));
+            SpendingRows = [];
+            return;
+        }
+
+        var months = BalanceSeries.MonthsUpTo(month, FlowMonthCount);
+        LeftOverText = flows.Known([month]).Count == 0 ? "-" : AmountText.SignedEuros(flows.Income(month) - flows.TotalSpending(month));
+        SavingsRateText = flows.SavingsRate(months) is { } rate
+            ? $"{(long)Math.Round(rate * 100, MidpointRounding.AwayFromZero)}%"
+            : "-";
+        FlowBars = months.Select(shown => new MonthBar(shown, flows.TotalSpending(shown), flows.Income(shown))).ToList();
+        FlowRows = months.Reverse()
+            .Select(shown => new FlowMonthRow(SpendingPanels.MonthName(shown), AmountText.Euros(flows.Income(shown)), AmountText.Euros(flows.TotalSpending(shown))))
+            .ToList();
+        BuildSpending(flows, month);
+    }
+
+    private void BuildSpending(MonthlyFlows flows, string month)
+    {
+        var filter = _filters.SelectedCategoryFilter;
+        SpendingTitle = $"{string.Format(Texts.SpendingIn, SpendingPanels.MonthName(month))}: {AmountText.Euros(SpendingPanels.Total(flows, month, filter))}";
+        SpendingRows = SpendingPanels.Rows(flows, month, filter, Texts);
+    }
+
+    // A category pick only filters what is already read.
+    private void OnCategoryChanged()
+    {
+        if (IsShown && _flows is { } flows && HasPayments)
+        {
+            BuildSpending(flows, SpendingPanels.LastFullMonth(_clock));
+            Changed(nameof(SpendingTitle));
+            Changed(nameof(SpendingRows));
+            Changed(nameof(HasNoSpending));
+        }
+    }
+
+    private void ChangedFlows()
+    {
+        Changed(nameof(HasPayments));
+        Changed(nameof(LeftOverLabel));
+        Changed(nameof(LeftOverText));
+        Changed(nameof(SavingsRateText));
+        Changed(nameof(FlowBars));
+        Changed(nameof(FlowRows));
+        Changed(nameof(SpendingTitle));
+        Changed(nameof(SpendingRows));
+        Changed(nameof(HasNoSpending));
+        Changed(nameof(BalancesOnlyNote));
+        Changed(nameof(HasBalancesOnlyNote));
     }
 
     /// <summary>Re-builds every text after a language switch.</summary>
@@ -173,6 +294,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
     {
         Changed(nameof(Texts));
         Changed(nameof(TableButtonText));
+        Changed(nameof(FlowTableButtonText));
         Refresh();
     }
 

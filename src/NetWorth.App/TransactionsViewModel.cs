@@ -334,45 +334,24 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
             return;
         }
 
-        var (accounts, ibanKeys, rules) = CategorizationInputs.Of(session);
         var currentMonth = BalanceSeries.MonthOf(DateOnly.FromDateTime(_clock.GetLocalNow().DateTime));
         var firstMonth = BalanceSeries.MonthsBefore(currentMonth, _filters.PeriodMonths - 1);
-        var pickedAccount = _filters.AccountId;
 
         var read = new List<TransactionRow>();
-        foreach (var account in accounts)
+        foreach (var (account, transaction, fields, categorization, amount) in CategorizedPayments.Of(session, _filters, firstMonth))
         {
-            var share = Shares.Of(account.Owner, _filters.Person);
-            if (share == 0 || (pickedAccount is { } id && account.Id != id))
-            {
-                continue;
-            }
-
-            foreach (var transaction in session.ListTransactions(account.Id))
-            {
-                if (string.CompareOrdinal(BalanceSeries.MonthOf(transaction.BookingDate), firstMonth) < 0)
-                {
-                    continue;
-                }
-
-                var fields = CategorizationInputs.FieldsOf(transaction);
-                var categorization = Categorizer.Of(fields, ibanKeys, rules, transaction.ManualCategory, transaction.SavedCategory);
-                // The same share and rounding as the overview: with one person picked, a joint
-                // account counts for that person's half.
-                var amount = (long)Math.Round(share * transaction.AmountCents, MidpointRounding.AwayFromZero);
-                read.Add(new TransactionRow(
-                    transaction.Id,
-                    account.Id,
-                    transaction.BookingDate.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture),
-                    transaction.CounterpartyName ?? "-",
-                    account.Iban,
-                    categorization.Category is { } category ? CategoryNames.Of(Texts, category) : "-",
-                    categorization.Why is { } why ? CategoryNames.WhyOf(Texts, why) : "-",
-                    AmountText.InCurrency(account.Currency, amount, withCents: true),
-                    transaction.BookingDate,
-                    fields,
-                    categorization.Category));
-            }
+            read.Add(new TransactionRow(
+                transaction.Id,
+                account.Id,
+                transaction.BookingDate.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture),
+                transaction.CounterpartyName ?? "-",
+                account.Iban,
+                categorization.Category is { } category ? CategoryNames.Of(Texts, category) : "-",
+                categorization.Why is { } why ? CategoryNames.WhyOf(Texts, why) : "-",
+                AmountText.InCurrency(account.Currency, amount, withCents: true),
+                transaction.BookingDate,
+                fields,
+                categorization.Category));
         }
 
         _read = read.OrderByDescending(row => row.BookingDate).ThenByDescending(row => row.Id).ToList();
@@ -383,7 +362,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         var filter = _filters.SelectedCategoryFilter;
         var search = _searchText.Trim();
         var selected = Selected;
-        Rows = _read.Where(row => MatchesCategory(row, filter) && MatchesSearch(row, search)).ToList();
+        Rows = _read.Where(row => filter.Matches(row.CurrentCategory) && MatchesSearch(row, search)).ToList();
         _replacingRows = true;
         Changed(nameof(Rows));
         _replacingRows = false;
@@ -413,16 +392,6 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         {
             UpdatePreview();
         }
-    }
-
-    private static bool MatchesCategory(TransactionRow row, CategoryFilter filter)
-    {
-        if (filter.Group is { } group)
-        {
-            return row.CurrentCategory is { } category && Categories.GroupOf(category) == group;
-        }
-
-        return filter.Category is null || row.CurrentCategory == filter.Category;
     }
 
     private static bool MatchesSearch(TransactionRow row, string search) =>

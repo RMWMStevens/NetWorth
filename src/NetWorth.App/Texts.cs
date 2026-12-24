@@ -124,7 +124,24 @@ public sealed record Texts(
     string WhyRuleCreditorId,
     string WhyRuleIban,
     string WhyRuleName,
-    string WhyRuleKeyword)
+    string WhyRuleKeyword,
+    string SpendingIn,
+    string CategoryBarHeader,
+    string AgainstAverage,
+    string AsUsual,
+    string MoreThanUsual,
+    string LessThanUsual,
+    string NoCategory,
+    string CategoryPerMonth,
+    string AverageLineNote,
+    string MorePayments,
+    string TwelveMonths,
+    string Total,
+    string LeftOverIn,
+    string SavingsRate,
+    string IncomeAgainstSpending,
+    string NoSpending,
+    string BalancesOnlyNote)
 {
     private static readonly Texts English = new(
         Overview: "Overview",
@@ -244,7 +261,24 @@ public sealed record Texts(
         WhyRuleCreditorId: "Rule: creditor ID",
         WhyRuleIban: "Rule: account number",
         WhyRuleName: "Rule: name",
-        WhyRuleKeyword: "Rule: keyword");
+        WhyRuleKeyword: "Rule: keyword",
+        SpendingIn: "Spending in {0}",
+        CategoryBarHeader: "Bar: this month, mark: average",
+        AgainstAverage: "Against average",
+        AsUsual: "as usual",
+        MoreThanUsual: "{0} more",
+        LessThanUsual: "{0} less",
+        NoCategory: "No category",
+        CategoryPerMonth: "{0} per month",
+        AverageLineNote: "The dashed line is the average.",
+        MorePayments: "{0} more on the Transactions screen.",
+        TwelveMonths: "Twelve months",
+        Total: "Total",
+        LeftOverIn: "Left over in {0}",
+        SavingsRate: "Savings rate, 12 months",
+        IncomeAgainstSpending: "Income against spending",
+        NoSpending: "No spending in this selection.",
+        BalancesOnlyNote: "Accounts that share only the balance per month: {0}. Their payments are not counted.");
 
     private static readonly Texts Dutch = new(
         Overview: "Overzicht",
@@ -364,7 +398,24 @@ public sealed record Texts(
         WhyRuleCreditorId: "Regel: incassant-ID",
         WhyRuleIban: "Regel: rekeningnummer",
         WhyRuleName: "Regel: naam",
-        WhyRuleKeyword: "Regel: trefwoord");
+        WhyRuleKeyword: "Regel: trefwoord",
+        SpendingIn: "Uitgaven in {0}",
+        CategoryBarHeader: "Balk: deze maand, streep: gemiddeld",
+        AgainstAverage: "Tegen gemiddeld",
+        AsUsual: "zoals gewoonlijk",
+        MoreThanUsual: "{0} meer",
+        LessThanUsual: "{0} minder",
+        NoCategory: "Geen categorie",
+        CategoryPerMonth: "{0} per maand",
+        AverageLineNote: "De streepjeslijn is het gemiddelde.",
+        MorePayments: "Nog {0} op het scherm Transacties.",
+        TwelveMonths: "Twaalf maanden",
+        Total: "Totaal",
+        LeftOverIn: "Over in {0}",
+        SavingsRate: "Spaarquote, 12 maanden",
+        IncomeAgainstSpending: "Inkomen tegen uitgaven",
+        NoSpending: "Geen uitgaven in deze keuze.",
+        BalancesOnlyNote: "Rekeningen die alleen het saldo per maand delen: {0}. Hun betalingen tellen niet mee.");
 
     public static Texts For(Language language) => language == Lib.Language.Dutch ? Dutch : English;
 }

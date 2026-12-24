@@ -18,6 +18,12 @@ public class ColorTests
     [InlineData("Accent", "Surface", 3)]
     [InlineData("Edge", "Surface", 3)]
     [InlineData("Edge", "Raised", 3)]
+    [InlineData("Accent", "Raised", 3)]
+    [InlineData("Good", "Surface", 4.5)]
+    [InlineData("Good", "Soft", 4.5)]
+    [InlineData("Bad", "Surface", 4.5)]
+    [InlineData("Bad", "Soft", 4.5)]
+    [InlineData("Muted", "Soft", 4.5)]
     public void Colours_TextAndEdges_HaveEnoughContrast(string front, string back, double minimum)
     {
         var ratio = Ratio(ColorOf(front), ColorOf(back));
