@@ -85,7 +85,7 @@ public sealed class CategoryRulesTests : IDisposable
     }
 
     [Fact]
-    public void SetManualCategory_SavesAndClearsTheChoiceOfOnePayment()
+    public void SetManualCategory_SavesTheChoiceOfOnePayment()
     {
         var accountId = AccountId("NL00TEST0000000001");
         var transaction = new Transaction
@@ -99,10 +99,8 @@ public sealed class CategoryRulesTests : IDisposable
         Session.AddTransaction(transaction);
 
         Session.SetManualCategory(transaction.Id, Category.Transport);
-        Assert.Equal(Category.Transport, Session.FindTransaction(accountId, "key-1")!.ManualCategory);
 
-        Session.SetManualCategory(transaction.Id, null);
-        Assert.Null(Session.FindTransaction(accountId, "key-1")!.ManualCategory);
+        Assert.Equal(Category.Transport, Session.FindTransaction(accountId, "key-1")!.ManualCategory);
     }
 
     [Fact]

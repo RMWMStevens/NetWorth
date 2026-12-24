@@ -268,12 +268,12 @@ public sealed class VaultSession : IDisposable
         command.ExecuteNonQuery();
     }
 
-    /// <summary>Saves the category a correction gave one payment, or clears it with null.</summary>
-    public void SetManualCategory(long transactionId, Category? category)
+    /// <summary>Saves the category a correction gave one payment.</summary>
+    public void SetManualCategory(long transactionId, Category category)
     {
         using var command = _connection.CreateCommand();
         command.CommandText = "UPDATE Transactions SET ManualCategory = $category WHERE Id = $id";
-        command.Parameters.AddWithValue("$category", category is { } value ? (long)value : DBNull.Value);
+        command.Parameters.AddWithValue("$category", (long)category);
         command.Parameters.AddWithValue("$id", transactionId);
         command.ExecuteNonQuery();
     }

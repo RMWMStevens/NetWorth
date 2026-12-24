@@ -181,7 +181,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         Exception? failed = null;
         try
         {
-            session.SetManualCategory(row.Id, category);
+            session.SetManualCategory(row.Id, category.Value);
         }
         catch (Exception error)
         {
