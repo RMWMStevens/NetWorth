@@ -29,6 +29,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
     private string? _previewText;
     private bool _canAlways;
     private bool _canOnlyThisOne;
+    private bool _showOwnTransferNote;
 
     public TransactionsViewModel(Func<VaultSession?> session, Func<Texts> texts, FiltersViewModel filters, TimeProvider? clock = null)
     {
@@ -131,6 +132,16 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         {
             _canOnlyThisOne = value;
             Changed(nameof(CanOnlyThisOne));
+        }
+    }
+
+    public bool ShowOwnTransferNote
+    {
+        get => _showOwnTransferNote;
+        private set
+        {
+            _showOwnTransferNote = value;
+            Changed(nameof(ShowOwnTransferNote));
         }
     }
 
@@ -368,7 +379,20 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         CanAlways = false;
         CanOnlyThisOne = false;
         PreviewText = null;
-        if (row is null || category is null)
+        ShowOwnTransferNote = false;
+        if (row is null)
+        {
+            return;
+        }
+
+        if (row.CurrentCategory == Category.OwnTransfer)
+        {
+            // The app detects own transfers itself; there is nothing to correct.
+            ShowOwnTransferNote = true;
+            return;
+        }
+
+        if (category is null)
         {
             return;
         }

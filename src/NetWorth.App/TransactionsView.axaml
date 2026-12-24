@@ -82,6 +82,10 @@
                        TextWrapping="Wrap"
                        Foreground="{StaticResource Muted}"
                        AutomationProperties.LiveSetting="Polite" />
+            <TextBlock Text="{Binding Texts.OwnTransferNote}"
+                       IsVisible="{Binding ShowOwnTransferNote}"
+                       TextWrapping="Wrap"
+                       Foreground="{StaticResource Muted}" />
             <WrapPanel>
               <Button Content="{Binding Texts.OnlyThisOne}"
                       Click="OnlyThisOneClick"

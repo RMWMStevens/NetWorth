@@ -272,6 +272,28 @@ public sealed class TransactionsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Selected_OnAnOwnTransfer_ShowsTheNoteAndDisablesBothButtons()
+    {
+        ImportTwoAccountsWithAnOwnTransfer();
+        var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
+        var side = model.Rows.First(row => row.CurrentCategory == Category.OwnTransfer);
+
+        model.Selected = side;
+
+        Assert.True(model.ShowOwnTransferNote);
+        Assert.False(model.CanOnlyThisOne);
+        Assert.False(model.CanAlways);
+        Assert.Null(model.PreviewText);
+
+        // Even with a category picked, the app detects own transfers itself.
+        model.CategoryIndex = PickerIndex(model, _texts.CategoryHousing);
+
+        Assert.True(model.ShowOwnTransferNote);
+        Assert.False(model.CanOnlyThisOne);
+        Assert.False(model.CanAlways);
+    }
+
+    [Fact]
     public void Selected_WithoutACategory_StartsWithNothingPickedAndNoSaveButton()
     {
         ImportTwoAccounts();
