@@ -102,18 +102,38 @@ public sealed class FiltersViewModel : INotifyPropertyChanged
 
     public bool HasJointNote => Person != PersonFilter.Household;
 
+    public string? Error { get; private set; }
+
+    public bool HasError => Error is not null;
+
     /// <summary>Reads the accounts from the database, keeping the account pick when it still exists.</summary>
     public void Refresh()
     {
-        var accounts = _session()?.ListAccounts() ?? [];
-        var visible = accounts.Where(account => Shares.Of(account.Owner, Person) > 0).ToList();
-        var previousId = AccountId;
-        _accountIds = visible.Select(account => account.Id).ToArray();
-        AccountNames = [Texts.AllAccounts, .. visible.Select(account => account.Iban)];
-        _accountIndex = previousId is { } id && _accountIds.Contains(id) ? Array.IndexOf(_accountIds, id) + 1 : 0;
+        Error = null;
+        try
+        {
+            var accounts = _session()?.ListAccounts() ?? [];
+            var visible = accounts.Where(account => Shares.Of(account.Owner, Person) > 0).ToList();
+            var previousId = AccountId;
+            _accountIds = visible.Select(account => account.Id).ToArray();
+            AccountNames = [Texts.AllAccounts, .. visible.Select(account => account.Iban)];
+            _accountIndex = previousId is { } id && _accountIds.Contains(id) ? Array.IndexOf(_accountIds, id) + 1 : 0;
+        }
+        catch (Exception error)
+        {
+            // A damaged data page must not stop the app: the bar shows the error and the Data menu
+            // with Restore stays reachable.
+            Error = ErrorText.For(Texts, error);
+            _accountIds = [];
+            AccountNames = [Texts.AllAccounts];
+            _accountIndex = 0;
+        }
+
         Notify(nameof(AccountNames));
         Notify(nameof(AccountIndex));
         Notify(nameof(AccountId));
+        Notify(nameof(Error));
+        Notify(nameof(HasError));
     }
 
     /// <summary>Re-builds every text after a language switch.</summary>

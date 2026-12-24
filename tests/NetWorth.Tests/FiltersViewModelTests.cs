@@ -178,6 +178,23 @@ public sealed class FiltersViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Refresh_WithADamagedDataPage_ShowsTheError()
+    {
+        ImportTwoAccounts(AccountOwner.Me, AccountOwner.Partner);
+        var vault = new Vault(_temp.PathTo("data"), _protector);
+        _session = DamagedDatabase.ReopenWithTableDamaged(vault, Session, _temp.PathTo("data/networth.db"), "Accounts");
+        var model = NewModel();
+
+        model.Refresh();
+
+        Assert.True(model.HasError);
+        Assert.NotNull(model.Error);
+        Assert.StartsWith(_texts.ErrorUnexpected, model.Error);
+        Assert.Equal(new List<string> { _texts.AllAccounts }, model.AccountNames);
+        Assert.Null(model.AccountId);
+    }
+
+    [Fact]
     public void PeriodIndex_Pick_ChangesTheMonths()
     {
         var model = NewModel();

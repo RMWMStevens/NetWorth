@@ -106,6 +106,12 @@
       </StackPanel>
     </ScrollViewer>
 
+    <TextBlock Text="{Binding Error}"
+               IsVisible="{Binding HasError}"
+               TextWrapping="Wrap"
+               Foreground="{StaticResource Muted}"
+               AutomationProperties.LiveSetting="Polite" />
+
     <TextBlock Text="{Binding Texts.NoAccountsYet}"
                IsVisible="{Binding HasNoAccounts}"
                TextWrapping="Wrap"

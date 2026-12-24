@@ -294,6 +294,24 @@ public sealed class OverviewViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Refresh_WithADamagedDataPage_ShowsTheErrorAndKeepsTheScreenEmpty()
+    {
+        ImportRabobank();
+        var vault = new Vault(_temp.PathTo("data"), _protector);
+        _session = DamagedDatabase.ReopenWithTableDamaged(vault, Session, _temp.PathTo("data/networth.db"), "Transactions");
+        var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
+
+        Assert.True(model.HasError);
+        Assert.NotNull(model.Error);
+        Assert.StartsWith(_texts.ErrorUnexpected, model.Error);
+        Assert.False(model.HasAccounts);
+        Assert.False(model.HasNoAccounts);
+        Assert.Equal("-", model.NetWorthText);
+        Assert.Empty(model.Series);
+        Assert.Empty(model.Accounts);
+    }
+
+    [Fact]
     public void Refresh_WithoutAccounts_ShowsTheEmptyState()
     {
         var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));

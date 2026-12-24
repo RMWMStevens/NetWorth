@@ -37,5 +37,13 @@
                TextWrapping="Wrap"
                VerticalAlignment="Center"
                Foreground="{StaticResource Muted}" />
+    <TextBlock Text="{Binding Error}"
+               IsVisible="{Binding HasError}"
+               MaxWidth="360"
+               Margin="0,0,0,8"
+               TextWrapping="Wrap"
+               VerticalAlignment="Center"
+               Foreground="{StaticResource Muted}"
+               AutomationProperties.LiveSetting="Polite" />
   </WrapPanel>
 </UserControl>

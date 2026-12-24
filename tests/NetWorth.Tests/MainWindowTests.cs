@@ -173,6 +173,37 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void Start_WithADamagedDataPage_OpensTheWindowWithTheErrorAndTheDataMenu()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        vault.Create(RecoveryKey.Generate());
+        var session = vault.OpenWithWindowsKey();
+        var csv = temp.PathTo("rabobank.csv");
+        File.Copy(TestFiles.PathOf("rabobank.csv"), csv);
+        new RabobankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
+
+        // The database opens, but every read of the accounts fails, like a damaged data page.
+        var opened = DamagedDatabase.ReopenWithTableDamaged(vault, session, temp.PathTo("data/networth.db"), "Accounts");
+        var window = new MainWindow(opened, vault, Language.English, _ => { });
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(window.IsVisible);
+            Assert.True(window.FindControl<MenuItem>("RestoreBackupItem")!.IsEnabled);
+            var drawn = window.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text).ToList();
+            Assert.Contains(drawn, text => text is not null && text.StartsWith("NetWorth cannot do that.", StringComparison.Ordinal));
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
     public void Closed_WithASession_DisposesItSoTheDatabaseFileIsFree()
     {
         using var temp = new TempFolder();

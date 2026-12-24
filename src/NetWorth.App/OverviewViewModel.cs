@@ -33,7 +33,12 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
 
     public bool HasAccounts { get; private set; }
 
-    public bool HasNoAccounts => !HasAccounts;
+    // The empty state shows only when no error hides the accounts.
+    public bool HasNoAccounts => !HasAccounts && !HasError;
+
+    public string? Error { get; private set; }
+
+    public bool HasError => Error is not null;
 
     public string NetWorthText { get; private set; } = "-";
 
@@ -63,6 +68,37 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
 
     /// <summary>Reads the database and rebuilds every number and row for the current filters.</summary>
     public void Refresh()
+    {
+        Error = null;
+        try
+        {
+            ReadAll();
+        }
+        catch (Exception error)
+        {
+            // A damaged data page must not stop the app: the screen shows the error and the Data
+            // menu with Restore stays reachable.
+            Error = ErrorText.For(Texts, error);
+            HasAccounts = false;
+            NetWorthText = "-";
+            In12MonthsText = "-";
+            Series = [];
+            Months = [];
+            Accounts = [];
+        }
+
+        Changed(nameof(HasAccounts));
+        Changed(nameof(HasNoAccounts));
+        Changed(nameof(NetWorthText));
+        Changed(nameof(In12MonthsText));
+        Changed(nameof(Series));
+        Changed(nameof(Months));
+        Changed(nameof(Accounts));
+        Changed(nameof(Error));
+        Changed(nameof(HasError));
+    }
+
+    private void ReadAll()
     {
         var session = _session();
         var accounts = session?.ListAccounts() ?? [];
@@ -115,14 +151,6 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         Series = chart;
         Months = chart.Select(row => new MonthRow(MonthLabel(row.Month), AmountText.Euros(row.BalanceCents))).ToList();
         Accounts = rows;
-
-        Changed(nameof(HasAccounts));
-        Changed(nameof(HasNoAccounts));
-        Changed(nameof(NetWorthText));
-        Changed(nameof(In12MonthsText));
-        Changed(nameof(Series));
-        Changed(nameof(Months));
-        Changed(nameof(Accounts));
     }
 
     /// <summary>Re-builds every text after a language switch.</summary>
