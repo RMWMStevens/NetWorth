@@ -103,7 +103,7 @@ public sealed class OverviewViewModelTests : IDisposable
         // The data starts in January 2026, so there is nothing to compare with 12 months back.
         Assert.Equal("-", model.In12MonthsText);
         Assert.Equal(
-            new List<ChartPoint>
+            new List<MonthBalance>
             {
                 new("2026-01", 82575),
                 new("2026-02", 82575),
@@ -130,8 +130,8 @@ public sealed class OverviewViewModelTests : IDisposable
         Assert.Equal(AmountText.Euros(92575), model.NetWorthText);
         Assert.Equal(AmountText.SignedEuros(10000), model.In12MonthsText);
         Assert.Equal(13, model.Series.Count);
-        Assert.Equal(new ChartPoint("2026-01", 82575), model.Series[0]);
-        Assert.Equal(new ChartPoint("2027-01", 92575), model.Series[^1]);
+        Assert.Equal(new MonthBalance("2026-01", 82575), model.Series[0]);
+        Assert.Equal(new MonthBalance("2027-01", 92575), model.Series[^1]);
         Assert.Equal("02-02-2026", Assert.Single(model.Accounts).DataUpTo);
     }
 
@@ -186,8 +186,8 @@ public sealed class OverviewViewModelTests : IDisposable
         filters.PeriodIndex = 2;
 
         Assert.Equal(6, model.Series.Count);
-        Assert.Equal(new ChartPoint("2026-02", 82575), model.Series[0]);
-        Assert.Equal(new ChartPoint("2026-07", 82575), model.Series[^1]);
+        Assert.Equal(new MonthBalance("2026-02", 82575), model.Series[0]);
+        Assert.Equal(new MonthBalance("2026-07", 82575), model.Series[^1]);
     }
 
     [Fact]

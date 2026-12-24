@@ -39,7 +39,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
 
     public string In12MonthsText { get; private set; } = "-";
 
-    public IReadOnlyList<ChartPoint> Series { get; private set; } = [];
+    public IReadOnlyList<MonthBalance> Series { get; private set; } = [];
 
     public IReadOnlyList<MonthRow> Months { get; private set; } = [];
 
@@ -105,7 +105,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         In12MonthsText = now is null || before is null ? "-" : AmountText.SignedEuros(now.BalanceCents - before.BalanceCents);
 
         var chart = totals.Where(row => string.CompareOrdinal(row.Month, chartFirst) >= 0).ToList();
-        Series = chart.Select(row => new ChartPoint(row.Month, row.BalanceCents)).ToList();
+        Series = chart;
         Months = chart.Select(row => new MonthRow(MonthLabel(row.Month), AmountText.Euros(row.BalanceCents))).ToList();
         Accounts = rows;
 

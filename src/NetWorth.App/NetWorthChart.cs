@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Styling;
+using NetWorth.Lib;
 
 namespace NetWorth.App;
 
@@ -18,15 +19,15 @@ public sealed class NetWorthChart : Control
     private const double TopPadding = 8;
     private const double RightPadding = 8;
 
-    private IReadOnlyList<ChartPoint> _points = [];
+    private IReadOnlyList<MonthBalance> _points = [];
 
-    public static readonly DirectProperty<NetWorthChart, IReadOnlyList<ChartPoint>> PointsProperty =
-        AvaloniaProperty.RegisterDirect<NetWorthChart, IReadOnlyList<ChartPoint>>(
+    public static readonly DirectProperty<NetWorthChart, IReadOnlyList<MonthBalance>> PointsProperty =
+        AvaloniaProperty.RegisterDirect<NetWorthChart, IReadOnlyList<MonthBalance>>(
             nameof(Points),
             chart => chart.Points,
             (chart, value) => chart.Points = value);
 
-    public IReadOnlyList<ChartPoint> Points
+    public IReadOnlyList<MonthBalance> Points
     {
         get => _points;
         set
@@ -51,8 +52,8 @@ public sealed class NetWorthChart : Control
         var top = TopPadding;
         var plotWidth = width - LabelWidth - RightPadding;
         var plotHeight = height - TopPadding - LabelHeight;
-        var lowest = Math.Min(0, points.Min(point => point.Cents));
-        var highest = Math.Max(0, points.Max(point => point.Cents));
+        var lowest = Math.Min(0, points.Min(point => point.BalanceCents));
+        var highest = Math.Max(0, points.Max(point => point.BalanceCents));
         if (highest == lowest)
         {
             highest = lowest + 100;
@@ -82,10 +83,10 @@ public sealed class NetWorthChart : Control
         var geometry = new StreamGeometry();
         using (var open = geometry.Open())
         {
-            open.BeginFigure(new Point(X(0), Y(points[0].Cents)), true);
+            open.BeginFigure(new Point(X(0), Y(points[0].BalanceCents)), true);
             for (var index = 1; index < points.Count; index++)
             {
-                open.LineTo(new Point(X(index), Y(points[index].Cents)));
+                open.LineTo(new Point(X(index), Y(points[index].BalanceCents)));
             }
 
             open.LineTo(new Point(X(points.Count - 1), Y(0)));
