@@ -449,6 +449,85 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void TransactionsScreen_ScrolledToAWiderAmount_HeaderAndRowStillLineUp()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        vault.Create(RecoveryKey.Generate());
+        using var session = vault.OpenWithWindowsKey();
+        // 30 rows, so the list scrolls. The oldest row carries an amount far wider than the rest,
+        // and it sits at the bottom of the list, off screen until the list scrolls to it.
+        var lines = File.ReadAllLines(TestFiles.PathOf("rabobank.csv"));
+        var rows = new List<string> { lines[0] };
+        for (var i = 0; i < 30; i++)
+        {
+            var day = (i % 28) + 1;
+            var month = (i / 28) + 1;
+            var line = lines[2].Replace("\"2\",\"2026-01-05\"", $"\"{10 + i}\",\"2026-{month:00}-{day:00}\"", StringComparison.Ordinal);
+            if (i == 0)
+            {
+                line = line.Replace("\"-42,17\"", "\"-1234567,89\"", StringComparison.Ordinal);
+            }
+
+            rows.Add(line);
+        }
+
+        var csv = temp.PathTo("rabobank-wide-amount.csv");
+        File.WriteAllLines(csv, rows);
+        new RabobankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
+        var window = new MainWindow(session, vault, Language.English, _ => { });
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            var main = (MainViewModel)window.DataContext!;
+            main.Selected = main.Screens.Single(item => item.Screen == Screen.Transactions);
+            Dispatcher.UIThread.RunJobs();
+
+            var view = window.FindControl<TransactionsView>("TransactionsView")!;
+            var model = (TransactionsViewModel)view.DataContext!;
+            var list = view.GetVisualDescendants().OfType<ListBox>().Single();
+            var header = view.GetVisualDescendants().OfType<Grid>()
+                .First(g => g.ColumnDefinitions.Count == 6 && g.Children.OfType<TextBlock>().Any(t => t.Text == "Date"));
+            var headerCells = header.Children.OfType<TextBlock>().ToList();
+            var amountWidthBefore = header.ColumnDefinitions[5].ActualWidth;
+
+            // Scrolling realizes the wide row; the shared column sizes must follow it.
+            var last = model.Rows.Count - 1;
+            list.ScrollIntoView(last);
+            Dispatcher.UIThread.RunJobs();
+            Dispatcher.UIThread.RunJobs();
+
+            var scroll = list.GetVisualDescendants().OfType<ScrollViewer>().First();
+            Assert.True(scroll.Offset.Y > 0, "the list did not scroll to the wide row");
+            var container = list.ContainerFromIndex(last);
+            Assert.NotNull(container);
+            var rowGrid = container!.GetVisualDescendants().OfType<Grid>()
+                .First(g => g.ColumnDefinitions.Count == 6 && g.Children.OfType<TextBlock>().Count() == 6);
+            var rowCells = rowGrid.Children.OfType<TextBlock>().ToList();
+
+            // The amount column grew to the wide row's amount, in the header and the row alike.
+            Assert.True(
+                header.ColumnDefinitions[5].ActualWidth > amountWidthBefore,
+                $"the amount column did not follow the scrolled row: {amountWidthBefore} before, {header.ColumnDefinitions[5].ActualWidth} after");
+            Assert.Equal(header.ColumnDefinitions[5].ActualWidth, rowGrid.ColumnDefinitions[5].ActualWidth);
+
+            // The date columns start at the same x, the amount columns end at the same x.
+            var headDate = headerCells[0].TranslatePoint(new Point(0, 0), view)!.Value.X;
+            var rowDate = rowCells[0].TranslatePoint(new Point(0, 0), view)!.Value.X;
+            Assert.Equal(headDate, rowDate);
+            var headAmount = headerCells[5].TranslatePoint(new Point(headerCells[5].Bounds.Width, 0), view)!.Value.X;
+            var rowAmount = rowCells[5].TranslatePoint(new Point(rowCells[5].Bounds.Width, 0), view)!.Value.X;
+            Assert.Equal(headAmount, rowAmount);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
     public void TransactionsScreen_Row_HasAReadableAutomationName()
     {
         using var temp = new TempFolder();
