@@ -24,7 +24,7 @@ Source: the first design of the app. Only the owner's decisions are here.
 - You pick the key per correction: the correction shows the fields the payment has and you choose one.
 - Always key on the name: simple, but two payees with the same name share one rule.
 
-**Why:** the design's R11 names this order, and the mockup shows the same steps as the "why" of a row. **Undo:** easy, rules are data and a choice sits on its own payment.
+**Why:** the design names this order, and the mockup shows the same steps as the "why" of a row. **Undo:** easy, rules are data and a choice sits on its own payment.
 
 ## 3. What happens on a payment processor's IBAN?
 

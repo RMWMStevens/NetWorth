@@ -1,9 +1,9 @@
 namespace NetWorth.Lib;
 
 /// <summary>
-/// Gives a payment its category, in the order of R11: own transfer, the manual choice for the one
-/// payment, then the learned rules from the most specific key to the least, then nothing (the
-/// classifier comes in a later PR). Pure: every input comes in as a parameter.
+/// Gives a payment its category, in this order: own transfer, the manual choice for the one
+/// payment, then the learned rules from the most specific key to the least, then nothing. Pure:
+/// every input comes in as a parameter.
 /// </summary>
 public static class Categorizer
 {
