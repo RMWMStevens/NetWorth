@@ -146,8 +146,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
     }
 
     private static string MonthLabel(string month) =>
-        DateOnly.ParseExact(month + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture)
-            .ToString("MMMM yyyy", CultureInfo.CurrentCulture);
+        BalanceSeries.DateOf(month).ToString("MMMM yyyy", CultureInfo.CurrentCulture);
 
     private void Changed(string property) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
 }

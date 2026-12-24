@@ -1,4 +1,3 @@
-using System.Globalization;
 using NetWorth.DAL;
 using NetWorth.Lib;
 
@@ -97,19 +96,14 @@ internal sealed class RabobankImporter
                 continue;
             }
 
-            accountReport.BalanceGaps = BalanceCheck.FindGaps(session.ListTransactions(account.Id)
-                .Select(row => BalanceRowOf(row.BookingDate, row.AmountCents, row.BalanceAfterCents, row.Volgnr, row.Id))
-                .ToList());
+            accountReport.BalanceGaps = BalanceCheck.FindGaps(session.ListBalanceRows(account.Id));
         }
 
         return report;
     }
 
     private static BalanceRow BalanceRowOf(RabobankRow row, long id) =>
-        BalanceRowOf(row.BookingDate, row.AmountCents, row.BalanceAfterCents, row.Volgnr, id);
-
-    private static BalanceRow BalanceRowOf(DateOnly date, long amountCents, long? balanceAfterCents, string? volgnr, long id) =>
-        new(date, amountCents, balanceAfterCents, BalanceRow.SequenceOf(volgnr), id);
+        new(row.BookingDate, row.AmountCents, row.BalanceAfterCents, BalanceRow.SequenceOf(row.Volgnr), id);
 
     // One balance per month: the balance after the last row of that month that has one.
     private static void SaveMonthlyBalances(VaultSession session, long accountId, IReadOnlyList<KeyedRow> keyed)
@@ -120,7 +114,7 @@ internal sealed class RabobankImporter
             session.SetMonthlyBalance(new MonthlyBalance
             {
                 AccountId = accountId,
-                Month = row.Date.ToString("yyyy-MM", CultureInfo.InvariantCulture),
+                Month = BalanceSeries.MonthOf(row.Date),
                 BalanceDate = row.Date,
                 BalanceCents = row.BalanceAfterCents!.Value,
             });

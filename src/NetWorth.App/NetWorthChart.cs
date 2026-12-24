@@ -109,7 +109,7 @@ public sealed class NetWorthChart : Control
     // The short month name, with the year on the first label and on every January.
     private static string MonthLabel(string month, bool first)
     {
-        var date = DateOnly.ParseExact(month + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var date = BalanceSeries.DateOf(month);
         var name = date.ToString("MMM", CultureInfo.CurrentCulture);
         return first || date.Month == 1 ? $"{name} '{date:yy}" : name;
     }

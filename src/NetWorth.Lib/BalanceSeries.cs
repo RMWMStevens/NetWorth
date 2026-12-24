@@ -16,11 +16,15 @@ public static class BalanceSeries
     public static string MonthsBefore(string month, int count)
     {
         var date = DateOf(month).AddMonths(-count);
-        return MonthOf(DateOnly.FromDateTime(date));
+        return MonthOf(date);
     }
 
     /// <summary>The month after the given one.</summary>
     public static string NextMonth(string month) => MonthsBefore(month, -1);
+
+    /// <summary>The first day of a month (yyyy-MM).</summary>
+    public static DateOnly DateOf(string month) =>
+        DateOnly.ParseExact(month + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     /// <summary>
     /// Per month from firstMonth to lastMonth, the balance of the latest month with one up to that
@@ -48,7 +52,4 @@ public static class BalanceSeries
 
         return series;
     }
-
-    private static DateTime DateOf(string month) =>
-        DateTime.ParseExact(month + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture);
 }
