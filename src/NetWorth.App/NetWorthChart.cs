@@ -117,7 +117,7 @@ public sealed class NetWorthChart : Control
 
         // The month labels, every so many months so they do not overlap: round up, so the labels
         // sit at least 64 px apart instead of slipping under it.
-        var every = Math.Max(1, (int)Math.Ceiling(points.Count * 64.0 / plotWidth));
+        var every = LabelInterval(points.Count, plotWidth);
         for (var index = 0; index < points.Count; index += every)
         {
             var label = new FormattedText(MonthLabel(points[index].Month, index == 0), CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface, 11, muted);
@@ -125,6 +125,11 @@ public sealed class NetWorthChart : Control
             context.DrawText(label, new Point(x, top + plotHeight + 6));
         }
     }
+
+    // How many months sit between two month labels, so the labels stay at least 64 px apart:
+    // rounded up, because rounding down lets them slip under that.
+    internal static int LabelInterval(int pointCount, double plotWidth) =>
+        Math.Max(1, (int)Math.Ceiling(pointCount * 64.0 / plotWidth));
 
     // The short month name, with the year on the first label and on every January.
     private static string MonthLabel(string month, bool first)
