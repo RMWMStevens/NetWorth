@@ -143,7 +143,8 @@ public sealed class ValuesViewModelTests : IDisposable
         overview.Refresh();
 
         Assert.Equal(AmountText.Euros(16_000_000), overview.NetWorthText);
-        Assert.Equal([FakeData.Account(1), _texts.ValueHouse, _texts.ValueMortgage], overview.Accounts.Select(row => row.Name));
+        Assert.Equal([FakeData.Account(1), _texts.HouseMinusMortgage], overview.Accounts.Select(row => row.Name));
+        Assert.Equal(AmountText.Euros(15_000_000, withCents: true), overview.Accounts[1].Balance);
 
         _filters.AccountIndex = 1;
 

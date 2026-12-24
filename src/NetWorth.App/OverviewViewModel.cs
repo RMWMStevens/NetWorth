@@ -215,22 +215,36 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         var typed = session is null || _filters.AccountId is not null
             ? []
             : session.ListHandValues().Where(value => HandValues.CountsInNetWorth(value.Kind)).ToList();
-        foreach (var item in typed.GroupBy(value => (value.Kind, value.Owner)).OrderBy(item => item.Key.Kind).ThenBy(item => item.Key.Owner))
+        // A house and the mortgage of the same owner share one row.
+        var typedRows = typed
+            .GroupBy(value => (Kind: value.Kind == HandValueKind.Mortgage ? HandValueKind.House : value.Kind, value.Owner))
+            .OrderBy(row => row.Key.Kind).ThenBy(row => row.Key.Owner);
+        foreach (var row in typedRows)
         {
-            var share = Shares.Of(item.Key.Owner, _filters.Person);
+            var share = Shares.Of(row.Key.Owner, _filters.Person);
             if (share == 0)
             {
                 continue;
             }
 
-            var carried = BalanceSeries.CarryForward(HandValues.PerMonth(item), firstMonth, currentMonth);
-            series.Add(new AccountSeries(carried, share));
+            long? last = null;
+            var items = row.GroupBy(value => value.Kind).ToList();
+            foreach (var item in items)
+            {
+                var carried = BalanceSeries.CarryForward(HandValues.PerMonth(item), firstMonth, currentMonth);
+                series.Add(new AccountSeries(carried, share));
+                if (carried.Count > 0)
+                {
+                    last = (last ?? 0) + carried[^1].BalanceCents;
+                }
+            }
+
             rows.Add(new OverviewAccountRow(
-                HandValueNames.Of(Texts, item.Key.Kind),
-                item.Key.Owner.NameIn(Texts),
-                item.Max(value => value.Date).ToString("dd-MM-yyyy", CultureInfo.InvariantCulture),
-                carried.Count > 0
-                    ? AmountText.Euros((long)Math.Round(share * carried[^1].BalanceCents, MidpointRounding.AwayFromZero), withCents: true)
+                items.Count > 1 ? Texts.HouseMinusMortgage : HandValueNames.Of(Texts, items[0].Key),
+                row.Key.Owner.NameIn(Texts),
+                row.Max(value => value.Date).ToString("dd-MM-yyyy", CultureInfo.InvariantCulture),
+                last is { } cents
+                    ? AmountText.Euros((long)Math.Round(share * cents, MidpointRounding.AwayFromZero), withCents: true)
                     : "-"));
             HasAccounts = true;
         }

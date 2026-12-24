@@ -172,7 +172,8 @@ public sealed record Texts(
     string BalancesOnJanuary,
     string Year,
     string NotInTotal,
-    string JanuaryNote)
+    string JanuaryNote,
+    string HouseMinusMortgage)
 {
     private static readonly Texts English = new(
         Overview: "Overview",
@@ -340,7 +341,8 @@ public sealed record Texts(
         BalancesOnJanuary: "Balances on 1 January {0}",
         Year: "Year",
         NotInTotal: "An account without a balance on that day is not in the total.",
-        JanuaryNote: "Your own house and its mortgage do not belong in box 3, so they are not listed. No tax is calculated.");
+        JanuaryNote: "Your own house and its mortgage do not belong in box 3, so they are not listed. No tax is calculated.",
+        HouseMinusMortgage: "House minus mortgage");
 
     private static readonly Texts Dutch = new(
         Overview: "Overzicht",
@@ -508,7 +510,8 @@ public sealed record Texts(
         BalancesOnJanuary: "Saldi op 1 januari {0}",
         Year: "Jaar",
         NotInTotal: "Een rekening zonder saldo op die dag zit niet in het totaal.",
-        JanuaryNote: "Uw eigen huis en de hypotheek daarvan horen niet in box 3 en staan er niet bij. Er wordt geen belasting berekend.");
+        JanuaryNote: "Uw eigen huis en de hypotheek daarvan horen niet in box 3 en staan er niet bij. Er wordt geen belasting berekend.",
+        HouseMinusMortgage: "Huis min hypotheek");
 
     public static Texts For(Language language) => language == Lib.Language.Dutch ? Dutch : English;
 }
