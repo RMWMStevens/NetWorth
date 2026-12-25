@@ -50,7 +50,7 @@ public sealed class LookTests
             window.Width = 1920;
             window.Height = 1080;
             var main = (MainViewModel)window.DataContext!;
-            // Import has tables now: pick a file, so the ready table shows.
+            // Import shows its table only after a pick, so pick a file.
             var import = (ImportViewModel)window.FindControl<ImportView>("ImportView")!.DataContext!;
             var csv = temp.PathTo("rabobank.csv");
             File.Copy(TestFiles.PathOf("rabobank.csv"), csv);
