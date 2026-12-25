@@ -649,7 +649,8 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
 
         var (ibanKeys, rules, payments) = _counted ??= ReadForCount(session);
         var withRule = rules.Where(rule => !(rule.Kind == kind && RuleKey.IsSame(kind, rule.Key, key) && RuleKey.IsSamePayee(rule.PayeeName, payeeName))).ToList();
-        withRule.Add(new CategoryRule(0, accountId, kind, key, category, payeeName));
+        // The highest ID, as the saved rule gets: it wins over an older rule that matches too.
+        withRule.Add(new CategoryRule(long.MaxValue, accountId, kind, key, category, payeeName));
 
         return payments.Count(payment => Categorizer.Of(payment.Fields, ibanKeys, withRule, payment.Manual, payment.Saved).Category != payment.Before);
     }

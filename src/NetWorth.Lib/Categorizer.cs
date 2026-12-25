@@ -47,9 +47,9 @@ public static class Categorizer
     }
 
     // Within one kind a rule that holds a payee name, also an empty one, wins over a rule without
-    // one; then the insertion order decides.
+    // one; then the rule saved last, so a correction wins over an older rule that matches too.
     private static IEnumerable<CategoryRule> InMatchOrder(IReadOnlyList<CategoryRule> rules, RuleKind kind) =>
-        rules.Where(rule => rule.Kind == kind).OrderBy(rule => rule.PayeeName is null);
+        rules.Where(rule => rule.Kind == kind).OrderBy(rule => rule.PayeeName is null).ThenByDescending(rule => rule.Id);
 
     // A processor payment never matches an IBAN or creditor ID rule: one processor IBAN serves many
     // shops and one creditor ID collects for all of them, so such a rule would catch every shop.

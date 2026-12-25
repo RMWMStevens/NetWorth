@@ -217,7 +217,8 @@ public sealed class SpendingViewModel : INotifyPropertyChanged
         DataUpToNote = flows is null ? null : SpendingPanels.PaymentsUpToNote(Texts, flows, month);
         PaymentsTitle = string.Format(Texts.PaymentsIn, SpendingPanels.MonthName(month));
         Rows = flows is null ? [] : SpendingPanels.Rows(flows, month, filter, Texts);
-        MovedRows = MovedPanels.Rows(Texts, _payments, month, YearMonths);
+        // A month the payments do not reach shows a dash, as in the rest of the screen.
+        MovedRows = MovedPanels.Rows(Texts, _payments, month, YearMonths, flows?.Known([month]).Count > 0);
         BuildYear(flows, month, filter);
 
         _replacingRows = true;

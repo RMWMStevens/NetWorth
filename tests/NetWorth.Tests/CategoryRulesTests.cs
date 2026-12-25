@@ -85,6 +85,20 @@ public sealed class CategoryRulesTests : IDisposable
     }
 
     [Fact]
+    public void AddOrUpdateRule_OnAnOlderRule_MakesItTheNewest()
+    {
+        var account = AccountId("NL00TEST0000000001");
+        Session.AddOrUpdateRule(account, RuleKind.Keyword, "Winkel Voorbeeld", Category.Groceries);
+        Session.AddOrUpdateRule(account, RuleKind.Keyword, "Voorbeeld 12345", Category.Leisure);
+
+        Session.AddOrUpdateRule(account, RuleKind.Keyword, "Winkel Voorbeeld", Category.Transport);
+
+        var rules = Session.ListRules();
+        Assert.Equal(["Voorbeeld 12345", "Winkel Voorbeeld"], rules.Select(rule => rule.Key).ToList());
+        Assert.Equal(Category.Transport, rules[^1].Category);
+    }
+
+    [Fact]
     public void SetManualCategory_SavesTheChoiceOfOnePayment()
     {
         var accountId = AccountId("NL00TEST0000000001");

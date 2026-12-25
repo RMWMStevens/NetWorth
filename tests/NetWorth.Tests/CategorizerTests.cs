@@ -96,6 +96,18 @@ public sealed class CategorizerTests
         Assert.Equal(Category.Leisure, result.Category);
     }
 
+    [Theory]
+    [InlineData(RuleKind.Name, "Winkel Voorbeeld via Klarna", "Winkel Voorbeeld")]
+    [InlineData(RuleKind.Keyword, "Winkel  Voorbeeld 12345", "Winkel Voorbeeld")]
+    public void Of_WithTwoRulesThatMatch_TheOneSavedLastWins(RuleKind kind, string older, string newer)
+    {
+        var rules = new List<CategoryRule> { new(1, 1, kind, older, Category.Leisure), new(2, 1, kind, newer, Category.Groceries) };
+
+        var result = Categorizer.Of(Fields(name: "Winkel Voorbeeld via Klarna", description: "Winkel Voorbeeld 12345"), Household, rules, null, null);
+
+        Assert.Equal(Category.Groceries, result.Category);
+    }
+
     [Fact]
     public void Of_WithAnIbanRule_AProcessorPaymentSkipsIt()
     {

@@ -390,7 +390,7 @@ public sealed class SpendingViewModelTests : IDisposable
     }
 
     [Fact]
-    public void MovedRows_PutOnePlatformInOneRow_AndShowADashForAMonthNotReached()
+    public void MovedRows_WithTwoSpellingsOfAPlatform_AreOneRowWithADashForAMonthNotReached()
     {
         var account = Session.AddAccount(1);
         Session.Pay(account, new DateOnly(2026, 9, 5), -30_000, Category.Moved, "Beurs Voorbeeld via Mollie");

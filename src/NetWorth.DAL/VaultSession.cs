@@ -281,10 +281,11 @@ public sealed class VaultSession : IDisposable
     }
 
     /// <summary>
-    /// Saves a learned rule. A rule with the same kind, key and payee name gets the new category
-    /// instead of a second row, so a correction can move a payee to another category. "Same" is
-    /// decided by <see cref="RuleKey.IsSame"/> and <see cref="RuleKey.IsSamePayee"/>: the case is
-    /// ignored, and an IBAN is compared without its spaces.
+    /// Saves a learned rule. It takes the place of a rule with the same kind, key and payee name,
+    /// and gets a new, higher ID: the rule saved last wins over another rule that matches too.
+    /// "Same" is decided by <see cref="RuleKey.IsSame"/> and <see cref="RuleKey.IsSamePayee"/>: the
+    /// case is ignored, and an IBAN is compared without its spaces. A caller that may not lose the
+    /// old rule when the save fails runs this inside <see cref="BeginTransaction"/>.
     /// </summary>
     public void AddOrUpdateRule(long accountId, RuleKind kind, string key, Category category, string? payeeName = null)
     {
@@ -292,14 +293,10 @@ public sealed class VaultSession : IDisposable
             rule.Kind == kind && RuleKey.IsSame(kind, rule.Key, key) && RuleKey.IsSamePayee(rule.PayeeName, payeeName));
         if (existing is not null)
         {
-            using var update = _connection.CreateCommand();
-            update.CommandText = "UPDATE CategoryRules SET AccountId = $accountId, Category = $category, PayeeName = $payeeName WHERE Id = $id";
-            update.Parameters.AddWithValue("$accountId", accountId);
-            update.Parameters.AddWithValue("$category", (long)category);
-            update.Parameters.AddWithValue("$payeeName", payeeName is null ? DBNull.Value : payeeName);
-            update.Parameters.AddWithValue("$id", existing.Id);
-            update.ExecuteNonQuery();
-            return;
+            using var delete = _connection.CreateCommand();
+            delete.CommandText = "DELETE FROM CategoryRules WHERE Id = $id";
+            delete.Parameters.AddWithValue("$id", existing.Id);
+            delete.ExecuteNonQuery();
         }
 
         using var command = _connection.CreateCommand();

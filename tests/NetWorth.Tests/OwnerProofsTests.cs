@@ -109,7 +109,7 @@ public sealed class OwnerProofsTests
     }
 
     [Fact]
-    public void OfRows_ReadsOnlyTransfers()
+    public void OfRows_WithATradeAndADirectDebit_ProvesNothing()
     {
         // A trade names its fund, a direct debit its creditor: neither is a holder of an account.
         var knownNames = new Dictionary<string, HashSet<AccountOwner>> { [OwnerProofs.NameKey("Fonds Voorbeeld")] = [AccountOwner.Me] };

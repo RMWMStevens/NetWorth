@@ -39,10 +39,8 @@ internal static class MovedPanels
     /// The panel rows: per platform what went out in the last full month, and out and back over the
     /// twelve months up to it and over all payments, then the total. Empty without such a payment.
     /// </summary>
-    public static IReadOnlyList<MovedRow> Rows(Texts texts, IReadOnlyList<CategorizedPayment> payments, string month, int yearMonths)
+    public static IReadOnlyList<MovedRow> Rows(Texts texts, IReadOnlyList<CategorizedPayment> payments, string month, int yearMonths, bool reached)
     {
-        // A month the payments do not reach shows a dash, as in the rest of the screen.
-        var reached = SpendingPanels.FlowsOf(payments).Known([month]).Count > 0;
         var moved = payments.Where(payment => payment.Categorization.Category == Category.Moved).ToList();
         if (moved.Count == 0)
         {
