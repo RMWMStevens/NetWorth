@@ -213,7 +213,15 @@ public sealed record Texts(
     string Year,
     string NotInTotal,
     string JanuaryNote,
-    string HouseMinusMortgage)
+    string HouseMinusMortgage,
+    string UntilNextSalary,
+    string ExpectedBeforeSalary,
+    string ForecastSalary,
+    string ForecastAccounts,
+    string ForecastToCome,
+    string ForecastLeftOut,
+    string NoSalaryFound,
+    string SalaryOverdue)
 {
     private static readonly Texts English = new(
         Overview: "Overview",
@@ -422,7 +430,15 @@ public sealed record Texts(
         Year: "Year",
         NotInTotal: "An account without a balance on that day is not in the total.",
         JanuaryNote: "Your own house and its mortgage do not belong in box 3, so they are not listed. No tax is calculated.",
-        HouseMinusMortgage: "House minus mortgage");
+        HouseMinusMortgage: "House minus mortgage",
+        UntilNextSalary: "Until the next salary",
+        ExpectedBeforeSalary: "Expected before salary",
+        ForecastSalary: "Salary from {0}, expected {1}.",
+        ForecastAccounts: "Counted: {0}.",
+        ForecastToCome: "Still to pay: {0} fixed costs and transfers ({1}), plus {2} a day of usual spending.",
+        ForecastLeftOut: "Left out, the payments stop too early: {0}.",
+        NoSalaryFound: "No salary found yet: money that comes in every month or 4 weeks shows after 3 payments.",
+        SalaryOverdue: "The salary from {0} was expected on {1}. Import newer bank files to see the forecast.");
 
     private static readonly Texts Dutch = new(
         Overview: "Overzicht",
@@ -631,7 +647,15 @@ public sealed record Texts(
         Year: "Jaar",
         NotInTotal: "Een rekening zonder saldo op die dag zit niet in het totaal.",
         JanuaryNote: "Uw eigen huis en de hypotheek daarvan horen niet in box 3 en staan er niet bij. Er wordt geen belasting berekend.",
-        HouseMinusMortgage: "Huis min hypotheek");
+        HouseMinusMortgage: "Huis min hypotheek",
+        UntilNextSalary: "Tot het volgende salaris",
+        ExpectedBeforeSalary: "Verwacht vóór salaris",
+        ForecastSalary: "Salaris van {0}, verwacht op {1}.",
+        ForecastAccounts: "Meegeteld: {0}.",
+        ForecastToCome: "Komt nog: {0} vaste lasten en overboekingen ({1}), plus {2} per dag gewone uitgaven.",
+        ForecastLeftOut: "Niet meegeteld, de betalingen stoppen te vroeg: {0}.",
+        NoSalaryFound: "Nog geen salaris gevonden: geld dat elke maand of 4 weken binnenkomt verschijnt na 3 betalingen.",
+        SalaryOverdue: "Het salaris van {0} werd verwacht op {1}. Importeer nieuwere bankbestanden voor de verwachting.");
 
     public static Texts For(Language language) => language == Lib.Language.Dutch ? Dutch : English;
 }

@@ -223,7 +223,10 @@ public static class FixedCosts
             latest.Date,
             yearAgo?.CostCents,
             sinceNewAmount[^1].Date,
-            isRise);
+            isRise)
+        {
+            PaymentIds = series.Select(payment => payment.Id).ToList(),
+        };
     }
 
     // The series that ends at a payment, newest first. Each step back goes to the payment with the

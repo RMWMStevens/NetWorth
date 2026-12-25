@@ -9,7 +9,8 @@ namespace NetWorth.App;
 /// The Overview screen: the net worth now and against 12 months ago, the net worth per month as a
 /// chart with its table, the accounts and typed values with their balances, what was left over in
 /// the last full month, the savings rate, the fixed costs per month, income against spending, that
-/// month's spending per category, and what to look at (price rises and categories far above usual).
+/// month's spending per category, what to look at (price rises and categories far above usual) and
+/// the expected balance until the next salary.
 /// The filters decide what counts and for how much; the month math is in NetWorth.Lib.
 /// </summary>
 public sealed class OverviewViewModel : INotifyPropertyChanged
@@ -26,6 +27,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
     private readonly TimeProvider _clock;
     private bool _isTableVisible;
     private bool _isFlowTableVisible;
+    private bool _isForecastTableVisible;
     private MonthlyFlows? _flows;
     private IReadOnlyList<(FixedCost Cost, CategorizedPayment Latest)> _fixedCosts = [];
 
@@ -88,6 +90,27 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
     public bool HasPayments { get; private set; }
 
     public string FixedCostsText { get; private set; } = "-";
+
+    /// <summary>The expected balance until the next salary, or why there is none.</summary>
+    public ForecastPanel Forecast { get; private set; } = ForecastPanel.Empty;
+
+    public bool HasForecast => Forecast.Days.Count > 0;
+
+    public bool IsForecastTableVisible
+    {
+        get => _isForecastTableVisible;
+        private set
+        {
+            _isForecastTableVisible = value;
+            Changed(nameof(IsForecastTableVisible));
+            Changed(nameof(ForecastTableButtonText));
+        }
+    }
+
+    public string ForecastTableButtonText => IsForecastTableVisible ? Texts.HideTable : Texts.ShowAsTable;
+
+    /// <summary>Shows or hides the table next to the forecast chart.</summary>
+    public void ToggleForecastTable() => IsForecastTableVisible = !IsForecastTableVisible;
 
     /// <summary>What to look at: price rises in fixed costs, then categories far above their average.</summary>
     public IReadOnlyList<NoticeRow> Notices { get; private set; } = [];
@@ -162,6 +185,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
             Accounts = [];
             _flows = null;
             _fixedCosts = [];
+            Forecast = ForecastPanel.Empty;
             HasPayments = false;
             BalancesOnlyNote = null;
             BuildFlows();
@@ -201,6 +225,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
 
         var series = new List<AccountSeries>();
         var rows = new List<OverviewAccountRow>();
+        var balancesNow = new List<ForecastBalance>();
         foreach (var account in accounts)
         {
             var share = _filters.ShareOf(account);
@@ -216,6 +241,10 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
             if (account.Currency == "EUR")
             {
                 series.Add(new AccountSeries(carried, share));
+                if (balances.Count > 0 && dataUpTo is { } upTo)
+                {
+                    balancesNow.Add(new ForecastBalance(account, share, balances[^1].BalanceCents, upTo));
+                }
             }
 
             var balance = carried.Count > 0
@@ -277,6 +306,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         var (flows, payments, balancesOnly) = session is null ? (null, [], 0) : SpendingPanels.Read(session, _filters);
         _flows = flows;
         _fixedCosts = FixedCostPanels.Find(payments);
+        Forecast = ForecastPanel.Of(Texts, balancesNow, payments, DateOnly.FromDateTime(_clock.GetLocalNow().DateTime));
         HasPayments = flows?.FirstMonth is not null;
         BalancesOnlyNote = SpendingPanels.BalancesOnlyNote(Texts, balancesOnly);
         BuildFlows();
@@ -382,6 +412,8 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         Changed(nameof(LeftOverText));
         Changed(nameof(SavingsRateText));
         Changed(nameof(FixedCostsText));
+        Changed(nameof(Forecast));
+        Changed(nameof(HasForecast));
         Changed(nameof(Notices));
         Changed(nameof(HasNotices));
         Changed(nameof(MoreNoticesText));
@@ -403,6 +435,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         Changed(nameof(Texts));
         Changed(nameof(TableButtonText));
         Changed(nameof(FlowTableButtonText));
+        Changed(nameof(ForecastTableButtonText));
         Refresh();
     }
 

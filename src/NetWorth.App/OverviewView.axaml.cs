@@ -17,10 +17,15 @@ public partial class OverviewView : UserControl
     // to the 300 px panel the chart of twelve months would get too narrow.
     private const double NoticesBelowWidth = 600;
 
+    // Below this width of their column the forecast goes under the net worth chart, so that one
+    // keeps room for its months next to the 360 px panel.
+    private const double ForecastBelowWidth = 780;
+
     public OverviewView()
     {
         InitializeComponent();
         ChartsAndAccounts.SizeChanged += (_, args) => LayoutPanels(args.NewSize.Width);
+        ChartAndForecast.SizeChanged += (_, args) => LayoutForecast(args.NewSize.Width);
         FlowsAndNotices.SizeChanged += (_, args) => LayoutNotices(args.NewSize.Width);
     }
 
@@ -29,6 +34,17 @@ public partial class OverviewView : UserControl
     private void ToggleTableClick(object? sender, RoutedEventArgs e) => Model.ToggleTable();
 
     private void ToggleFlowTableClick(object? sender, RoutedEventArgs e) => Model.ToggleFlowTable();
+
+    private void ToggleForecastTableClick(object? sender, RoutedEventArgs e) => Model.ToggleForecastTable();
+
+    private void LayoutForecast(double width)
+    {
+        var below = width < ForecastBelowWidth;
+        Grid.SetRow(ForecastBox, below ? 1 : 0);
+        Grid.SetColumn(ForecastBox, below ? 0 : 1);
+        ForecastBox.Width = below ? double.NaN : 360;
+        ForecastBox.Margin = below ? new Thickness(0, 12, 0, 0) : new Thickness(12, 0, 0, 0);
+    }
 
     private void LayoutPanels(double width)
     {

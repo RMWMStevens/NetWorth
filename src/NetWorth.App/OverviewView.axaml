@@ -31,9 +31,13 @@
               <TextBlock Text="{Binding Texts.SavingsRate}" Foreground="{StaticResource Muted}" />
               <TextBlock Text="{Binding SavingsRateText}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Bottom" />
             </StackPanel>
-            <StackPanel Spacing="2">
+            <StackPanel Spacing="2" Margin="0,0,40,0">
               <TextBlock Text="{Binding Texts.FixedCostsPerMonth}" Foreground="{StaticResource Muted}" />
               <TextBlock Text="{Binding FixedCostsText}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Bottom" />
+            </StackPanel>
+            <StackPanel Spacing="2">
+              <TextBlock Text="{Binding Texts.ExpectedBeforeSalary}" Foreground="{StaticResource Muted}" />
+              <TextBlock Text="{Binding Forecast.ExpectedText}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Bottom" />
             </StackPanel>
           </WrapPanel>
         </Border>
@@ -41,8 +45,12 @@
         <Grid x:Name="ChartsAndAccounts" ColumnDefinitions="3*,2*" ColumnSpacing="12" RowSpacing="12">
           <!-- Two columns of their own height, so the whole overview fits on one screen. -->
           <StackPanel x:Name="ChartsColumn" Grid.Column="0" Spacing="12">
+            <!-- The forecast sits next to the net worth chart, so it adds no height; on a narrow
+                 column the code-behind puts it under it. -->
+            <Grid x:Name="ChartAndForecast" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
             <!-- The chart, with its table behind a button. -->
             <Border x:Name="ChartPanel"
+                    VerticalAlignment="Top"
                     Background="{StaticResource Surface}"
                     BorderBrush="{StaticResource Line}"
                     BorderThickness="1"
@@ -87,6 +95,49 @@
                 </Border>
               </StackPanel>
             </Border>
+
+              <!-- The expected balance until the next salary, or why there is none. -->
+              <Border x:Name="ForecastBox"
+                      Grid.Column="1"
+                      Width="360"
+                      Margin="12,0,0,0"
+                      VerticalAlignment="Top"
+                      Background="{StaticResource Surface}"
+                      BorderBrush="{StaticResource Line}"
+                      BorderThickness="1"
+                      CornerRadius="5"
+                      Padding="16,12"
+                      IsVisible="{Binding HasPayments}">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="{Binding Texts.UntilNextSalary}" FontSize="16" FontWeight="SemiBold" AutomationProperties.HeadingLevel="2" />
+                  <local:ForecastChart Days="{Binding Forecast.Days}"
+                                       Height="110"
+                                       IsVisible="{Binding HasForecast}"
+                                       AutomationProperties.Name="{Binding Texts.UntilNextSalary}" />
+                  <TextBlock Text="{Binding Forecast.Text}" TextWrapping="Wrap" Foreground="{StaticResource Muted}" />
+                  <Button Content="{Binding ForecastTableButtonText}"
+                          Click="ToggleForecastTableClick"
+                          IsVisible="{Binding HasForecast}"
+                          HorizontalAlignment="Left" />
+                  <StackPanel x:Name="ForecastTable" IsVisible="{Binding IsForecastTableVisible}">
+                    <Grid ColumnDefinitions="*,*" MinHeight="30">
+                      <TextBlock Text="{Binding Texts.Date}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="1" Text="{Binding Texts.Balance}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource Muted}" />
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding Forecast.Rows}" AutomationProperties.Name="{Binding Texts.UntilNextSalary}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="local:ForecastRow">
+                          <Grid ColumnDefinitions="*,*" MinHeight="30">
+                            <TextBlock Text="{Binding Date}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="{Binding Balance}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                          </Grid>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+            </Grid>
 
             <!-- What to look at sits next to income against spending, so it adds no height; on a
                  narrow column the code-behind puts it under it. -->
