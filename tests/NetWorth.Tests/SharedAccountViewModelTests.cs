@@ -79,7 +79,7 @@ public sealed class SharedAccountViewModelTests : IDisposable
         model.Rows.Select(row => $"{row.Label} | {row.Mine} | {row.Partner}").ToArray();
 
     [Fact]
-    public void Refresh_ShowsBothSplits_AsWorkedOutByHand()
+    public void Refresh_WithAFullHousehold_ShowsBothSplitsAsWorkedOutByHand()
     {
         AddHousehold();
 
