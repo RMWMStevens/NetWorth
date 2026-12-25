@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -109,6 +110,52 @@ public sealed class ImportHouseholdScreenTests
         }
 
         target.RaiseEvent(new DragEventArgs(DragDrop.DropEvent, data, target, default, KeyModifiers.None));
+    }
+
+    [AvaloniaFact]
+    public void Report_Buttons_OpenTheOverviewAndHouseholdOnTheAccount()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        using var session = MemoryDatabase.Open();
+        var window = new MainWindow(session, vault, Language.English, _ => { });
+        try
+        {
+            window.Show();
+            var main = (MainViewModel)window.DataContext!;
+            main.Selected = main.Screens.Single(item => item.Screen == Screen.Import);
+            Dispatcher.UIThread.RunJobs();
+            var view = window.FindControl<ImportView>("ImportView")!;
+            var model = (ImportViewModel)view.DataContext!;
+            var path = temp.PathTo("trade-republic.csv");
+            File.Copy(TestFiles.PathOf("trade-republic.csv"), path);
+            model.UseFiles([path]);
+            model.Accounts[0].ChooseOwner(AccountOwner.Me);
+            model.Import();
+            Dispatcher.UIThread.RunJobs();
+
+            // Fill in the IBAN opens Household on that account.
+            var entry = Assert.Single(model.LookAtEntries, e => e.ActionText == model.Texts.FillInIban);
+            var fillIn = view.GetVisualDescendants().OfType<Button>().First(b => Equals(b.Content, model.Texts.FillInIban));
+            fillIn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(Screen.Household, main.Selected.Screen);
+            var household = (HouseholdViewModel)window.FindControl<HouseholdView>("HouseholdView")!.DataContext!;
+            Assert.Equal(entry.AccountId, household.Selected?.Id);
+
+            // Show the overview opens the Overview.
+            main.Selected = main.Screens.Single(item => item.Screen == Screen.Import);
+            Dispatcher.UIThread.RunJobs();
+            var showOverview = view.GetVisualDescendants().OfType<Button>().First(b => Equals(b.Content, model.Texts.ShowOverview));
+            showOverview.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(Screen.Overview, main.Selected.Screen);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
     }
 
     [AvaloniaFact]
