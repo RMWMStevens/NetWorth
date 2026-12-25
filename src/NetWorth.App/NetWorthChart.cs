@@ -119,7 +119,8 @@ public sealed class NetWorthChart : Control
 
         // The name and amount of each band, right of the plot. Small bands sit close together, so
         // the labels are placed from top to bottom, each at least one label height below the one
-        // before, and the group shifts up when it passes the bottom.
+        // before, and the group shifts up when it passes the bottom, pulling together when it is
+        // too tall for the plot.
         var ink = ChartParts.Resource("Ink");
         var muted = ChartParts.Resource("Muted");
         var labels = bands
@@ -156,8 +157,11 @@ public sealed class NetWorthChart : Control
     }
 
     // The tops of the band labels, in the order of their desired tops (highest first): each label
-    // sits at its desired top or at least one label height below the one before, and when the group
-    // passes the bottom it shifts up as a whole, never above the top.
+    // sits at its desired top or at least one label height below the one before. When the group
+    // passes the bottom it shifts up as a whole, never above the top; when the first label already
+    // sits at the top and the group is still too tall, the labels pull together, each at most one
+    // label height above the next, and the group shifts into the plot, so no label is drawn over
+    // the month labels under it.
     internal static IReadOnlyList<double> SpreadLabels(IReadOnlyList<double> desiredTops, double labelHeight, double top, double plotHeight)
     {
         var tops = new double[desiredTops.Count];
@@ -177,6 +181,23 @@ public sealed class NetWorthChart : Control
                 for (var index = 0; index < tops.Length; index++)
                 {
                     tops[index] -= shift;
+                }
+
+                if (tops[^1] + labelHeight > top + plotHeight)
+                {
+                    // The shift had no room: pull the labels together from the bottom up, then
+                    // shift the group into the plot. The group now needs at most one label height
+                    // per label, which fits the plot the chart gives it.
+                    for (var index = tops.Length - 2; index >= 0; index--)
+                    {
+                        tops[index] = Math.Max(tops[index], tops[index + 1] - labelHeight);
+                    }
+
+                    shift = Math.Min(tops[^1] + labelHeight - (top + plotHeight), tops[0] - top);
+                    for (var index = 0; index < tops.Length; index++)
+                    {
+                        tops[index] -= shift;
+                    }
                 }
             }
         }

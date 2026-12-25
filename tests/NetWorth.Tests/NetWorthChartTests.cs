@@ -98,6 +98,27 @@ public class NetWorthChartTests
         Assert.True(shifted[^1] + 32 <= 188, $"the last label ends at {shifted[^1] + 32} px in a plot of 188 px");
     }
 
+    // One dominant band puts its label at the plot top and small bands cluster near the zero line
+    // at the bottom: the group is taller than the plot, so the labels pull together and the group
+    // shifts into the plot instead of drawing over the month labels under it.
+    [Fact]
+    public void SpreadLabels_PullsATooTallGroupIntoThePlot()
+    {
+        var tops = NetWorthChart.SpreadLabels([8, 170, 172, 174], 32, 8, 188);
+
+        Assert.Equal(4, tops.Count);
+        for (var index = 0; index < tops.Count; index++)
+        {
+            Assert.True(tops[index] >= 8, $"label {index} sits at {tops[index]} px, above the plot top of 8 px");
+            if (index > 0)
+            {
+                Assert.True(tops[index] - tops[index - 1] >= 32, $"labels {index - 1} and {index} sit {tops[index] - tops[index - 1]} px apart");
+            }
+        }
+
+        Assert.True(tops[^1] + 32 <= 196, $"the last label ends at {tops[^1] + 32} px in a plot that ends at 196 px");
+    }
+
     [AvaloniaFact]
     public void Chart_StacksTheBandsFromTheZeroLineUp()
     {
