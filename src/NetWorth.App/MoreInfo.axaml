@@ -12,7 +12,6 @@
       <ContentPresenter x:Name="HeaderPresenter" />
       <Border x:Name="ButtonSlot" Grid.Column="1" Width="44" ClipToBounds="False" VerticalAlignment="Center">
         <local:MoreInfoButton x:Name="InfoButton"
-                              Classes="info"
                               Width="44" Height="44" MinHeight="0" Padding="0"
                               Background="Transparent" BorderThickness="2" CornerRadius="22"
                               HorizontalContentAlignment="Center" VerticalContentAlignment="Center"

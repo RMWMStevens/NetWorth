@@ -116,15 +116,12 @@ public partial class MoreInfo : UserControl
         {
             // The field takes the width; the button stands at its right.
             HeaderRow.ColumnDefinitions = new ColumnDefinitions("*,Auto");
-            Grid.SetColumn(ButtonSlot, 1);
             ButtonSlot.Height = double.NaN;
         }
         else
         {
             // The button hugs the title or the line; what trails stands at the right of the row.
             HeaderRow.ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*");
-            Grid.SetColumn(ButtonSlot, 1);
-            Grid.SetColumn(TrailingPresenter, 2);
             ButtonSlot.Height = double.NaN;
             FitButtonToHeader();
         }
