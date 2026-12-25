@@ -9,9 +9,14 @@ public partial class MessageWindow : Window
     // For the XAML loader. The app always passes the text.
     public MessageWindow() => InitializeComponent();
 
-    public MessageWindow(Texts texts, string message) : this()
+    public MessageWindow(Texts texts, string message, bool isError = false) : this()
     {
         MessageText.Text = message;
+        if (isError)
+        {
+            MessageText.Classes.Add("bad");
+        }
+
         OkButton.Content = texts.OK;
     }
 

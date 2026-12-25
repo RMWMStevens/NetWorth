@@ -14,7 +14,17 @@
   <StackPanel Margin="24" Spacing="12">
 
     <StackPanel IsVisible="{Binding IsFirstRun}" Spacing="12">
-      <TextBlock Text="{Binding Texts.FirstRunExplanation}" TextWrapping="Wrap" />
+      <local:MoreInfo Placement="Title"
+                      Texts="{Binding Texts}"
+                      About="{Binding Texts.FirstRunTitle}"
+                      More="{Binding Texts.FirstRunExplanationMore}">
+        <local:MoreInfo.Header>
+          <TextBlock Classes="title" Text="{Binding Texts.FirstRunTitle}" AutomationProperties.HeadingLevel="2" />
+        </local:MoreInfo.Header>
+        <local:MoreInfo.Short>
+          <TextBlock Text="{Binding Texts.FirstRunExplanation}" TextWrapping="Wrap" />
+        </local:MoreInfo.Short>
+      </local:MoreInfo>
       <StackPanel Orientation="Horizontal" Spacing="8">
         <Button Classes="main" Content="{Binding Texts.CreateDatabase}" Click="CreateClick" />
         <Button Content="{Binding Texts.RestoreBackup}" Click="RestoreBackupClick" />
@@ -28,9 +38,8 @@
                FontSize="18"
                TextWrapping="Wrap"
                AutomationProperties.Name="{Binding Texts.RecoveryKeyTitle}" />
-      <TextBlock Text="{Binding Texts.RecoveryKeyWarning}"
-                 TextWrapping="Wrap"
-                 Foreground="{StaticResource Muted}" />
+      <TextBlock Text="{Binding Texts.RecoveryKeyWarning}" TextWrapping="Wrap" />
+      <TextBlock Classes="warn" Text="{Binding Texts.RecoveryKeyLoss}" />
       <CheckBox IsChecked="{Binding WrittenDown}" Content="{Binding Texts.WrittenDown}" />
       <Button Classes="main"
               Content="{Binding Texts.Continue}"
@@ -40,6 +49,7 @@
     </StackPanel>
 
     <StackPanel IsVisible="{Binding IsUnlock}" Spacing="12">
+      <TextBlock Classes="title" Text="{Binding Texts.UnlockTitle}" AutomationProperties.HeadingLevel="2" />
       <TextBlock Text="{Binding Texts.UnlockExplanation}" TextWrapping="Wrap" />
       <Label Content="{Binding Texts.RecoveryKeyLabel}"
              Target="UnlockKeyBox"
@@ -54,6 +64,7 @@
     </StackPanel>
 
     <StackPanel IsVisible="{Binding IsFailed}" Spacing="12">
+      <TextBlock Classes="title" Text="{Binding Texts.OpenFailedTitle}" AutomationProperties.HeadingLevel="2" />
       <TextBlock Text="{Binding Texts.OpenFailed}" TextWrapping="Wrap" />
       <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
         <Button Content="{Binding Texts.Cancel}" Click="CancelClick" />
@@ -62,7 +73,8 @@
     </StackPanel>
 
     <StackPanel IsVisible="{Binding IsRestore}" Spacing="12">
-      <TextBlock Text="{Binding Texts.RestoreWarning}" TextWrapping="Wrap" />
+      <TextBlock Classes="title" Text="{Binding Texts.RestoreBackup}" AutomationProperties.HeadingLevel="2" />
+      <TextBlock Classes="warn" Text="{Binding Texts.RestoreWarning}" />
       <Label Content="{Binding Texts.RecoveryKeyLabel}"
              Target="RestoreKeyBox"
              Foreground="{StaticResource Muted}" />
@@ -75,10 +87,10 @@
       </StackPanel>
     </StackPanel>
 
-    <TextBlock Text="{Binding Error}"
+    <TextBlock Classes="bad"
+               Text="{Binding Error}"
                IsVisible="{Binding HasError}"
                TextWrapping="Wrap"
-               Foreground="{StaticResource Muted}"
                AutomationProperties.LiveSetting="Polite" />
   </StackPanel>
 </Window>

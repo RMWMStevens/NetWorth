@@ -112,7 +112,7 @@ public partial class MainWindow : Window
         }
         catch (Exception error)
         {
-            await new MessageWindow(Texts, ErrorText.For(Texts, error)).ShowDialog(this);
+            await new MessageWindow(Texts, ErrorText.For(Texts, error), isError: true).ShowDialog(this);
         }
     }
 
@@ -306,6 +306,7 @@ public partial class MainWindow : Window
             return;
 
         string message;
+        var isError = false;
         try
         {
             var (path, dateError) = BackUp(_vault, folder);
@@ -316,10 +317,11 @@ public partial class MainWindow : Window
         catch (Exception error)
         {
             message = ErrorText.For(Texts, error);
+            isError = true;
         }
 
         _household?.ReadLastBackup();
-        await new MessageWindow(Texts, message).ShowDialog(this);
+        await new MessageWindow(Texts, message, isError).ShowDialog(this);
     }
 
     // The date is saved before the copy is made, so a restored backup shows its own date. A database
@@ -424,7 +426,7 @@ public partial class MainWindow : Window
             }
             catch (Exception error)
             {
-                await new MessageWindow(Texts, ErrorText.For(Texts, error)).ShowDialog(this);
+                await new MessageWindow(Texts, ErrorText.For(Texts, error), isError: true).ShowDialog(this);
             }
         }
     }

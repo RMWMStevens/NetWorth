@@ -56,6 +56,9 @@ public sealed class ImportViewModel : INotifyPropertyChanged
     /// <summary>The ready table: one row per file and account, with what the import will do.</summary>
     public IReadOnlyList<ImportTableRow> ReadyRows { get; private set; } = [];
 
+    /// <summary>The files the app cannot read: the red line under the ready table, with the text behind its (i).</summary>
+    public IReadOnlyList<RefusedLine> RefusedLines { get; private set; } = [];
+
     public bool HasPreview => _files.Count > 0;
 
     public string ReadyTitle => string.Format(Texts.ReadyToImport, _files.Count);
@@ -113,10 +116,20 @@ public sealed class ImportViewModel : INotifyPropertyChanged
             _error = value;
             Changed(nameof(Error));
             Changed(nameof(HasError));
+            Changed(nameof(ErrorMore));
+            Changed(nameof(ErrorAbout));
         }
     }
 
     public bool HasError => Error is not null;
+
+    /// <summary>The text behind the (i) of the error line, when the error names missing columns.</summary>
+    public string? ErrorMore => _lastError is KnownErrorException { Kind: ErrorKind.MissingColumns, Items: { Count: > 0 } items }
+        ? string.Format(Texts.MissingColumnsMore, string.Join(", ", items))
+        : null;
+
+    /// <summary>What the (i) of the error line is about: the file that caused it.</summary>
+    public string? ErrorAbout => ErrorMore is null ? null : _lastErrorFile;
 
     /// <summary>The report table: the same rows as the ready table, now with the owner.</summary>
     public IReadOnlyList<ImportTableRow> ReportRows { get; private set; } = [];
@@ -289,7 +302,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         // A file that could not be read stays in the report as refused, after the imported ones.
         foreach (var (path, error) in _refused)
         {
-            reports.Add(new FileImportReport { FileName = Path.GetFileName(path), Stopped = true, Error = error });
+            reports.Add(new FileImportReport { FileName = Path.GetFileName(path), Stopped = true, Error = error, Refused = true });
         }
 
         _lastReports = reports;
@@ -316,10 +329,12 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         _previews = [];
         Accounts = [];
         ReadyRows = [];
+        RefusedLines = [];
         _linked = [];
         _recategorizes = false;
         Changed(nameof(Accounts));
         Changed(nameof(ReadyRows));
+        Changed(nameof(RefusedLines));
         ChangedPreviewState();
     }
 
@@ -630,14 +645,16 @@ public sealed class ImportViewModel : INotifyPropertyChanged
                     AccountIsBad = true,
                     PeriodText = "-",
                     Stopped = true,
-                    BalanceText = ErrorText.For(Texts, error),
-                    Kind = ImportTableRow.BalanceKind.Stopped,
+                    BalanceText = "-",
+                    Kind = ImportTableRow.BalanceKind.None,
                 });
             }
         }
 
         ReadyRows = rows;
+        RefusedLines = _refused.Select(item => RefusedLineOf(item.Path, item.Error)).ToList();
         Changed(nameof(ReadyRows));
+        Changed(nameof(RefusedLines));
         ChangedImportState();
     }
 
@@ -850,6 +867,29 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         {
             if (report.Stopped)
             {
+                if (report.Refused && report.Error is { } refusedError)
+                {
+                    // A file the app cannot read: "-" in the table, and the reason once, here in "To look at".
+                    var (reason, more) = RefusedReason(refusedError);
+                    rows.Add(new ImportTableRow(() => Texts)
+                    {
+                        FileName = report.FileName,
+                        AccountName = Texts.NotImported,
+                        AccountIsBad = true,
+                        Stopped = true,
+                        BalanceText = "-",
+                        Kind = ImportTableRow.BalanceKind.None,
+                    });
+                    entries.Add(new LookAtEntry(() => Texts)
+                    {
+                        Title = string.Format(Texts.FileNotReadTitle, report.FileName),
+                        Detail = reason,
+                        More = more,
+                        MoreAbout = report.FileName,
+                    });
+                    continue;
+                }
+
                 var detail = report.ConflictDate is { } conflictDate
                     ? string.Format(Texts.ImportStopped, DateText(conflictDate))
                     : report.Error is { } error ? ErrorText.For(Texts, error) : Texts.NotImported;
@@ -862,7 +902,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
                     BalanceText = detail,
                     Kind = ImportTableRow.BalanceKind.Stopped,
                 });
-                entries.Add(new LookAtEntry
+                entries.Add(new LookAtEntry(() => Texts)
                 {
                     Title = string.Format(report.ConflictDate is null ? Texts.FileNotReadTitle : Texts.FileNotImportedTitle, report.FileName),
                     Detail = detail,
@@ -895,7 +935,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
 
                 foreach (var gap in account.BalanceGaps)
                 {
-                    entries.Add(new LookAtEntry
+                    entries.Add(new LookAtEntry(() => Texts)
                     {
                         Title = string.Format(Texts.GapEntryTitle, account.Name, DateText(gap)),
                         Detail = Texts.GapEntryDetail,
@@ -905,7 +945,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
                 if (account.AsksTransferIban)
                 {
                     var id = _session()?.FindAccount(account.Account.Iban, account.Account.Currency)?.Id;
-                    entries.Add(new LookAtEntry
+                    entries.Add(new LookAtEntry(() => Texts)
                     {
                         Title = string.Format(Texts.NoIbanEntryTitle, account.Name),
                         Detail = Texts.NoIbanEntryDetail,
@@ -918,7 +958,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
 
         if (sumsAllRows)
         {
-            entries.Add(new LookAtEntry { Title = Texts.NoBalanceEntryTitle, Detail = Texts.NoBalanceEntryDetail });
+            entries.Add(new LookAtEntry(() => Texts) { Title = Texts.NoBalanceEntryTitle, Detail = Texts.NoBalanceEntryDetail });
         }
 
         ReportRows = rows;
@@ -1008,6 +1048,20 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         Changed(nameof(ImportHint));
         Changed(nameof(HasImportHint));
     }
+
+    // The red line of a file the app cannot read: how many columns are missing, and behind the (i) their names.
+    private RefusedLine RefusedLineOf(string path, Exception error)
+    {
+        var fileName = Path.GetFileName(path);
+        var (reason, more) = RefusedReason(error);
+        return new RefusedLine(() => Texts, fileName, $"{fileName}: {reason}", more);
+    }
+
+    // The reason of a file the app cannot read, short, and the text behind its (i) when it has one.
+    private (string Reason, string? More) RefusedReason(Exception error) =>
+        error is KnownErrorException { Kind: ErrorKind.MissingColumns, Items: { Count: > 0 } items }
+            ? (string.Format(Texts.MissingColumns, items.Count), string.Format(Texts.MissingColumnsMore, string.Join(", ", items)))
+            : (ErrorText.For(Texts, error), null);
 
     // The error in the current language, with the file name in front when a file caused it.
     private string TranslatedError() => _lastErrorFile is null

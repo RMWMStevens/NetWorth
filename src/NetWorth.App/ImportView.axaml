@@ -25,7 +25,18 @@
               <Button Grid.Column="1" Content="{Binding Texts.ChooseFiles}" Click="PickFilesClick" VerticalAlignment="Center" />
             </Grid>
           </Grid>
-          <TextBlock Text="{Binding Error}" IsVisible="{Binding HasError}" Classes="bad" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+          <local:MoreInfo Placement="Line"
+                          Texts="{Binding Texts}"
+                          About="{Binding ErrorAbout}"
+                          More="{Binding ErrorMore}"
+                          IsVisible="{Binding HasError}">
+            <local:MoreInfo.Header>
+              <TextBlock Classes="bad"
+                         Text="{Binding Error}"
+                         TextWrapping="Wrap"
+                         AutomationProperties.LiveSetting="Polite" />
+            </local:MoreInfo.Header>
+          </local:MoreInfo>
         </StackPanel>
       </Border>
 
@@ -102,6 +113,26 @@
                   </ListBox>
                 </StackPanel>
               </ScrollViewer>
+              <!-- A file the app cannot read: "-" in the table, and the reason once, as a red line under it. -->
+              <ItemsControl ItemsSource="{Binding RefusedLines}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Spacing="8" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="local:RefusedLine">
+                    <local:MoreInfo Placement="Line"
+                                    Texts="{Binding Texts}"
+                                    About="{Binding FileName}"
+                                    More="{Binding More}">
+                      <local:MoreInfo.Header>
+                        <TextBlock Classes="bad" Text="{Binding Text}" TextWrapping="Wrap" />
+                      </local:MoreInfo.Header>
+                    </local:MoreInfo>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
               <TextBlock Classes="muted" Text="{Binding Texts.ReadOnlyNote}" />
             </StackPanel>
           </Border>
@@ -233,7 +264,14 @@
                     <StackPanel Spacing="4" Margin="0,2">
                       <Border Height="1" Background="{StaticResource Line}" />
                       <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0" />
-                      <TextBlock Classes="muted" Text="{Binding Detail}" />
+                      <local:MoreInfo Placement="Line"
+                                      Texts="{Binding Texts}"
+                                      About="{Binding MoreAbout}"
+                                      More="{Binding More}">
+                        <local:MoreInfo.Header>
+                          <TextBlock Classes="muted" Text="{Binding Detail}" />
+                        </local:MoreInfo.Header>
+                      </local:MoreInfo>
                       <Button Content="{Binding ActionText}" IsVisible="{Binding HasAction}" Click="LookAtActionClick" HorizontalAlignment="Left" Margin="0,4,0,0" />
                     </StackPanel>
                   </DataTemplate>

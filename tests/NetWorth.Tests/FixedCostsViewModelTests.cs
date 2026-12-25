@@ -101,7 +101,7 @@ public sealed class FixedCostsViewModelTests : IDisposable
 
         var (model, _) = NewModel();
 
-        Assert.Equal("Accounts that save no payee: 1. Their fixed costs are not found.", model.NoPayeeNote);
+        Assert.Equal(string.Format(model.Texts.NoPayeeNote, 1), model.NoPayeeNote);
     }
 
     [Fact]

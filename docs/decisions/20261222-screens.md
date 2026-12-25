@@ -76,6 +76,8 @@ Source: the first design of the app, own transfers by IBAN and by hand, the fore
 
 **Why:** not recorded. **Undo:** easy.
 
+Record 22 puts the accounts the forecast counts behind an (i); only the salary line stays in sight.
+
 ## 8. Is a regular transfer out of those accounts part of the forecast?
 
 **Decision:** yes, a transfer such as money to savings on the 10th is still to come, like a fixed cost; a move between two counted accounts changes nothing (the owner, 2026-12-25).
@@ -182,6 +184,8 @@ Source: the first design of the app, own transfers by IBAN and by hand, the fore
 
 **Why:** not recorded. **Undo:** easy, texts.
 
+Record 21 puts the three help texts behind one (i).
+
 ## 18. Do controls the mockups do not show stay on the screens?
 
 **Decision:** they stay, and the PR lists each difference next to the pictures (the owner, 2026-12-25).
@@ -213,3 +217,33 @@ Source: the first design of the app, own transfers by IBAN and by hand, the fore
 - Move the bar explanation out of the table: a note under the title costs about 20 px of height and may break the exact 1080p fit; a tooltip is invisible until hover.
 
 **Why:** on Linux (CI) the app draws with a wider font than on Windows; at 1920 the spending panel's grid has about 730 px while its texts need about 820 px under a wide font, so the header row grew to 36 px and the bars shrank to 15 px at 1360. **Undo:** easy, a later PR restores the header text and the column widths.
+
+## 21. Where does a longer explanation go, and how does it look?
+
+**Decision:** as in the four pictures of 2026-12-25: one short line stays in sight, the rest opens in the panel after a click on the (i) behind the title; loose text gets a panel, errors are always red (the owner, 2026-12-25, through the autopilot's question).
+
+**Alternatives**
+- **Build it like this (chosen):** the same (i) as in RSipe and RSVP, and a test stops new texts over 80 characters in sight.
+- Change something first: the owner names what to fix before the build.
+
+**Why:** the owner's rule that text on screen stays short. **Undo:** easy. It replaces the part of record 17 that keeps the three help texts in sight: they go behind one (i).
+
+## 22. May the accounts the forecast counts go behind the (i)?
+
+**Decision:** yes, with what is still to pay and what is left out; only the salary line stays in sight (the owner, 2026-12-25, through the autopilot's question).
+
+**Alternatives**
+- **Behind the (i) (chosen):** 1 line instead of 5, but you don't see at a glance that an account is left out.
+- Keep the accounts in sight: two lines.
+
+**Why:** not recorded. **Undo:** easy. It changes record 7, where the panel names the accounts.
+
+## 23. What is in sight before Save deletes data at a stricter level?
+
+**Decision:** one amber line, "Save deletes the details this level hides.", and behind the (i) that the learned rules go too and that older backups keep both (the owner, 2026-12-25, through the autopilot's question).
+
+**Alternatives**
+- **One amber line (chosen).**
+- Also a second amber line about the learned rules, which work on every account.
+
+**Why:** not recorded. **Undo:** easy, texts.

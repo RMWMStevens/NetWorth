@@ -64,6 +64,7 @@ public sealed class ForecastPanelTests : IDisposable
         var panel = Panel();
 
         Assert.Equal(_texts.NoSalaryFound, panel.Text);
+        Assert.Contains(_texts.NoSalaryFoundMore, panel.More, StringComparison.Ordinal);
         Assert.Equal("-", panel.ExpectedText);
     }
 
@@ -89,9 +90,9 @@ public sealed class ForecastPanelTests : IDisposable
 
         var panel = Panel();
 
-        Assert.Contains(string.Format(_texts.ForecastAccounts, "Rabobank ··0001"), panel.Text, StringComparison.Ordinal);
-        Assert.Contains(string.Format(_texts.ForecastLeftOut, "Rabobank ··0002"), panel.Text, StringComparison.Ordinal);
-        Assert.Contains(string.Format(_texts.ForecastNoPayee, 1), panel.Text, StringComparison.Ordinal);
+        Assert.Contains(string.Format(_texts.ForecastAccounts, "Rabobank ··0001"), panel.More, StringComparison.Ordinal);
+        Assert.Contains(string.Format(_texts.ForecastLeftOut, "Rabobank ··0002"), panel.More, StringComparison.Ordinal);
+        Assert.Contains(string.Format(_texts.ForecastNoPayee, 1), panel.More, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -105,7 +106,7 @@ public sealed class ForecastPanelTests : IDisposable
         var panel = Panel((int)person);
 
         Assert.Contains(string.Format(_texts.ForecastSalary, "Werkgever Voorbeeld", date), panel.Text, StringComparison.Ordinal);
-        Assert.Contains(string.Format(_texts.ForecastAccounts, $"Rabobank ··000{number}"), panel.Text, StringComparison.Ordinal);
+        Assert.Contains(string.Format(_texts.ForecastAccounts, $"Rabobank ··000{number}"), panel.More, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -125,8 +126,8 @@ public sealed class ForecastPanelTests : IDisposable
 
         // The next move to the platform falls on the 15th, before the salary on the 24th.
         Assert.Contains(
-            string.Format(_texts.ForecastToCome, 1, AmountText.Euros(50_000), AmountText.Euros(0)),
-            panel.Text,
+            string.Format(_texts.ForecastToComeMore, 1, AmountText.Euros(50_000), AmountText.Euros(0)),
+            panel.More,
             StringComparison.Ordinal);
     }
 }

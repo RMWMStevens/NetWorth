@@ -13,17 +13,28 @@
 
   <ScrollViewer>
     <StackPanel Spacing="12">
-      <TextBlock Text="{Binding Error}"
-                 IsVisible="{Binding HasError}"
-                 TextWrapping="Wrap"
-                 Foreground="{StaticResource Muted}"
-                 AutomationProperties.LiveSetting="Polite" />
+      <Border Classes="panel" IsVisible="{Binding HasError}">
+        <TextBlock Classes="bad"
+                   Text="{Binding Error}"
+                   TextWrapping="Wrap"
+                   AutomationProperties.LiveSetting="Polite" />
+      </Border>
 
       <Grid x:Name="Layout" ColumnDefinitions="7*,5*" ColumnSpacing="12" RowSpacing="12">
         <!-- The values typed by hand, with the form for a new one. -->
         <Border x:Name="ValuesPanel" Classes="panel" VerticalAlignment="Top">
           <StackPanel Spacing="8" Grid.IsSharedSizeScope="True">
-            <TextBlock Classes="title" Text="{Binding Texts.ValuesByHand}" AutomationProperties.HeadingLevel="2" />
+            <local:MoreInfo Placement="Title"
+                            Texts="{Binding Texts}"
+                            About="{Binding Texts.ValuesByHand}"
+                            More="{Binding Texts.ValuesNoteMore}">
+              <local:MoreInfo.Header>
+                <TextBlock Classes="title" Text="{Binding Texts.ValuesByHand}" AutomationProperties.HeadingLevel="2" />
+              </local:MoreInfo.Header>
+              <local:MoreInfo.Short>
+                <TextBlock Classes="muted" Text="{Binding Texts.ValuesNote}" />
+              </local:MoreInfo.Short>
+            </local:MoreInfo>
             <StackPanel>
               <!-- The margin matches the bar and padding of a list row, so the headings line up. -->
               <Border Classes="row">
@@ -125,8 +136,9 @@
             <TextBlock Text="{Binding Message}"
                        IsVisible="{Binding HasMessage}"
                        TextWrapping="Wrap"
+                       Classes.bad="{Binding MessageIsError}"
+                       Classes.muted="{Binding !MessageIsError}"
                        AutomationProperties.LiveSetting="Polite" />
-            <TextBlock Classes="muted" Text="{Binding Texts.ValuesNote}" />
           </StackPanel>
         </Border>
 

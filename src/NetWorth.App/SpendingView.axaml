@@ -7,15 +7,6 @@
   <Panel>
     <ScrollViewer IsVisible="{Binding HasPayments}">
       <StackPanel Spacing="12">
-        <TextBlock Text="{Binding DataUpToNote}"
-                   IsVisible="{Binding HasDataUpToNote}"
-                   TextWrapping="Wrap"
-                   Foreground="{StaticResource Muted}" />
-        <TextBlock Text="{Binding BalancesOnlyNote}"
-                   IsVisible="{Binding HasBalancesOnlyNote}"
-                   TextWrapping="Wrap"
-                   Foreground="{StaticResource Muted}" />
-
         <Grid x:Name="Layout" ColumnDefinitions="7*,5*" ColumnSpacing="12" RowSpacing="12">
           <!-- The categories of the last full month. -->
           <Border x:Name="CategoriesPanel" Grid.Column="0" Classes="panel">
@@ -24,6 +15,12 @@
                 <TextBlock Classes="title" Text="{Binding Title}" AutomationProperties.HeadingLevel="2" />
                 <TextBlock Grid.Column="1" Text="{Binding TotalText}" FontSize="16" FontWeight="Bold" />
               </Grid>
+              <TextBlock Classes="muted"
+                         Text="{Binding DataUpToNote}"
+                         IsVisible="{Binding HasDataUpToNote}" />
+              <TextBlock Classes="muted"
+                         Text="{Binding BalancesOnlyNote}"
+                         IsVisible="{Binding HasBalancesOnlyNote}" />
               <TextBlock Classes="muted"
                          Text="{Binding Texts.NoSpending}"
                          IsVisible="{Binding HasNoRows}" />
@@ -150,8 +147,17 @@
         <!-- Money sent to an investment platform: not spending, and what comes back is not income. -->
         <Border x:Name="MovedPanel" Classes="panel" IsVisible="{Binding HasMoved}">
           <StackPanel Spacing="8">
-            <TextBlock Classes="title" Text="{Binding Texts.MovedStillYours}" AutomationProperties.HeadingLevel="2" />
-            <TextBlock Classes="muted" Text="{Binding Texts.MovedExplanation}" />
+            <local:MoreInfo Placement="Title"
+                            Texts="{Binding Texts}"
+                            About="{Binding Texts.MovedStillYours}"
+                            More="{Binding Texts.MovedExplanationMore}">
+              <local:MoreInfo.Header>
+                <TextBlock Classes="title" Text="{Binding Texts.MovedStillYours}" AutomationProperties.HeadingLevel="2" />
+              </local:MoreInfo.Header>
+              <local:MoreInfo.Short>
+                <TextBlock Classes="muted" Text="{Binding Texts.MovedExplanation}" />
+              </local:MoreInfo.Short>
+            </local:MoreInfo>
             <!-- Focusable, so the arrow keys reach the columns that a narrow window cuts off. -->
             <ScrollViewer x:Name="MovedScroll"
                           HorizontalScrollBarVisibility="Auto"
@@ -222,7 +228,6 @@
                 </ItemsControl>
               </StackPanel>
             </ScrollViewer>
-            <TextBlock Classes="muted" Text="{Binding Texts.MovedWorthNote}" />
           </StackPanel>
         </Border>
 
@@ -337,18 +342,20 @@
       </StackPanel>
     </ScrollViewer>
 
-    <TextBlock Text="{Binding Error}"
-               IsVisible="{Binding HasError}"
-               TextWrapping="Wrap"
-               Foreground="{StaticResource Muted}"
-               AutomationProperties.LiveSetting="Polite" />
-
-    <StackPanel IsVisible="{Binding HasNoPayments}" Spacing="8">
-      <TextBlock Text="{Binding Texts.NoTransactions}" TextWrapping="Wrap" Foreground="{StaticResource Muted}" />
-      <TextBlock Text="{Binding BalancesOnlyNote}"
-                 IsVisible="{Binding HasBalancesOnlyNote}"
+    <Border Classes="panel" IsVisible="{Binding HasError}" VerticalAlignment="Top">
+      <TextBlock Classes="bad"
+                 Text="{Binding Error}"
                  TextWrapping="Wrap"
-                 Foreground="{StaticResource Muted}" />
-    </StackPanel>
+                 AutomationProperties.LiveSetting="Polite" />
+    </Border>
+
+    <Border Classes="panel" IsVisible="{Binding HasNoPayments}" VerticalAlignment="Top">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="muted" Text="{Binding Texts.NoTransactions}" />
+        <TextBlock Classes="muted"
+                   Text="{Binding BalancesOnlyNote}"
+                   IsVisible="{Binding HasBalancesOnlyNote}" />
+      </StackPanel>
+    </Border>
   </Panel>
 </UserControl>

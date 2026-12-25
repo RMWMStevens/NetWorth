@@ -92,7 +92,9 @@ public sealed class ImportViewModelTests : IDisposable
 
         Assert.NotNull(model.Error);
         Assert.Contains("unknown.csv", model.Error, StringComparison.Ordinal);
-        Assert.Contains("misses these standard columns", model.Error, StringComparison.Ordinal);
+        Assert.Contains(string.Format(model.Texts.MissingColumns, 6), model.Error, StringComparison.Ordinal);
+        Assert.Equal("unknown.csv", model.ErrorAbout);
+        Assert.Contains("IBAN/BBAN", model.ErrorMore, StringComparison.Ordinal);
         Assert.DoesNotContain("Voorbeeldregel", model.Error, StringComparison.Ordinal);
         Assert.False(model.CanImport);
         Assert.Empty(model.ReadyRows);
@@ -145,19 +147,26 @@ public sealed class ImportViewModelTests : IDisposable
         Assert.Equal("unknown.csv", refused.FileName);
         Assert.Equal(model.Texts.NotImported, refused.AccountName);
         Assert.True(refused.Stopped);
-        Assert.Contains("misses these standard columns", refused.BalanceText, StringComparison.Ordinal);
+        Assert.Equal("-", refused.BalanceText);
+        var line = Assert.Single(model.RefusedLines);
+        Assert.Equal("unknown.csv", line.FileName);
+        Assert.Contains(string.Format(model.Texts.MissingColumns, 6), line.Text, StringComparison.Ordinal);
+        Assert.Contains("IBAN/BBAN", line.More, StringComparison.Ordinal);
 
         model.Accounts[0].ChooseOwner(AccountOwner.Me);
         Assert.True(model.CanImport);
         model.Import();
 
-        // The report keeps the refused file, after the imported one, and says what to do.
+        // The report keeps the refused file, after the imported one, and says what to do once, in "To look at".
         Assert.Equal(2, model.ReportRows.Count);
         Assert.Equal("unknown.csv", model.ReportRows[1].FileName);
         Assert.True(model.ReportRows[1].Stopped);
+        Assert.Equal("-", model.ReportRows[1].BalanceText);
         var entry = Assert.Single(model.LookAtEntries);
         Assert.Equal(string.Format(model.Texts.FileNotReadTitle, "unknown.csv"), entry.Title);
-        Assert.Contains("misses these standard columns", entry.Detail, StringComparison.Ordinal);
+        Assert.Contains(string.Format(model.Texts.MissingColumns, 6), entry.Detail, StringComparison.Ordinal);
+        Assert.Equal("unknown.csv", entry.MoreAbout);
+        Assert.Contains("IBAN/BBAN", entry.More, StringComparison.Ordinal);
     }
 
     [Fact]

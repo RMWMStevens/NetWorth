@@ -26,6 +26,7 @@ public sealed class ValuesViewModel : INotifyPropertyChanged
     private string _valueInput = "";
     // The form's message as a way to say it, so a language switch can say it again.
     private Func<Texts, string>? _message;
+    private bool _messageIsError;
 
     public ValuesViewModel(Func<VaultSession?> session, Func<Texts> texts, FiltersViewModel filters, TimeProvider? clock = null)
     {
@@ -111,6 +112,9 @@ public sealed class ValuesViewModel : INotifyPropertyChanged
 
     public bool HasMessage => _message is not null;
 
+    /// <summary>Whether the message is an error (class bad); "Saved." stays muted.</summary>
+    public bool MessageIsError => _messageIsError;
+
     // Replaced only when the years change: a new list while the box handles a pick drops the pick.
     public IReadOnlyList<string> YearNames { get; private set; } = [];
 
@@ -150,13 +154,13 @@ public sealed class ValuesViewModel : INotifyPropertyChanged
         if (!DateOnly.TryParseExact(DateInput.Trim(), TypedDateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
             || date > Today || date.Year < 1900)
         {
-            Say(texts => texts.BadDate);
+            Say(texts => texts.BadDate, isError: true);
             return;
         }
 
         if (!AmountInput.TryParse(ValueInput, out var cents))
         {
-            Say(texts => texts.BadAmount);
+            Say(texts => texts.BadAmount, isError: true);
             return;
         }
 
@@ -168,7 +172,7 @@ public sealed class ValuesViewModel : INotifyPropertyChanged
         }
         catch (Exception error)
         {
-            Say(texts => ErrorText.For(texts, error));
+            Say(texts => ErrorText.For(texts, error), isError: true);
         }
 
         Refresh();
@@ -190,7 +194,7 @@ public sealed class ValuesViewModel : INotifyPropertyChanged
         }
         catch (Exception error)
         {
-            Say(texts => ErrorText.For(texts, error));
+            Say(texts => ErrorText.For(texts, error), isError: true);
         }
 
         Refresh();
@@ -348,11 +352,13 @@ public sealed class ValuesViewModel : INotifyPropertyChanged
     private long Share(AccountOwner owner, long cents) =>
         (long)Math.Round(Shares.Of(owner, _filters.Person) * cents, MidpointRounding.AwayFromZero);
 
-    private void Say(Func<Texts, string>? message)
+    private void Say(Func<Texts, string>? message, bool isError = false)
     {
         _message = message;
+        _messageIsError = isError;
         Changed(nameof(Message));
         Changed(nameof(HasMessage));
+        Changed(nameof(MessageIsError));
     }
 
     private void SetIndex(ref int field, int value, string property)

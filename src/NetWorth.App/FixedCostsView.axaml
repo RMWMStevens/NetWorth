@@ -7,22 +7,30 @@
   <Panel>
     <ScrollViewer IsVisible="{Binding HasPayments}">
       <StackPanel Spacing="12">
-        <TextBlock Text="{Binding DataUpToNote}"
-                   IsVisible="{Binding HasDataUpToNote}"
-                   TextWrapping="Wrap"
-                   Foreground="{StaticResource Muted}" />
-        <TextBlock Text="{Binding NoPayeeNote}"
-                   IsVisible="{Binding HasNoPayeeNote}"
-                   TextWrapping="Wrap"
-                   Foreground="{StaticResource Muted}" />
-
         <Grid x:Name="Layout" ColumnDefinitions="2*,*" ColumnSpacing="12" RowSpacing="12">
           <Border x:Name="CostsPanel" Grid.Column="0" Classes="panel" VerticalAlignment="Top">
             <StackPanel Spacing="8">
-              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                <TextBlock Classes="title" Text="{Binding Texts.FixedCostsTitle}" AutomationProperties.HeadingLevel="2" />
-                <TextBlock Grid.Column="1" Text="{Binding TotalText}" FontSize="16" FontWeight="Bold" />
-              </Grid>
+              <local:MoreInfo Placement="Title"
+                              Texts="{Binding Texts}"
+                              About="{Binding Texts.FixedCostsTitle}"
+                              More="{Binding Texts.HowFixedCostsAreFoundMore}">
+                <local:MoreInfo.Header>
+                  <TextBlock Classes="title" Text="{Binding Texts.FixedCostsTitle}" AutomationProperties.HeadingLevel="2" />
+                </local:MoreInfo.Header>
+                <local:MoreInfo.Trailing>
+                  <TextBlock Text="{Binding TotalText}" FontSize="16" FontWeight="Bold" />
+                </local:MoreInfo.Trailing>
+                <local:MoreInfo.Short>
+                  <StackPanel Spacing="8">
+                    <TextBlock Classes="muted"
+                               Text="{Binding DataUpToNote}"
+                               IsVisible="{Binding HasDataUpToNote}" />
+                    <TextBlock Classes="muted"
+                               Text="{Binding NoPayeeNote}"
+                               IsVisible="{Binding HasNoPayeeNote}" />
+                  </StackPanel>
+                </local:MoreInfo.Short>
+              </local:MoreInfo>
               <TextBlock Classes="muted"
                          Text="{Binding Texts.NoFixedCosts}"
                          IsVisible="{Binding HasNoRows}" />
@@ -140,23 +148,21 @@
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
               </StackPanel>
-
-              <TextBlock Classes="muted" Text="{Binding Texts.HowFixedCostsAreFound}" />
             </StackPanel>
           </Border>
         </Grid>
       </StackPanel>
     </ScrollViewer>
 
-    <TextBlock Text="{Binding Error}"
-               IsVisible="{Binding HasError}"
-               TextWrapping="Wrap"
-               Foreground="{StaticResource Muted}"
-               AutomationProperties.LiveSetting="Polite" />
+    <Border Classes="panel" IsVisible="{Binding HasError}" VerticalAlignment="Top">
+      <TextBlock Classes="bad"
+                 Text="{Binding Error}"
+                 TextWrapping="Wrap"
+                 AutomationProperties.LiveSetting="Polite" />
+    </Border>
 
-    <TextBlock Text="{Binding Texts.NoSpending}"
-               IsVisible="{Binding HasNoPayments}"
-               TextWrapping="Wrap"
-               Foreground="{StaticResource Muted}" />
+    <Border Classes="panel" IsVisible="{Binding HasNoPayments}" VerticalAlignment="Top">
+      <TextBlock Classes="muted" Text="{Binding Texts.NoSpending}" />
+    </Border>
   </Panel>
 </UserControl>

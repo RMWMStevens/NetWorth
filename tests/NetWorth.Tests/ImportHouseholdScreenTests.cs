@@ -291,19 +291,23 @@ public sealed class ImportHouseholdScreenTests
         Assert.True(page.Extent.Height > page.Viewport.Height, $"the page is {page.Extent.Height} high in {page.Viewport.Height}");
         Assert.True(Bottom(page, view) <= view.Bounds.Height, "the scroll area runs off the screen");
 
-        // The warning before a Save that deletes details is in view with the level that causes it.
+        // The warning before a Save that deletes details is in view with the level that causes it:
+        // the combo has focus, the pick makes the warning appear, and it scrolls into view.
         var model = (HouseholdViewModel)view.DataContext!;
-        model.LevelIndex = (int)AccountLevel.BalancesOnly;
         view.FindControl<ComboBox>("LevelBox")!.Focus(NavigationMethod.Tab);
+        Settle();
+        model.LevelIndex = (int)AccountLevel.BalancesOnly;
         Settle();
         var warning = view.FindControl<TextBlock>("NoteText")!;
         Assert.Equal(model.Texts.LevelStricterNote, warning.Text);
         Assert.True(warning.Bounds.Height > 0 && InView(warning, page), "the warning is not in view");
 
-        // Tab to the last control of the account form: the IBAN note is in view with it.
-        view.FindControl<TextBox>("IbanBox")!.Focus(NavigationMethod.Tab);
+        // Tab to the last control of the account form: the (i) with the IBAN note is in view with it.
+        var ibanBox = view.FindControl<TextBox>("IbanBox")!;
+        ibanBox.Focus(NavigationMethod.Tab);
         Settle();
-        Assert.True(InView(view.FindControl<TextBlock>("IbanNoteText")!, page), "the IBAN note is not in view");
+        var info = ibanBox.FindAncestorOfType<MoreInfo>()!.GetVisualDescendants().OfType<MoreInfoButton>().Single();
+        Assert.True(InView(info, page), "the (i) of the IBAN note is not in view");
 
         // Tab reaches the last control of the page.
         view.FindControl<Button>("AddOwnIbanButton")!.Focus(NavigationMethod.Tab);

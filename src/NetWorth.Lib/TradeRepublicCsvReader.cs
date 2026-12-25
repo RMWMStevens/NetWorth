@@ -45,7 +45,7 @@ public static class TradeRepublicCsvReader
         var missing = Required.Where(column => !positions.ContainsKey(column)).ToList();
         if (missing.Count > 0)
         {
-            throw new KnownErrorException(ErrorKind.MissingColumns, string.Join(", ", missing));
+            throw new KnownErrorException(ErrorKind.MissingColumns, string.Join(", ", missing), missing);
         }
 
         var rows = new List<ImportRow>();

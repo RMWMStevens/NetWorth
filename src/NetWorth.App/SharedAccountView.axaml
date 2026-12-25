@@ -6,22 +6,24 @@
 
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
     <StackPanel Spacing="12">
-      <TextBlock Text="{Binding Error}"
-                 IsVisible="{Binding HasError}"
-                 TextWrapping="Wrap"
-                 Foreground="{StaticResource Muted}"
-                 AutomationProperties.LiveSetting="Polite" />
-      <TextBlock Text="{Binding EmptyText}"
-                 IsVisible="{Binding HasEmptyText}"
-                 TextWrapping="Wrap"
-                 Foreground="{StaticResource Muted}" />
-      <ItemsControl ItemsSource="{Binding Notes}">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="x:String">
-            <TextBlock Text="{Binding}" TextWrapping="Wrap" Foreground="{StaticResource Muted}" />
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
+      <Border Classes="panel" IsVisible="{Binding HasError}">
+        <TextBlock Classes="bad"
+                   Text="{Binding Error}"
+                   TextWrapping="Wrap"
+                   AutomationProperties.LiveSetting="Polite" />
+      </Border>
+      <Border Classes="panel" IsVisible="{Binding HasEmptyText}">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="muted" Text="{Binding EmptyText}" />
+          <ItemsControl ItemsSource="{Binding Notes}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <TextBlock Classes="muted" Text="{Binding}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
 
       <Grid x:Name="Layout" ColumnDefinitions="*,*" ColumnSpacing="12" RowSpacing="12" IsVisible="{Binding HasSplit}">
         <Border x:Name="SplitPanel" Grid.Column="0" Classes="panel" VerticalAlignment="Top">
@@ -30,6 +32,13 @@
               <TextBlock Classes="title" Text="{Binding Title}" AutomationProperties.HeadingLevel="2" />
               <TextBlock Grid.Column="1" Text="{Binding CostsText}" FontSize="16" FontWeight="Bold" />
             </Grid>
+            <ItemsControl ItemsSource="{Binding Notes}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <TextBlock Classes="muted" Text="{Binding}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
             <TextBlock Text="{Binding Texts.WhoPaidIn}" FontWeight="SemiBold" AutomationProperties.HeadingLevel="3" />
             <local:SplitBar x:Name="PaidBar"
                             IsVisible="{Binding HasBar}"
