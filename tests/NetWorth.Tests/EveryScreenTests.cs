@@ -11,6 +11,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Microsoft.Data.Sqlite;
 using NetWorth.App;
 using NetWorth.DAL;
 using NetWorth.Lib;
@@ -293,6 +294,30 @@ public sealed partial class EveryScreenTests
         newPc.Restore(path, recoveryKey);
         using var restored = newPc.OpenWithWindowsKey();
         Assert.Equal(today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), restored.FindMetaValue(SettingKeys.LastBackup)!.Value);
+    }
+
+    [AvaloniaFact]
+    public void Backup_ShowsItsOwnError_AlsoWhenTheOldDateCannotBePutBack()
+    {
+        using var temp = new TempFolder();
+        var vault = FileVault.At(temp.PathTo("data"), new FakeKeyProtector());
+        vault.Create(RecoveryKey.Generate());
+        var session = vault.OpenWithWindowsKey();
+        session.SetMetaValue(SettingKeys.LastBackup, "2020-01-31");
+        using (var command = session.Connection.CreateCommand())
+        {
+            command.CommandText =
+                "CREATE TRIGGER KeepNewDate BEFORE UPDATE ON MetaValues WHEN NEW.Value = '2020-01-31' BEGIN SELECT RAISE(ABORT, 'no'); END";
+            command.ExecuteNonQuery();
+        }
+
+        using var screens = new Screens(session, vault, Language.English);
+        temp.Write("a-file", "not a folder");
+
+        var error = Assert.ThrowsAny<Exception>(() => screens.Window.BackUp(vault, temp.PathTo("a-file")));
+
+        Assert.IsNotType<SqliteException>(error);
+        Assert.NotEqual("2020-01-31", session.FindMetaValue(SettingKeys.LastBackup)!.Value);
     }
 
     [AvaloniaFact]

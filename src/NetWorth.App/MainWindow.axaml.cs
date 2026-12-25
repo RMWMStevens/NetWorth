@@ -305,7 +305,7 @@ public partial class MainWindow : Window
             var (path, dateError) = BackUp(_vault, folder);
             message = $"{Texts.BackupDone}\n{path}";
             if (dateError is not null)
-                message += $"\n{ErrorText.For(Texts, dateError)}";
+                message += $"\n{Texts.BackupDateNotSaved}\n{ErrorText.For(Texts, dateError)}";
         }
         catch (Exception error)
         {

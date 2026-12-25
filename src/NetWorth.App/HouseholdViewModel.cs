@@ -434,7 +434,8 @@ public sealed partial class HouseholdViewModel : INotifyPropertyChanged
 
     private static AccountOwner? OwnerAt(int index) => index == 0 ? null : (AccountOwner)(index - 1);
 
-    /// <summary>Saves the name, kind, owner and level of the selected account, deleting what a stricter level hides.</summary>
+    /// <summary>Saves the name, kind, owner, level and transfer IBAN of the selected account, deleting what a
+    /// stricter level hides.</summary>
     public void Save()
     {
         Error = null;
