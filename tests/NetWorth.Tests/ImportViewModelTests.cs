@@ -70,6 +70,20 @@ public sealed class ImportViewModelTests : IDisposable
     }
 
     [Fact]
+    public void DropWithoutFiles_AfterAPick_SaysSoAndLeavesThePickUntouched()
+    {
+        var model = NewModel();
+        model.UseFiles([CopyOf("rabobank.csv")]);
+
+        model.DropWithoutFiles();
+
+        Assert.Equal(model.Texts.NoFilesDropped, model.Error);
+        Assert.True(model.HasPreview);
+        Assert.Single(model.Accounts);
+        Assert.Single(model.ReadyRows);
+    }
+
+    [Fact]
     public void UseFiles_UnknownHeader_ShowsTheFileNameAndTheErrorAndNoRow()
     {
         var model = NewModel();
