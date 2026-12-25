@@ -576,7 +576,7 @@ public sealed record Texts(
         IbanAlreadyOwn: "That IBAN is already one of your own accounts.",
         OwnIbanBalanceNote: "The app does not know the balance of these accounts. It counts in your net worth only once you type it as Savings on the Values screen. Remove an account here once you import its file. For Trade Republic, first fill in this IBAN at that account above and save.",
         OwnIbanOldPaymentsNote: "Payments already saved at “Amounts and categories” are not counted here. After you add an IBAN they change only when you import their file again; after you remove one they stay own transfers until you correct them.",
-        ValuesByHand: "Values typed by hand",
+        ValuesByHand: "Values you enter by hand",
         What: "What",
         ValueDate: "Value of",
         InNetWorth: "In net worth",
