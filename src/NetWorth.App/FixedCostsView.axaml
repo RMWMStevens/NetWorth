@@ -21,7 +21,7 @@
                   <TextBlock Text="{Binding TotalText}" FontSize="16" FontWeight="Bold" />
                 </local:MoreInfo.Trailing>
                 <local:MoreInfo.Short>
-                  <StackPanel Spacing="8">
+                  <StackPanel Spacing="8" IsVisible="{Binding HasNote}">
                     <TextBlock Classes="muted"
                                Text="{Binding DataUpToNote}"
                                IsVisible="{Binding HasDataUpToNote}" />

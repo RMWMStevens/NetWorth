@@ -59,6 +59,9 @@ public sealed class FixedCostsViewModel : INotifyPropertyChanged
 
     public bool HasNoPayeeNote => NoPayeeNote is not null;
 
+    /// <summary>Whether a note stands under the title, so the short line under it shows.</summary>
+    public bool HasNote => HasDataUpToNote || HasNoPayeeNote;
+
     public string TotalText { get; private set; } = "-";
 
     public IReadOnlyList<FixedCostRow> Rows { get; private set; } = [];
@@ -107,6 +110,7 @@ public sealed class FixedCostsViewModel : INotifyPropertyChanged
         Changed(nameof(HasError));
         Changed(nameof(NoPayeeNote));
         Changed(nameof(HasNoPayeeNote));
+        Changed(nameof(HasNote));
         Build();
     }
 
@@ -158,6 +162,7 @@ public sealed class FixedCostsViewModel : INotifyPropertyChanged
 
         Changed(nameof(DataUpToNote));
         Changed(nameof(HasDataUpToNote));
+        Changed(nameof(HasNote));
         Changed(nameof(TotalText));
         Changed(nameof(Rows));
         Changed(nameof(HasRows));

@@ -274,6 +274,38 @@ public sealed class MoreInfoTests
     }
 
     [AvaloniaFact]
+    public void MoreInfo_WithAHiddenShortLine_ThePresenterFollowsAndTakesNoRoom()
+    {
+        var line = new StackPanel { IsVisible = false };
+        var info = new MoreInfo
+        {
+            Texts = Texts.For(Language.English),
+            About = "Title",
+            More = "More text",
+            Placement = MorePlacement.Title,
+            Header = new TextBlock { Text = "Title" },
+            Short = line,
+        };
+        var window = Show(new StackPanel { Children = { info } });
+        try
+        {
+            var presenter = Part<ContentPresenter>(info, "ShortPresenter");
+            Assert.False(presenter.IsVisible);
+            line.IsVisible = true;
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(presenter.IsVisible);
+            line.IsVisible = false;
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(presenter.IsVisible);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
     public void MoreInfoButton_TabReachesItWithFocus_SpaceAndEnterWorkIt()
     {
         var before = new Button { Content = "Before" };

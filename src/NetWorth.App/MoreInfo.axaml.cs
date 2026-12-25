@@ -32,6 +32,7 @@ public partial class MoreInfo : UserControl
     public static readonly StyledProperty<MorePlacement> PlacementProperty = AvaloniaProperty.Register<MoreInfo, MorePlacement>(nameof(Placement));
 
     private readonly bool _ready;
+    private Control? _shortContent;
 
     public MoreInfo()
     {
@@ -41,8 +42,6 @@ public partial class MoreInfo : UserControl
         // The focus ring follows the keyboard, not a mouse click.
         InfoButton.GotFocus += (_, args) => UpdateFocusRing(args.NavigationMethod is NavigationMethod.Tab or NavigationMethod.Directional);
         InfoButton.LostFocus += (_, _) => UpdateFocusRing(false);
-        // A short line that is hidden takes no room and no gap.
-        RootPanel.LayoutUpdated += (_, _) => UpdateShortAndTrailing();
         ApplyPlacement();
         UpdateButton();
         ApplyState();
@@ -87,11 +86,11 @@ public partial class MoreInfo : UserControl
         }
         else if (change.Property == ShortProperty)
         {
-            ShortPresenter.Content = Short;
+            SetShort(Short);
         }
         else if (change.Property == TrailingProperty)
         {
-            TrailingPresenter.Content = Trailing;
+            UpdateTrailing();
         }
         else if (change.Property == MoreProperty)
         {
@@ -104,10 +103,10 @@ public partial class MoreInfo : UserControl
         else if (change.Property == PlacementProperty)
         {
             ApplyPlacement();
+            UpdateTrailing();
         }
 
         UpdateButton();
-        UpdateShortAndTrailing();
     }
 
     private void ApplyPlacement() => HeaderRow.Placement = Placement;
@@ -124,12 +123,44 @@ public partial class MoreInfo : UserControl
         ShowText();
     }
 
-    private void UpdateShortAndTrailing()
+    // The short line shows when its slot has content and follows the content's own visibility, so
+    // a hidden line takes no room and no gap. The property changed event, not a binding: the app is
+    // AOT-compiled and a reflection binding is not allowed.
+    private void SetShort(object? content)
     {
-        ShortPresenter.IsVisible = Short is null ? false : Short is Control shortContent ? shortContent.IsVisible : true;
-        TrailingPresenter.IsVisible = Trailing is not null
-            && Placement != MorePlacement.Field
-            && (Trailing is not Control trailing || trailing.IsVisible);
+        if (_shortContent is not null)
+        {
+            _shortContent.PropertyChanged -= ShortVisibilityChanged;
+            _shortContent = null;
+        }
+
+        ShortPresenter.Content = content;
+        if (content is Control control)
+        {
+            _shortContent = control;
+            control.PropertyChanged += ShortVisibilityChanged;
+            ShortPresenter.IsVisible = control.IsVisible;
+        }
+        else
+        {
+            ShortPresenter.IsVisible = content is not null;
+        }
+    }
+
+    private void ShortVisibilityChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == Visual.IsVisibleProperty && sender is Control control)
+        {
+            ShortPresenter.IsVisible = control.IsVisible;
+        }
+    }
+
+    // What trails shows when its slot has content, except at a field, where the button stands at
+    // the right of the field.
+    private void UpdateTrailing()
+    {
+        TrailingPresenter.Content = Trailing;
+        TrailingPresenter.IsVisible = Trailing is not null && Placement != MorePlacement.Field;
     }
 
     // The icon turns from Muted to Accent on a ring of Soft when the text is open.
