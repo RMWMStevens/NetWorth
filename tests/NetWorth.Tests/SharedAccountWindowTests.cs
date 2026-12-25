@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -60,6 +61,9 @@ public class SharedAccountWindowTests
             Assert.All(Find<ItemsControl>(view, "SplitRows").GetVisualDescendants().OfType<Grid>(), row => Assert.True(row.Bounds.Height >= 30, $"a row is {row.Bounds.Height} high"));
             var bar = Find<SplitBar>(view, "PaidBar");
             Assert.True(bar.Bounds.Width > 100, $"the bar is {bar.Bounds.Width} wide");
+            var peer = ControlAutomationPeer.CreatePeerForElement(bar);
+            Assert.Equal(AutomationControlType.Image, peer.GetAutomationControlType());
+            Assert.Equal(model.BarName, peer.GetName());
 
             var split = Find<Border>(view, "SplitPanel");
             var costs = Find<Border>(view, "CostsPanel");

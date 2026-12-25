@@ -1,12 +1,13 @@
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Media;
 
 namespace NetWorth.App;
 
 /// <summary>
-/// Who paid in, as one bar in two parts with a name in each. The table under it has the same
-/// numbers; a screen reader gets the two names from the control's own name.
+/// Who paid in, as one bar in two parts with a name and percentage in each. The table under it has
+/// the amounts; a screen reader gets the names and percentages from the control's own name.
 /// </summary>
 public sealed class SplitBar : Control
 {
@@ -39,6 +40,8 @@ public sealed class SplitBar : Control
         set => SetValue(PartnerLabelProperty, value);
     }
 
+    protected override AutomationPeer OnCreateAutomationPeer() => new ChartAutomationPeer(this);
+
     protected override Size MeasureOverride(Size availableSize) => new(0, BarHeight);
 
     public override void Render(DrawingContext context)
@@ -49,7 +52,7 @@ public sealed class SplitBar : Control
         Part(context, new Rect(split, 0, Bounds.Width - split, BarHeight), "Violet", PartnerLabel);
     }
 
-    // A label that does not fit its part is left out: the table has the number.
+    // A label that does not fit its part is left out: the table has the amounts.
     private static void Part(DrawingContext context, Rect area, string colour, string label)
     {
         context.DrawRectangle(ChartParts.Resource(colour), null, area);

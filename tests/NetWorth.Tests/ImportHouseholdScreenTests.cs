@@ -209,6 +209,21 @@ public sealed class ImportHouseholdScreenTests
             control => Assert.True(control.Bounds.Height >= 44, $"{control.Name} is {control.Bounds.Height} high"));
         Assert.Equal(model.Texts.OwnIbanLabel, AutomationProperties.GetName(view.FindControl<TextBox>("NewIbanBox")!));
         Assert.Equal(model.Texts.OwnIbanNameOptional, AutomationProperties.GetName(view.FindControl<TextBox>("NewIbanNameBox")!));
+
+        // A pick that cannot be saved goes back, so the box shows what the database holds.
+        using (var command = session.Connection.CreateCommand())
+        {
+            command.CommandText = "CREATE TEMP TRIGGER NoChange BEFORE UPDATE ON OwnIbans BEGIN SELECT RAISE(ABORT, 'no'); END";
+            command.ExecuteNonQuery();
+        }
+
+        var owner = view.FindControl<ComboBox>("OwnOwnerBox")!;
+        model.SelectedOwnIban = row;
+        Settle();
+        owner.SelectedIndex = 2;
+        Settle();
+        Assert.True(model.HasOwnError);
+        Assert.Equal(0, owner.SelectedIndex);
         window.Close();
         Dispatcher.UIThread.RunJobs();
     }

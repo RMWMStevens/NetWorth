@@ -131,13 +131,13 @@
           </ListBox>
           <WrapPanel IsVisible="{Binding HasOwnIbans}">
             <StackPanel Spacing="2" Margin="0,0,8,8">
-              <Label Content="{Binding Texts.OwnIbanOwner}" Target="OwnOwnerBox" Foreground="{StaticResource Muted}" />
+              <Label Content="{Binding Texts.SelectedIbanOwner}" Target="OwnOwnerBox" Foreground="{StaticResource Muted}" />
               <ComboBox x:Name="OwnOwnerBox"
                         MinHeight="44" MinWidth="160"
                         ItemsSource="{Binding OwnOwnerNames}"
                         SelectedIndex="{Binding SelectedOwnOwnerIndex}"
                         IsEnabled="{Binding HasSelectedOwnIban}"
-                        AutomationProperties.Name="{Binding Texts.OwnIbanOwner}" />
+                        AutomationProperties.Name="{Binding Texts.SelectedIbanOwner}" />
             </StackPanel>
             <Button x:Name="RemoveOwnIbanButton"
                     Content="{Binding Texts.RemoveOwnIban}"

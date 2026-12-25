@@ -200,9 +200,9 @@ public sealed class SharedAccountViewModel : INotifyPropertyChanged
             notes.Add(string.Format(Texts.OwnerNotSaid, unsaid.Count));
         }
 
-        var onJointFlows = FlowsOf(payments.Where(payment => jointIds.Contains(payment.Account.Id)));
-        var mine = FlowsOf(payments.Where(payment => payment.Account.Owner == AccountOwner.Me));
-        var partner = FlowsOf(payments.Where(payment => payment.Account.Owner == AccountOwner.Partner));
+        var onJointFlows = SpendingPanels.FlowsOf(payments.Where(payment => jointIds.Contains(payment.Account.Id)));
+        var mine = SpendingPanels.FlowsOf(payments.Where(payment => payment.Account.Owner == AccountOwner.Me));
+        var partner = SpendingPanels.FlowsOf(payments.Where(payment => payment.Account.Owner == AccountOwner.Partner));
         // The one whose payments stop first is the one that leaves the numbers short.
         var stopsFirst = new[] { onJointFlows, mine, partner }.Where(flows => flows.LastDate is not null).MinBy(flows => flows.LastDate);
         if (stopsFirst is not null && SpendingPanels.PaymentsUpToNote(Texts, stopsFirst, month) is { } upTo)
@@ -212,9 +212,15 @@ public sealed class SharedAccountViewModel : INotifyPropertyChanged
 
         Title = string.Format(Texts.JointTitle, _filters.PeriodMonths);
         CostsText = string.Format(Texts.CostsTotal, AmountText.Euros(split.CostCents));
-        FromOthersText = split.FromOthersCents == 0 ? "" : string.Format(Texts.FromOthers, AmountText.Euros(split.FromOthersCents));
-        BuildBar(split.PaidIn);
-        Rows = RowsOf(split, months, mine, partner, notes);
+        // Without any account that saves the payee nobody is known to have paid in: a 0 would be wrong.
+        SplitParts? paid = joint.Any(account => account.Level == AccountLevel.Everything) ? split.PaidIn : null;
+        if (paid is { } known)
+        {
+            FromOthersText = split.FromOthersCents == 0 ? "" : string.Format(Texts.FromOthers, AmountText.Euros(split.FromOthersCents));
+            BuildBar(known);
+        }
+
+        Rows = RowsOf(split, paid, months, mine, partner, notes);
     }
 
     // Whose each of the household's IBANs is. An account with a bank file says so itself and comes
@@ -233,9 +239,6 @@ public sealed class SharedAccountViewModel : INotifyPropertyChanged
         return owners;
     }
 
-    private static MonthlyFlows FlowsOf(IEnumerable<CategorizedPayment> payments) =>
-        new(payments.Select(payment => new Flow(payment.Transaction.BookingDate, payment.Categorization.Category, payment.AmountCents)));
-
     // Money that went back to a person can make their part negative; the bar then gives them none.
     private void BuildBar(SplitParts paid)
     {
@@ -252,10 +255,14 @@ public sealed class SharedAccountViewModel : INotifyPropertyChanged
         PartnerBarLabel = $"{Texts.OwnerPartner} {partnerPercent}";
     }
 
-    private IReadOnlyList<SharedRow> RowsOf(SharedSplit split, IReadOnlyList<string> months, MonthlyFlows mine, MonthlyFlows partner, List<string> notes)
+    private IReadOnlyList<SharedRow> RowsOf(SharedSplit split, SplitParts? paid, IReadOnlyList<string> months, MonthlyFlows mine, MonthlyFlows partner, List<string> notes)
     {
-        var paid = split.PaidIn;
-        var rows = new List<SharedRow> { new(Texts.PaidIn, AmountText.Euros(paid.Mine), AmountText.Euros(paid.Partner)) };
+        var rows = new List<SharedRow>
+        {
+            paid is { } known
+                ? new(Texts.PaidIn, AmountText.Euros(known.Mine), AmountText.Euros(known.Partner))
+                : new(Texts.PaidIn, "-", "-"),
+        };
         AddSplit(rows, Texts.HalfEach, PercentsOf(0.5), split.Half(), paid);
 
         var (knownMine, knownPartner) = (mine.Known(months), partner.Known(months));
@@ -279,14 +286,14 @@ public sealed class SharedAccountViewModel : INotifyPropertyChanged
         return rows;
     }
 
-    private void AddSplit(List<SharedRow> rows, string name, (string Mine, string Partner) percents, SplitParts? fair, SplitParts paid)
+    private void AddSplit(List<SharedRow> rows, string name, (string Mine, string Partner) percents, SplitParts? fair, SplitParts? paid)
     {
         rows.Add(new SharedRow(name, percents.Mine, percents.Partner, IsHeading: true));
         rows.Add(fair is { } share
             ? new SharedRow(Texts.FairShare, AmountText.Euros(share.Mine), AmountText.Euros(share.Partner))
             : new SharedRow(Texts.FairShare, "-", "-"));
-        rows.Add(fair is { } due
-            ? new SharedRow(Texts.PaidAbove, AmountText.SignedEuros(paid.Mine - due.Mine), AmountText.SignedEuros(paid.Partner - due.Partner))
+        rows.Add(fair is { } due && paid is { } done
+            ? new SharedRow(Texts.PaidAbove, AmountText.SignedEuros(done.Mine - due.Mine), AmountText.SignedEuros(done.Partner - due.Partner))
             : new SharedRow(Texts.PaidAbove, "-", "-"));
     }
 

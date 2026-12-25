@@ -135,6 +135,10 @@ public sealed class SharedAccountViewModelTests : IDisposable
         Assert.Equal(rows, Lines(model));
 
         filters.PersonIndex = (int)PersonFilter.Household;
+        filters.PeriodIndex = 2;
+        Assert.Equal("Joint accounts, 6 months", model.Title);
+        Assert.Equal(rows, Lines(model));
+
         filters.CategoryIndex = filters.CategoryItems.ToList().FindIndex(item => item.Name == "Groceries");
         Assert.Equal("Groceries", Assert.Single(model.Costs).Name);
         Assert.Equal(rows, Lines(model));
@@ -145,6 +149,97 @@ public sealed class SharedAccountViewModelTests : IDisposable
         filters.AccountIndex = filters.AccountNames.ToList().IndexOf(mine.Iban);
         Assert.Equal(_texts.NotAJointAccount, model.EmptyText);
         Assert.False(model.HasSplit);
+        Assert.Empty(model.Costs);
+    }
+
+    [Fact]
+    public void Refresh_WhenNoJointAccountSavesThePayee_ShowsADashForWhatWasPaidIn()
+    {
+        var joint = Session.AddAccount(3, AccountOwner.Both, AccountLevel.AmountsAndCategories);
+        Session.Pay(joint, new DateOnly(2026, 11, 3), 100_000);
+        Session.Pay(joint, new DateOnly(2026, 11, 5), -10_000, Category.Groceries);
+
+        var (model, _) = NewModel();
+
+        Assert.Equal("Paid in | - | -", Lines(model)[0]);
+        Assert.Equal("Fair share | € 50 | € 50", Lines(model)[2]);
+        Assert.Equal("Paid in above it | - | -", Lines(model)[3]);
+        Assert.False(model.HasBar);
+        Assert.False(model.HasFromOthers);
+        Assert.Contains(string.Format(_texts.JointWithoutPayee, 1), model.Notes);
+    }
+
+    [Fact]
+    public void Refresh_SaysWhatMakesTheNumbersIncomplete()
+    {
+        var joint = Session.AddAccount(3, AccountOwner.Both);
+        Session.AddAccount(4, AccountOwner.Both, AccountLevel.BalancesOnly);
+        var mine = Session.AddAccount(1);
+        var partner = Session.AddAccount(2, AccountOwner.Partner);
+        Session.Pay(joint, new DateOnly(2026, 10, 5), -10_000, Category.Groceries);
+        Session.Pay(mine, new DateOnly(2026, 10, 3), 300_000, Category.Income);
+        Session.Pay(partner, new DateOnly(2026, 10, 3), -500, Category.Groceries);
+
+        var (model, _) = NewModel();
+
+        Assert.Contains(string.Format(_texts.NoIncomeForIncome, "Partner"), model.Notes);
+        Assert.Contains(SpendingPanels.BalancesOnlyNote(_texts, 1)!, model.Notes);
+        // The payments stop in October and November is the month shown to.
+        Assert.Contains(model.Notes, note => note.Contains("03-10-2026", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Refresh_WhenNoMonthHasBothPeople_SaysSo()
+    {
+        var joint = Session.AddAccount(3, AccountOwner.Both);
+        var mine = Session.AddAccount(1);
+        var partner = Session.AddAccount(2, AccountOwner.Partner);
+        Session.Pay(mine, new DateOnly(2026, 9, 3), 300_000, Category.Income);
+        Session.Pay(partner, new DateOnly(2026, 11, 3), 200_000, Category.Income);
+        Session.Pay(joint, new DateOnly(2026, 11, 5), -10_000, Category.Groceries);
+
+        var (model, _) = NewModel();
+
+        Assert.Equal("By income | - | -", Lines(model)[4]);
+        Assert.Contains(_texts.NoSharedMonthForIncome, model.Notes);
+    }
+
+    [Fact]
+    public void Refresh_LeavesOutAJointAccountInAnotherCurrency()
+    {
+        var dollars = new Account { Iban = FakeData.Account(5), Currency = "USD", Owner = AccountOwner.Both, Level = AccountLevel.Everything };
+        Session.AddAccount(dollars);
+
+        var (model, _) = NewModel();
+
+        Assert.Equal(_texts.NoJointAccount, model.EmptyText);
+    }
+
+    // The typed list can hold an IBAN whose file was imported later; the account then says whose it is.
+    [Fact]
+    public void Refresh_TakesTheOwnerOfAnImportedAccountOverTheTypedList()
+    {
+        var joint = Session.AddAccount(3, AccountOwner.Both);
+        var partner = Session.AddAccount(2, AccountOwner.Partner);
+        Session.AddOwnIban(new OwnIban(partner.Iban, "Oud", AccountOwner.Me));
+        Session.Pay(joint, new DateOnly(2026, 11, 3), 10_000, otherIban: partner.Iban);
+
+        var (model, _) = NewModel();
+
+        Assert.Equal("Paid in | € 0 | € 100", Lines(model)[0]);
+    }
+
+    [Fact]
+    public void Refresh_WithADamagedDataPage_ShowsTheErrorAndNoNumbers()
+    {
+        AddHousehold();
+        _session = DamagedDatabase.ReopenWithTableDamaged(_vault, Session, _temp.PathTo("data/networth.db"), "Transactions");
+
+        var (model, _) = NewModel();
+
+        Assert.StartsWith(_texts.ErrorUnexpected, model.Error);
+        Assert.False(model.HasSplit);
+        Assert.Empty(model.Rows);
         Assert.Empty(model.Costs);
     }
 

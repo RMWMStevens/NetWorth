@@ -43,7 +43,7 @@ public sealed class SharedSplit
                     {
                         costs.Add((category, -amount));
                     }
-                    else if (amount > 0)
+                    else if (kind == FlowKind.Income || amount > 0)
                     {
                         FromOthersCents += amount;
                     }

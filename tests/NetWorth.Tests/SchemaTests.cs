@@ -36,7 +36,7 @@ public sealed class SchemaTests
 
         Schema.Apply(connection);
 
-        // Eleven scripts today; the count is pinned so a new script updates this test on purpose.
+        // The count is pinned so a new script updates this test on purpose.
         Assert.Equal(12, ReadVersion(connection));
         Assert.True(TableExists(connection, "OwnIbans"));
         Assert.True(TableExists(connection, "HandValues"));

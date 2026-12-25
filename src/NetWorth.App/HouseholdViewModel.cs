@@ -194,6 +194,8 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
             catch (Exception error)
             {
                 SayOwn(texts => ErrorText.For(texts, error));
+                // The box shows the pick that was not saved; put it back.
+                Changed(nameof(SelectedOwnOwnerIndex));
                 return;
             }
 

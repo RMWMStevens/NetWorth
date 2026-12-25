@@ -50,4 +50,14 @@ public class SharedSplitTests
         Assert.Equal(3_500, split.CostCents);
         Assert.Equal([(Category.Groceries, 3_000L), (null, 500L)], split.Costs);
     }
+
+    // As on the Spending screen, where a payment back in the category Income lowers the income.
+    [Fact]
+    public void Payments_WithTheCategoryIncomeThatGoOut_LowerWhatOthersPaidIn()
+    {
+        var split = new SharedSplit([new(null, Category.Income, 10_000), new(null, Category.Income, -4_000)]);
+
+        Assert.Equal(6_000, split.FromOthersCents);
+        Assert.Equal(0, split.CostCents);
+    }
 }

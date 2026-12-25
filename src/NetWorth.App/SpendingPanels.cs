@@ -27,10 +27,12 @@ internal static class SpendingPanels
         var payments = CategorizedPayments.Of(session, filters).Where(payment => payment.Account.Currency == "EUR").ToList();
         var balancesOnly = session.ListAccounts().Count(account =>
             account.Level == AccountLevel.BalancesOnly && account.Currency == "EUR" && filters.ShareOf(account) > 0);
-        var flows = new MonthlyFlows(payments.Select(payment =>
-            new Flow(payment.Transaction.BookingDate, payment.Categorization.Category, payment.AmountCents)));
-        return (flows, payments, balancesOnly);
+        return (FlowsOf(payments), payments, balancesOnly);
     }
+
+    /// <summary>The payments as totals per month, so income and spending count the same on each screen.</summary>
+    public static MonthlyFlows FlowsOf(IEnumerable<CategorizedPayment> payments) =>
+        new(payments.Select(payment => new Flow(payment.Transaction.BookingDate, payment.Categorization.Category, payment.AmountCents)));
 
     /// <summary>The last month that is over: the month the spending is shown of.</summary>
     public static string LastFullMonth(TimeProvider clock) =>
