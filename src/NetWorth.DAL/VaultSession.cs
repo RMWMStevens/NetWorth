@@ -12,6 +12,10 @@ namespace NetWorth.DAL;
 /// </summary>
 public sealed class VaultSession : IDisposable
 {
+    // Keys in MetaValues.
+    private const string SuggestionsAnsweredKey = "SuggestionsAnswered";
+    private const string SuggestionsRightKey = "SuggestionsRight";
+
     private readonly SqliteConnection _connection;
 
     internal VaultSession(SqliteConnection connection) => _connection = connection;
@@ -44,6 +48,28 @@ public sealed class VaultSession : IDisposable
         command.Parameters.AddWithValue("$key", key);
         using var reader = command.ExecuteReader();
         return reader.Read() ? new MetaValue { Key = reader.GetString(0), Value = reader.GetString(1) } : null;
+    }
+
+    /// <summary>How many suggested categories were answered, and how many of those were right.</summary>
+    public (int Right, int Answered) SuggestionScore() => (ReadCount(SuggestionsRightKey), ReadCount(SuggestionsAnsweredKey));
+
+    /// <summary>Counts one answered suggestion.</summary>
+    public void CountSuggestionAnswer(bool right)
+    {
+        AddToCount(SuggestionsAnsweredKey, 1);
+        AddToCount(SuggestionsRightKey, right ? 1 : 0);
+    }
+
+    private int ReadCount(string key) =>
+        FindMetaValue(key) is { } found ? int.Parse(found.Value, CultureInfo.InvariantCulture) : 0;
+
+    private void AddToCount(string key, int count)
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = "INSERT INTO MetaValues (Key, Value) VALUES ($key, $count) ON CONFLICT (Key) DO UPDATE SET Value = CAST(Value AS INTEGER) + $count";
+        command.Parameters.AddWithValue("$key", key);
+        command.Parameters.AddWithValue("$count", count);
+        command.ExecuteNonQuery();
     }
 
     /// <summary>Finds an account by its IBAN and currency, or null when it is not there yet.</summary>

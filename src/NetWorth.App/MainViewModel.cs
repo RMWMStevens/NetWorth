@@ -66,8 +66,15 @@ public sealed class MainViewModel : INotifyPropertyChanged
         foreach (var item in Screens)
         {
             item.Title = TitleOf(item.Screen);
+            Show(item, item.Badge);
         }
     }
+
+    /// <summary>Shows how many payments wait for a category, on the Transactions item.</summary>
+    public void ShowWaiting(int count) => Show(Screens.Single(item => item.Screen == Screen.Transactions), count);
+
+    private void Show(NavigationItem item, int badge) =>
+        item.Show(badge, badge > 0 ? $"{item.Title}, {string.Format(Texts.WaitingCount, badge)}" : item.Title);
 
     private string TitleOf(Screen screen) => screen switch
     {

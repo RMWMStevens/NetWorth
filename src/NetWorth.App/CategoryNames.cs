@@ -40,6 +40,7 @@ public static class CategoryNames
         CategoryWhy.RuleIban => texts.WhyRuleIban,
         CategoryWhy.RuleName => texts.WhyRuleName,
         CategoryWhy.RuleKeyword => texts.WhyRuleKeyword,
+        CategoryWhy.Suggested => texts.WhySuggested,
         _ => throw new ArgumentOutOfRangeException(nameof(why), why, "A why without a name."),
     };
 }

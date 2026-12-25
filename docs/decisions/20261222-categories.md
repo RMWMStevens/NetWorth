@@ -16,7 +16,7 @@ Source: the first design of the app, and own transfers by IBAN and by hand. Only
 
 ## 2. In what order does a payment get its category?
 
-**Decision:** own transfer first, then the choice made for that one payment, then the rules that corrections learn, tried from the most specific key to the least: creditor ID, counterparty IBAN, name, keyword. The classifier comes in a later version (the owner, 2026-12-24).
+**Decision:** own transfer first, then the choice made for that one payment, then the rules that corrections learn, tried from the most specific key to the least: creditor ID, counterparty IBAN, name, keyword. The classifier comes last, for what the rules leave open (decisions 9 and 10) (the owner, 2026-12-24).
 
 **Alternatives**
 - **Manual choice, then learned rules (chosen):** a correction "only this one" saves a choice for that payment, and it wins over every rule; a correction "always for this payee" saves one rule, keyed on the most specific field the payment has.
@@ -86,3 +86,25 @@ Source: the first design of the app, and own transfers by IBAN and by hand. Only
 - Mark them by hand: at this level a row shows only the date and the amount, not who was paid.
 
 **Why:** an IBAN typed later cannot find a payment that no longer holds one. **Undo:** easy in the app; categories already updated stay.
+
+## 9. Does a guess count in the category numbers before you confirm it?
+
+**Decision:** yes, and it is marked as a suggestion until you answer it (the owner, 2026-12-25).
+
+**Alternatives**
+- **Counts, marked (chosen):** the numbers are fuller at once; a wrong guess sits in the wrong category until you correct it. A guess is only made for money going out, so income, total spending and the forecast stay the same either way.
+- Only after you confirm: the payment counts as No category until then.
+- Counts when 75% sure: a less sure guess counts as No category.
+
+**Why:** not recorded. **Undo:** easy, a guess is never saved with a payment.
+
+## 10. How does the app show how often a suggestion was right?
+
+**Decision:** from your answers: each suggested payment you answer counts as right when you save the suggested category, and as wrong when you save another (the owner, 2026-12-25).
+
+**Alternatives**
+- **From your answers (chosen):** says nothing until you answered some.
+- Test on your own choices: the app guesses payments you already categorized and compares.
+- Both numbers.
+
+**Why:** not recorded. **Undo:** easy, two counters.

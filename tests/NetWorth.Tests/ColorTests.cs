@@ -26,6 +26,7 @@ public class ColorTests
     [InlineData("Muted", "Soft", 4.5)]
     [InlineData("Bg", "Accent", 4.5)]
     [InlineData("Bg", "Violet", 4.5)]
+    [InlineData("Warn", "WarnSoft", 4.5)]
     public void Colours_TextAndEdges_HaveEnoughContrast(string front, string back, double minimum)
     {
         var ratio = Ratio(ColorOf(front), ColorOf(back));

@@ -402,7 +402,7 @@ public class MainWindowTests
         Assert.Contains("Supermarkt Voorbeeld", drawn);
         Assert.Equal(picked, model.Selected?.Id);
         Assert.Equal(1, model.CategoryIndex);
-        var list = window.FindControl<TransactionsView>("TransactionsView")!.GetVisualDescendants().OfType<ListBox>().Single();
+        var list = window.FindControl<TransactionsView>("TransactionsView")!.FindControl<ListBox>("PaymentList")!;
         Assert.Same(model.Selected, list.SelectedItem);
 
         window.Close();
@@ -429,7 +429,7 @@ public class MainWindowTests
             Dispatcher.UIThread.RunJobs();
             var view = window.FindControl<TransactionsView>("TransactionsView")!;
             var model = (TransactionsViewModel)view.DataContext!;
-            var list = view.GetVisualDescendants().OfType<ListBox>().Single();
+            var list = view.FindControl<ListBox>("PaymentList")!;
             model.Selected = model.Rows.First(row => row.Payee == "Supermarkt Voorbeeld");
             model.CategoryIndex = 1;
             model.ApplyOnlyThisOne();
@@ -471,7 +471,7 @@ public class MainWindowTests
             Dispatcher.UIThread.RunJobs();
 
             var view = window.FindControl<TransactionsView>("TransactionsView")!;
-            var list = view.GetVisualDescendants().OfType<ListBox>().Single();
+            var list = view.FindControl<ListBox>("PaymentList")!;
             var header = view.GetVisualDescendants().OfType<Grid>()
                 .First(g => g.ColumnDefinitions.Count == 6 && g.Children.OfType<TextBlock>().Any(t => t.Text == "Date"));
             var row = list.GetVisualDescendants().OfType<Grid>()
@@ -532,7 +532,7 @@ public class MainWindowTests
 
             var view = window.FindControl<TransactionsView>("TransactionsView")!;
             var model = (TransactionsViewModel)view.DataContext!;
-            var list = view.GetVisualDescendants().OfType<ListBox>().Single();
+            var list = view.FindControl<ListBox>("PaymentList")!;
             var header = view.GetVisualDescendants().OfType<Grid>()
                 .First(g => g.ColumnDefinitions.Count == 6 && g.Children.OfType<TextBlock>().Any(t => t.Text == "Date"));
             var headerCells = header.Children.OfType<TextBlock>().ToList();
@@ -594,7 +594,7 @@ public class MainWindowTests
 
             var view = window.FindControl<TransactionsView>("TransactionsView")!;
             var model = (TransactionsViewModel)view.DataContext!;
-            var list = view.GetVisualDescendants().OfType<ListBox>().Single();
+            var list = view.FindControl<ListBox>("PaymentList")!;
             var item = (ListBoxItem)list.ContainerFromIndex(0)!;
             var row = model.Rows[0];
 
@@ -649,7 +649,7 @@ public class MainWindowTests
                 Dispatcher.UIThread.RunJobs();
                 Dispatcher.UIThread.RunJobs();
 
-                var list = view.GetVisualDescendants().OfType<ListBox>().Single();
+                var list = view.FindControl<ListBox>("PaymentList")!;
                 var listScroll = list.GetVisualDescendants().OfType<ScrollViewer>().First();
                 var panel = view.FindControl<Border>("CorrectionPanel")!;
                 var panelScroll = panel.GetVisualDescendants().OfType<ScrollViewer>().First();
@@ -670,7 +670,7 @@ public class MainWindowTests
 
                 // The save buttons are reachable: bringing the first one into view, as keyboard
                 // focus does, scrolls the page to it.
-                var save = panel.GetVisualDescendants().OfType<Button>().First();
+                var save = view.FindControl<Button>("OnlyThisOneButton")!;
                 save.BringIntoView();
                 Dispatcher.UIThread.RunJobs();
                 var saveTop = save.TranslatePoint(new Point(0, 0), window)!.Value.Y;
@@ -714,7 +714,7 @@ public class MainWindowTests
             var view = window.FindControl<TransactionsView>("TransactionsView")!;
             var heading = window.FindControl<TextBlock>("Heading")!;
             var search = view.GetVisualDescendants().OfType<TextBox>().First();
-            var list = view.GetVisualDescendants().OfType<ListBox>().Single();
+            var list = view.FindControl<ListBox>("PaymentList")!;
 
             var searchTop = search.TranslatePoint(new Point(0, 0), window)!.Value.Y;
             var headingBottom = heading.TranslatePoint(new Point(0, heading.Bounds.Height), window)!.Value.Y;

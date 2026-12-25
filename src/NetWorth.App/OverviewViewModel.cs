@@ -9,8 +9,8 @@ namespace NetWorth.App;
 /// The Overview screen: the net worth now and against 12 months ago, the net worth per month as a
 /// chart with its table, the accounts and typed values with their balances, what was left over in
 /// the last full month, the savings rate, the fixed costs per month, income against spending, that
-/// month's spending per category, what to look at (price rises and categories far above usual) and
-/// the expected balance until the next salary.
+/// month's spending per category, what to look at (payments that wait for a category, price rises
+/// and categories far above usual) and the expected balance until the next salary.
 /// The filters decide what counts and for how much; the month math is in NetWorth.Lib.
 /// </summary>
 public sealed class OverviewViewModel : INotifyPropertyChanged
@@ -112,7 +112,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
     /// <summary>Shows or hides the table next to the forecast chart.</summary>
     public void ToggleForecastTable() => IsForecastTableVisible = !IsForecastTableVisible;
 
-    /// <summary>What to look at: price rises in fixed costs, then categories far above their average.</summary>
+    /// <summary>What to look at: payments that wait for a category, price rises in fixed costs, then categories far above their average.</summary>
     public IReadOnlyList<NoticeRow> Notices { get; private set; } = [];
 
     public bool HasNotices => Notices.Count > 0;
@@ -164,6 +164,9 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
     /// <summary>Shows or hides the table next to the income and spending chart.</summary>
     public void ToggleFlowTable() => IsFlowTableVisible = !IsFlowTableVisible;
 
+    /// <summary>How many payments of the period wait with a suggested category.</summary>
+    public int WaitingCount { get; private set; }
+
     /// <summary>Reads the database and rebuilds every number and row for the current filters.</summary>
     public void Refresh()
     {
@@ -186,6 +189,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
             _flows = null;
             _fixedCosts = [];
             Forecast = ForecastPanel.Empty;
+            WaitingCount = 0;
             HasPayments = false;
             BalancesOnlyNote = null;
             BuildFlows();
@@ -201,6 +205,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         Changed(nameof(Accounts));
         Changed(nameof(Error));
         Changed(nameof(HasError));
+        Changed(nameof(WaitingCount));
     }
 
     private void OnFiltersChanged()
@@ -306,6 +311,8 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
 
         var (flows, payments, balancesOnly) = session is null ? (null, [], 0) : SpendingPanels.Read(session, _filters);
         _flows = flows;
+        WaitingCount = payments.Count(payment => payment.Categorization.Why == CategoryWhy.Suggested
+            && string.CompareOrdinal(BalanceSeries.MonthOf(payment.Transaction.BookingDate), chartFirst) >= 0);
         _fixedCosts = FixedCostPanels.Find(payments);
         var noPayee = FixedCostPanels.AccountsWithoutPayee(accounts, _filters);
         Forecast = ForecastPanel.Of(Texts, balancesNow, payments, noPayee, DateOnly.FromDateTime(_clock.GetLocalNow().DateTime));
@@ -359,9 +366,14 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
             .OrderByDescending(found => found.Cost.RiseCents)
             .ToList();
         var spikes = SpendingPanels.Spikes(flows, month);
+        // The line of waiting payments takes a category's place, so the overview still fits its screen.
+        var listedSpikes = WaitingCount > 0 ? ListedNotices - 1 : ListedNotices;
 
         Notices =
         [
+            .. WaitingCount > 0
+                ? [new NoticeRow(string.Format(Texts.WaitingCount, WaitingCount), Texts.WaitingDetail)]
+                : Array.Empty<NoticeRow>(),
             .. rises.Take(ListedNotices).Select(found => new NoticeRow(
                 string.Format(Texts.WentUp, FixedCostPanels.PayeeOf(found.Latest)),
                 string.Format(
@@ -369,7 +381,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
                     AmountText.Euros(found.Cost.YearAgoCents!.Value, withCents: true),
                     AmountText.Euros(found.Cost.AmountCents, withCents: true),
                     SpendingPanels.MonthName(BalanceSeries.MonthOf(found.Cost.AmountSince))))),
-            .. spikes.Take(ListedNotices).Select(spike => new NoticeRow(
+            .. spikes.Take(listedSpikes).Select(spike => new NoticeRow(
                 string.Format(Texts.HigherThanUsual, CategoryNames.Of(Texts, spike.Category)),
                 string.Format(Texts.HigherThanUsualDetail, AmountText.Euros(spike.MoreCents), SpendingPanels.MonthName(month)))),
         ];
@@ -380,9 +392,9 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
             more.Add(string.Format(Texts.MorePriceRises, rises.Count - ListedNotices));
         }
 
-        if (spikes.Count > ListedNotices)
+        if (spikes.Count > listedSpikes)
         {
-            more.Add(string.Format(Texts.MoreHigherCategories, spikes.Count - ListedNotices));
+            more.Add(string.Format(Texts.MoreHigherCategories, spikes.Count - listedSpikes));
         }
 
         MoreNoticesText = more.Count > 0 ? string.Join('\n', more) : null;

@@ -65,6 +65,7 @@ public static class RuleKey
         return null;
     }
 
-    private static bool ContainsProcessor(string? text) =>
+    /// <summary>Whether the text holds the name of a payment processor.</summary>
+    public static bool ContainsProcessor(string? text) =>
         text is not null && ProcessorNames.Any(name => text.Contains(name, StringComparison.OrdinalIgnoreCase));
 }

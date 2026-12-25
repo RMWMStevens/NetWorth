@@ -3,7 +3,8 @@ namespace NetWorth.Lib;
 /// <summary>
 /// Gives a payment its category, in this order: own transfer, the manual choice for the one
 /// payment, the category saved with the row, then the learned rules from the most specific key to
-/// the least, then nothing. Pure: every input comes in as a parameter.
+/// the least, then nothing. Pure: every input comes in as a parameter. What it leaves open can get
+/// a suggestion from <see cref="CategoryClassifier"/>, which is never saved.
 /// </summary>
 public static class Categorizer
 {

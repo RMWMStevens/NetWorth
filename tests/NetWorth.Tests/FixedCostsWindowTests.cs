@@ -76,6 +76,8 @@ public class FixedCostsWindowTests
         {
             var overview = Find<OverviewView>(window, "OverviewView");
             var model = (OverviewViewModel)overview.DataContext!;
+            // The fullest list: the waiting payments, 2 price rises and 1 category.
+            Assert.Equal(1, model.WaitingCount);
             Assert.Equal(4, model.Notices.Count);
             Assert.True(model.HasMoreNotices);
             Assert.True(Find<Border>(overview, "NoticesPanel").IsVisible);
@@ -119,6 +121,9 @@ public class FixedCostsWindowTests
                 session.Pay(account, month.AddDays(20), back == 0 ? -30_000 : -10_000, category, $"Winkel {category} {back}");
             }
         }
+
+        // Without a category, with a word only the fixed costs' category knows: it waits for one.
+        session.Pay(account, lastMonth.AddDays(10), -1_000, payee: "Abonnement Nieuw");
 
         var window = new MainWindow(session, vault, language, _ => { });
         window.Show();
