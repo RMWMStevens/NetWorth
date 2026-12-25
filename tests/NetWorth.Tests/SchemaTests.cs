@@ -133,6 +133,53 @@ public sealed class SchemaTests
     }
 
     [Fact]
+    public void Apply_ToADatabaseWithoutAccountNamesAndKinds_KeepsItsData()
+    {
+        var connection = MemoryDatabase.Connect();
+        Schema.Apply(connection);
+        using var session = new VaultSession(connection);
+        var account = session.AddAccount(1);
+        session.Pay(account, new DateOnly(2026, 3, 1), -1250);
+        var version = ReadVersion(connection);
+        // The shape the version before made: no columns for the name and the kind.
+        using (var older = connection.CreateCommand())
+        {
+            older.CommandText = "ALTER TABLE Accounts DROP COLUMN Name; ALTER TABLE Accounts DROP COLUMN Kind";
+            older.ExecuteNonQuery();
+        }
+
+        using (var set = connection.CreateCommand())
+        {
+            set.CommandText = "PRAGMA user_version = 13";
+            set.ExecuteNonQuery();
+        }
+
+        Schema.Apply(connection);
+
+        var opened = Assert.Single(session.ListAccounts());
+        Assert.Equal(account.Iban, opened.Iban);
+        Assert.Null(opened.Name);
+        Assert.Equal(AccountKind.Current, opened.Kind);
+        Assert.Equal(-1250, Assert.Single(session.ListTransactions(opened.Id)).AmountCents);
+        Assert.Equal(version, ReadVersion(connection));
+        Assert.Equal(15, version);
+    }
+
+    [Fact]
+    public void FindFirstDate_IsTheFirstOfThePaymentsAndTheSavedMonthBalances()
+    {
+        using var session = MemoryDatabase.Open();
+        var account = session.AddAccount(1);
+        Assert.Null(session.FindFirstDate(account.Id));
+
+        session.Pay(account, new DateOnly(2026, 3, 1), -1250);
+        Assert.Equal(new DateOnly(2026, 3, 1), session.FindFirstDate(account.Id));
+
+        session.SetMonthlyBalance(new MonthlyBalance { AccountId = account.Id, Month = "2025-11", BalanceDate = new DateOnly(2025, 11, 30), BalanceCents = 1000 });
+        Assert.Equal(new DateOnly(2025, 11, 30), session.FindFirstDate(account.Id));
+    }
+
+    [Fact]
     public void Apply_WhenTheDatabaseIsNewer_Throws()
     {
         using var connection = MemoryDatabase.Connect();

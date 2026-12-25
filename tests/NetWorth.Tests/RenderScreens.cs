@@ -64,6 +64,19 @@ public sealed class RenderScreens
                 Save(window, Path.Combine(folder!, $"{screen}-{width}.png"));
             }
 
+            // One person goes back 100 months: bars stay apart and the charts label years.
+            var filters = (FiltersViewModel)window.FindControl<FiltersView>("FiltersView")!.DataContext!;
+            foreach (var screen in new[] { Screen.Overview, Screen.Spending })
+            {
+                main.Selected = main.Screens.Single(item => item.Screen == screen);
+                filters.PersonIndex = 1;
+                // Tall, so the charts further down the page are in the picture too.
+                window.Height = 2200;
+                Save(window, Path.Combine(folder!, $"{screen}-100-months-{width}.png"));
+                window.Height = height;
+                filters.PersonIndex = 0;
+            }
+
             var import = (ImportViewModel)window.FindControl<ImportView>("ImportView")!.DataContext!;
             main.Selected = main.Screens.Single(item => item.Screen == Screen.Import);
             var mixed = temp.PathTo("rabobank-two-accounts.csv");
@@ -123,8 +136,8 @@ public sealed class RenderScreens
 
     private static void Fill(VaultSession session, TempFolder temp, DateOnly today)
     {
-        ImportAccount(session, temp, "joint.csv", FakeData.Account(11), AccountOwner.Both, 400000, Joint, 330000, today, 60);
-        ImportAccount(session, temp, "me.csv", FakeData.Account(12), AccountOwner.Me, 900000, Own, -120000, today, 60);
+        ImportAccount(session, temp, "joint.csv", FakeData.Account(11), AccountOwner.Both, 400000, Joint, 330000, today, 100);
+        ImportAccount(session, temp, "me.csv", FakeData.Account(12), AccountOwner.Me, 900000, Own, -120000, today, 100);
         ImportAccount(session, temp, "partner.csv", FakeData.Account(13), AccountOwner.Partner, 700000, Own, -110000, today, 30);
         session.SetMetaValue(SettingKeys.MyName, "Alex");
         session.SetMetaValue(SettingKeys.PartnerName, "Sam");

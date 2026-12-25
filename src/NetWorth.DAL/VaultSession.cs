@@ -196,6 +196,17 @@ public sealed class VaultSession : IDisposable
         return transactions;
     }
 
+    /// <summary>The date of the first payment or saved month balance of an account; null without either.</summary>
+    public DateOnly? FindFirstDate(long accountId)
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText =
+            "SELECT MIN(Date) FROM (SELECT MIN(BookingDate) AS Date FROM Transactions WHERE AccountId = $accountId " +
+            "UNION ALL SELECT MIN(BalanceDate) FROM MonthlyBalances WHERE AccountId = $accountId)";
+        command.Parameters.AddWithValue("$accountId", accountId);
+        return command.ExecuteScalar() is string date ? DateOf(date) : null;
+    }
+
     /// <summary>
     /// The date and balance of every payment of an account, for the month balances of the overview.
     /// Trade Republic gives no balance, so there it is the sum of the rows.

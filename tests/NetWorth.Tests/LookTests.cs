@@ -125,7 +125,7 @@ public sealed class LookTests
 
     // A household with a joint account, two own accounts, the longest category name, moved money,
     // a suggestion and a typed value, so every table has rows.
-    private static void Fill(VaultSession session)
+    internal static void Fill(VaultSession session)
     {
         var joint = session.AddAccount(1, AccountOwner.Both);
         var mine = session.AddAccount(2);

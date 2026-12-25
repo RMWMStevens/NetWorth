@@ -193,7 +193,7 @@ public sealed class FiltersViewModel : INotifyPropertyChanged
                 _periodReadFrom = session;
             }
 
-            _firstDates = accounts.ToDictionary(account => account.Id, account => (account.Owner, AccountBalances.DatesOf(session!, account).From));
+            _firstDates = accounts.ToDictionary(account => account.Id, account => (account.Owner, From: session!.FindFirstDate(account.Id)));
             _typedDates = (session?.ListHandValues() ?? [])
                 .Where(value => HandValues.CountsInNetWorth(value.Kind))
                 .Select(value => (value.Owner, value.Date))
