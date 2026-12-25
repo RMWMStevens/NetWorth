@@ -11,6 +11,7 @@ public static class HandValueNames
         HandValueKind.Mortgage => texts.ValueMortgage,
         HandValueKind.Investments => texts.ValueInvestments,
         HandValueKind.Pension => texts.ValuePension,
+        HandValueKind.Savings => texts.ValueSavings,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "A value kind without a name."),
     };
 }

@@ -7,4 +7,5 @@ public enum HandValueKind
     Mortgage = 1,
     Investments = 2,
     Pension = 3,
+    Savings = 4,
 }

@@ -6,8 +6,8 @@ using NetWorth.Lib;
 namespace NetWorth.App;
 
 /// <summary>
-/// The Values screen: the values typed by hand (house, mortgage, investments, pension) with a form
-/// for a new one, and the balances on 1 January for the tax return.
+/// The Values screen: the values typed by hand (house, mortgage, investments, pension, savings) with
+/// a form for a new one, and the balances on 1 January for the tax return.
 /// </summary>
 public sealed class ValuesViewModel : INotifyPropertyChanged
 {
@@ -266,13 +266,14 @@ public sealed class ValuesViewModel : INotifyPropertyChanged
         var accounts = (session?.ListAccounts() ?? [])
             .Select(account => (Account: account, Data: AccountBalances.Of(session!, account)))
             .ToList();
-        var investments = values.Where(value => value.Kind == HandValueKind.Investments).ToList();
+        // Typed investments and savings belong to box 3; the own house and its mortgage do not.
+        var box3 = values.Where(value => value.Kind is HandValueKind.Investments or HandValueKind.Savings).ToList();
 
         // The years with something on 1 January: from the year after the oldest balance or value,
         // and the value's own year when it is dated on that day.
         var oldest = accounts.Where(account => account.Data.Balances.Count > 0)
             .Select(account => BalanceSeries.DateOf(account.Data.Balances[0].Month).Year + 1)
-            .Concat(investments.Select(value => value.Date is { Month: 1, Day: 1 } ? value.Date.Year : value.Date.Year + 1))
+            .Concat(box3.Select(value => value.Date is { Month: 1, Day: 1 } ? value.Date.Year : value.Date.Year + 1))
             .DefaultIfEmpty(Today.Year)
             .Min();
         var picked = _yearIndex >= 0 && _yearIndex < _years.Length ? _years[_yearIndex] : Today.Year;
@@ -319,11 +320,10 @@ public sealed class ValuesViewModel : INotifyPropertyChanged
             }
         }
 
-        // Typed investments belong to box 3 too; the own house and its mortgage do not. They are no
-        // account, so a picked account leaves them out.
+        // Typed values are no account, so a picked account leaves them out.
         if (_filters.AccountId is null)
         {
-            foreach (var value in HandValues.LatestPerItem(investments, day))
+            foreach (var value in HandValues.LatestPerItem(box3, day))
             {
                 var share = Shares.Of(value.Owner, _filters.Person);
                 if (share == 0)

@@ -118,6 +118,19 @@ public sealed class ValuesViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Save_Savings_CountsInNetWorthAndOnJanuary()
+    {
+        var model = NewModel();
+
+        Type(model, HandValueKind.Savings, AccountOwner.Partner, "31-12-2025", "2.000");
+
+        Assert.Equal(_texts.ValueSavings, Assert.Single(model.Rows).What);
+        Assert.Equal(_texts.Yes, model.Rows[0].InNetWorth);
+        Assert.Equal([new JanuaryRow(_texts.ValueSavings, _texts.OwnerPartner, "", "€ 2.000,00")], model.JanuaryRows);
+        Assert.Equal("€ 2.000,00", model.JanuaryTotal);
+    }
+
+    [Fact]
     public void Refresh_InvestmentsDatedOneJanuary_OffersThatYear()
     {
         var model = NewModel();

@@ -18,6 +18,8 @@ internal static class CategorizationInputs
         var ibanKeys = new HashSet<string>(
             accounts.SelectMany(account => new[] { account.Iban, account.TransferIban }).OfType<string>().Select(Ibans.KeyOf),
             StringComparer.Ordinal);
+        // Own accounts without a bank file, typed under Household.
+        ibanKeys.UnionWith(session.ListOwnIbans().Select(own => own.Iban));
         return (accounts, ibanKeys, session.ListRules());
     }
 

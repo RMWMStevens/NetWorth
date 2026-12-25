@@ -1,6 +1,6 @@
 # Bank data
 
-Source: the first design of the app. Only the owner's decisions are here.
+Source: the first design of the app, and own transfers by IBAN and by hand. Only the owner's decisions are here.
 
 ## 1. Does the app link to the bank?
 
@@ -34,3 +34,13 @@ Source: the first design of the app. Only the owner's decisions are here.
 - Another bank: not picked.
 
 **Why:** not recorded. **Undo:** easy, each one needs its own file reader.
+
+## 4. What happens to the balance of an own account you import no file for?
+
+**Decision:** you type its balance with a date as a new kind of value, Savings, which counts in net worth (the owner, 2026-12-24).
+
+**Alternatives**
+- **Type its balance (chosen):** it is only as fresh as the last time you typed it.
+- Only say on the screen that it is not counted: least work, but net worth stays too low.
+
+**Why:** moving € 1,000 to such an account counts as neither income nor spending, but net worth would drop by € 1,000. **Undo:** easy, one kind of typed value; typed balances would go.

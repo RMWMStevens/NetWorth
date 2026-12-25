@@ -13,8 +13,7 @@ namespace NetWorth.App;
 /// </summary>
 public sealed class TransactionsViewModel : INotifyPropertyChanged
 {
-    // Own transfer is missing on purpose: the app detects it itself, it is not a choice.
-    private static readonly Category[] PickerCategories = Categories.All.Where(category => category != Category.OwnTransfer).ToArray();
+    private static readonly Category[] PickerCategories = [.. Categories.All];
 
     private readonly Func<VaultSession?> _session;
     private readonly Func<Texts> _texts;
@@ -32,6 +31,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
     private bool _canAlways;
     private bool _canOnlyThisOne;
     private bool _showOwnTransferNote;
+    private bool _showOwnTransferPickNote;
 
     public TransactionsViewModel(Func<VaultSession?> session, Func<Texts> texts, FiltersViewModel filters, TimeProvider? clock = null)
     {
@@ -164,6 +164,16 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         }
     }
 
+    public bool ShowOwnTransferPickNote
+    {
+        get => _showOwnTransferPickNote;
+        private set
+        {
+            _showOwnTransferPickNote = value;
+            Changed(nameof(ShowOwnTransferPickNote));
+        }
+    }
+
     public string? Error
     {
         get => _error;
@@ -233,7 +243,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         var row = Selected;
         var category = PickedCategory;
         var session = _session();
-        if (row is null || category is null || session is null)
+        if (row is null || row.OwnByIban || category is null || session is null)
         {
             return;
         }
@@ -258,7 +268,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         var row = Selected;
         var category = PickedCategory;
         var session = _session();
-        if (row is null || category is null || session is null)
+        if (row is null || row.OwnByIban || category is null || session is null)
         {
             return;
         }
@@ -352,7 +362,8 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
                 transaction.BookingDate,
                 fields,
                 categorization.Category,
-                transaction.SavedCategory is not null));
+                transaction.SavedCategory is not null,
+                categorization.Why == CategoryWhy.OwnTransfer));
         }
 
         _read = read.OrderByDescending(row => row.BookingDate).ThenByDescending(row => row.Id).ToList();
@@ -402,7 +413,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
 
     // The count the panel shows before a rule is saved: how many payments would get another
     // category, over every account, because a rule works everywhere. Choices made by hand and own
-    // transfers never change, so the categorizer itself keeps them out of the count.
+    // transfers found by IBAN never change, so the categorizer itself keeps them out of the count.
     private void UpdatePreview()
     {
         var row = Selected;
@@ -411,6 +422,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         CanOnlyThisOne = false;
         PreviewText = null;
         ShowOwnTransferNote = false;
+        ShowOwnTransferPickNote = false;
         // A message is about the payment and the pick it came with.
         Error = null;
         Note = null;
@@ -420,9 +432,9 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
             return;
         }
 
-        if (row.CurrentCategory == Category.OwnTransfer)
+        if (row.OwnByIban)
         {
-            // The app detects own transfers itself; there is nothing to correct.
+            // Detected by IBAN, which ranks above every choice: there is nothing to correct.
             ShowOwnTransferNote = true;
             return;
         }
@@ -431,6 +443,8 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         {
             return;
         }
+
+        ShowOwnTransferPickNote = category == Category.OwnTransfer;
 
         CanOnlyThisOne = true;
         try

@@ -1,6 +1,6 @@
 # Categories
 
-Source: the first design of the app. Only the owner's decisions are here.
+Source: the first design of the app, and own transfers by IBAN and by hand. Only the owner's decisions are here.
 
 ## 1. How are costs sorted into categories?
 
@@ -58,3 +58,31 @@ Source: the first design of the app. Only the owner's decisions are here.
 - Leave the level showing amounts without categories.
 
 **Why:** the level's name promises categories, and an own transfer must stay marked on that side too, or a later analysis counts it as income or spending. **Undo:** easy, the saved category is one column and clears when the texts come back.
+
+## 6. How does the app count money moved to an own account it does not know?
+
+**Decision:** both fixes: you can type any own IBAN under Household, so every transfer to it is neutral, and you can mark a single payment as Own transfer by hand (the owner, 2026-12-24).
+
+**Alternatives:** not recorded, to fill in with the owner.
+
+**Why:** such a move is neither income nor spending, and counting it makes the statistics useless. **Undo:** easy, the list is data and a mark sits on its own payment.
+
+## 7. Does "Always for this payee" work for Own transfer too?
+
+**Decision:** yes, both buttons, as for every other category, with the number of payments that change shown first (the owner, 2026-12-24).
+
+**Alternatives**
+- **Both buttons (chosen):** a rule on a too general name hides real spending until you correct it.
+- Only "Only this one": no rule can hide spending, but a monthly transfer needs a click each month.
+
+**Why:** a monthly savings transfer without an IBAN has only a name. **Undo:** easy, rules are data.
+
+## 8. How are older payments fixed when they were saved without details?
+
+**Decision:** at the level Amounts and categories, importing the same file again also updates the saved category of payments that are already there; your own corrections stay (the owner, 2026-12-24).
+
+**Alternatives**
+- **Import the file again (chosen):** it also fixes a transfer saved before the other account was imported.
+- Mark them by hand: at this level a row shows only the date and the amount, not who was paid.
+
+**Why:** an IBAN typed later cannot find a payment that no longer holds one. **Undo:** easy in the app; categories already updated stay.
