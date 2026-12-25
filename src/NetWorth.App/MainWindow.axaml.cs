@@ -312,7 +312,11 @@ public partial class MainWindow : Window
             var (path, dateError) = BackUp(_vault, folder);
             message = $"{Texts.BackupDone}\n{path}";
             if (dateError is not null)
+            {
+                // The date not saving is an error too, so the message shows in red.
                 message += $"\n{Texts.BackupDateNotSaved}\n{ErrorText.For(Texts, dateError)}";
+                isError = true;
+            }
         }
         catch (Exception error)
         {
