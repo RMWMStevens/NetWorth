@@ -19,7 +19,7 @@ public sealed class VaultWindowTests
     public void FirstRun_ThenCreate_ShowsTheChoiceThenTheKey()
     {
         using var temp = new TempFolder();
-        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        var vault = FileVault.At(temp.PathTo("data"), new FakeKeyProtector());
         var texts = Texts.For(Language.English);
         var window = new VaultWindow(vault, texts, VaultMode.FirstRun);
         window.Show();
@@ -40,7 +40,7 @@ public sealed class VaultWindowTests
     public void Unlock_WithAWrongKey_ShowsTheError()
     {
         using var temp = new TempFolder();
-        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        var vault = FileVault.At(temp.PathTo("data"), new FakeKeyProtector());
         vault.Create(RecoveryKey.Generate());
         var texts = Texts.For(Language.Dutch);
         var window = new VaultWindow(vault, texts, VaultMode.Unlock);
@@ -71,7 +71,7 @@ public sealed class VaultWindowTests
     public void Unlock_KeyFieldHasALabelAndTheErrorIsAnnounced()
     {
         using var temp = new TempFolder();
-        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        var vault = FileVault.At(temp.PathTo("data"), new FakeKeyProtector());
         vault.Create(RecoveryKey.Generate());
         var texts = Texts.For(Language.English);
         var window = new VaultWindow(vault, texts, VaultMode.Unlock);
@@ -98,7 +98,7 @@ public sealed class VaultWindowTests
     public void KeyShown_ReadOnlyKeyFieldHasAnAccessibleName()
     {
         using var temp = new TempFolder();
-        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        var vault = FileVault.At(temp.PathTo("data"), new FakeKeyProtector());
         var texts = Texts.For(Language.English);
         var window = new VaultWindow(vault, texts, VaultMode.FirstRun);
         window.Show();

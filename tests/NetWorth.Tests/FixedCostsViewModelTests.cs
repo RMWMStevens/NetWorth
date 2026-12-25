@@ -8,8 +8,6 @@ namespace NetWorth.Tests;
 /// <summary>The Fixed costs screen and what the overview shows about fixed costs and spikes.</summary>
 public sealed class FixedCostsViewModelTests : IDisposable
 {
-    private readonly TempFolder _temp = new();
-    private readonly FakeKeyProtector _protector = new();
     private readonly Texts _texts = Texts.For(Language.English);
     private readonly FixedClock _clock = new(2026, 12, 8);
     private VaultSession? _session;
@@ -20,26 +18,9 @@ public sealed class FixedCostsViewModelTests : IDisposable
         CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-GB");
     }
 
-    public void Dispose()
-    {
-        _session?.Dispose();
-        _temp.Dispose();
-    }
+    public void Dispose() => _session?.Dispose();
 
-    private VaultSession Session
-    {
-        get
-        {
-            if (_session is null)
-            {
-                var vault = new Vault(_temp.PathTo("data"), _protector);
-                vault.Create(RecoveryKey.Generate());
-                _session = vault.OpenWithWindowsKey();
-            }
-
-            return _session;
-        }
-    }
+    private VaultSession Session => _session ??= MemoryDatabase.Open();
 
     // A rent on the 1st and a streaming service on the 17th that went up in October, for 14 months
     // up to November 2026, with a salary. The last payment in the data is 1 December.
@@ -144,8 +125,7 @@ public sealed class FixedCostsViewModelTests : IDisposable
     public void Refresh_WithADamagedDataPage_ShowsTheErrorAndNoNumbers()
     {
         AddFixedCosts();
-        var vault = new Vault(_temp.PathTo("data"), _protector);
-        _session = DamagedDatabase.ReopenWithTableDamaged(vault, Session, _temp.PathTo("data/networth.db"), "Transactions");
+        _session = MemoryDatabase.DamageTable(Session, "Transactions");
 
         var (model, _) = NewModel();
 

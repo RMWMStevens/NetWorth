@@ -181,8 +181,7 @@ public class SpendingWindowTests
     {
         using var temp = new TempFolder();
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
-        vault.Create(RecoveryKey.Generate());
-        using var session = vault.OpenWithWindowsKey();
+        using var session = MemoryDatabase.Open();
         var account = session.AddAccount(1);
         var firstOfMonth = new DateOnly(DateTime.Today.Year, DateTime.Today.Month, 1);
         var lastFullMonth = firstOfMonth.AddMonths(-1);
@@ -222,8 +221,7 @@ public class SpendingWindowTests
     private static (MainWindow Window, VaultSession Session) Open(TempFolder temp, int width, int height, Screen screen = Screen.Spending, Language language = Language.English)
     {
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
-        vault.Create(RecoveryKey.Generate());
-        var session = vault.OpenWithWindowsKey();
+        var session = MemoryDatabase.Open();
         var account = session.AddAccount(1);
         session.AddAccount(2, AccountOwner.Partner);
         var today = DateOnly.FromDateTime(DateTime.Today);

@@ -7,20 +7,14 @@ using NetWorth.Lib;
 
 namespace NetWorth.Tests;
 
-/// <summary>The import of one file into the real encrypted database: dedup, conflicts, levels, guards.</summary>
+/// <summary>The import of one file into the database: dedup, conflicts, levels, guards.</summary>
 public sealed class BankImporterTests : IDisposable
 {
     private readonly TempFolder _temp = new();
-    private readonly FakeKeyProtector _protector = new();
 
     public void Dispose() => _temp.Dispose();
 
-    private VaultSession OpenSession(string folder = "data")
-    {
-        var vault = new Vault(_temp.PathTo(folder), _protector);
-        vault.Create(RecoveryKey.Generate());
-        return vault.OpenWithWindowsKey();
-    }
+    private static VaultSession OpenSession() => MemoryDatabase.Open();
 
     private string CopyOf(string name)
     {
@@ -58,7 +52,7 @@ public sealed class BankImporterTests : IDisposable
 
         importer.ImportFile(session, CopyOf("rabobank.csv"), NoChoices());
         var dutch = Dump(session);
-        using var other = OpenSession("other");
+        using var other = OpenSession();
         importer.ImportFile(other, CopyOf("rabobank-english.csv"), NoChoices());
         var english = Dump(other);
 
@@ -90,7 +84,7 @@ public sealed class BankImporterTests : IDisposable
         File.WriteAllLines(month, lines.Take(4));
         var year = CopyOf("rabobank.csv");
 
-        using var first = OpenSession("first");
+        using var first = OpenSession();
         var importer = new BankImporter();
         importer.ImportFile(first, month, NoChoices());
         importer.ImportFile(first, year, NoChoices());
@@ -98,7 +92,7 @@ public sealed class BankImporterTests : IDisposable
         importer.ImportFile(first, year, NoChoices());
         var dumpFirst = Dump(first);
 
-        using var second = OpenSession("second");
+        using var second = OpenSession();
         importer.ImportFile(second, year, NoChoices());
         importer.ImportFile(second, month, NoChoices());
         var dumpSecond = Dump(second);
@@ -311,7 +305,10 @@ public sealed class BankImporterTests : IDisposable
     [Fact]
     public void ImportFile_TenThousandRows_ImportsThemAll()
     {
-        using var session = OpenSession();
+        // A real file with the app's own settings: the time a user waits is what this measures.
+        var vault = new Vault(_temp.PathTo("data"), new FakeKeyProtector());
+        vault.Create(RecoveryKey.Generate());
+        using var session = vault.OpenWithWindowsKey();
         var path = GenerateBigFile();
 
         var started = Stopwatch.StartNew();

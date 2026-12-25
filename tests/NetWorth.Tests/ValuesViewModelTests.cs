@@ -10,7 +10,6 @@ namespace NetWorth.Tests;
 /// </summary>
 public sealed class ValuesViewModelTests : IDisposable
 {
-    private readonly TempFolder _temp = new();
     private readonly Texts _texts = Texts.For(Language.English);
     private readonly FixedClock _clock = new(2026, 3, 15);
     private readonly VaultSession _session;
@@ -18,17 +17,11 @@ public sealed class ValuesViewModelTests : IDisposable
 
     public ValuesViewModelTests()
     {
-        var vault = new Vault(_temp.PathTo("data"), new FakeKeyProtector());
-        vault.Create(RecoveryKey.Generate());
-        _session = vault.OpenWithWindowsKey();
+        _session = MemoryDatabase.Open();
         _filters = new FiltersViewModel(() => _session, () => _texts);
     }
 
-    public void Dispose()
-    {
-        _session.Dispose();
-        _temp.Dispose();
-    }
+    public void Dispose() => _session.Dispose();
 
     private ValuesViewModel NewModel()
     {

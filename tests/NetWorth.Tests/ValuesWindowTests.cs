@@ -22,8 +22,7 @@ public class ValuesWindowTests
     {
         using var temp = new TempFolder();
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
-        vault.Create(RecoveryKey.Generate());
-        var session = vault.OpenWithWindowsKey();
+        var session = MemoryDatabase.Open();
         session.AddAccount(1);
         var window = new MainWindow(session, vault, Language.English, _ => { });
         try
@@ -85,8 +84,7 @@ public class ValuesWindowTests
     {
         using var temp = new TempFolder();
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
-        vault.Create(RecoveryKey.Generate());
-        var session = vault.OpenWithWindowsKey();
+        var session = MemoryDatabase.Open();
         session.SetHandValue(new HandValue(HandValueKind.Investments, AccountOwner.Me, new DateOnly(2020, 5, 1), 100_000));
         var window = new MainWindow(session, vault, Language.English, _ => { });
         try

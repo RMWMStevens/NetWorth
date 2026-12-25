@@ -99,8 +99,7 @@ public class FixedCostsWindowTests
     private static (MainWindow Window, VaultSession Session) Open(TempFolder temp, int width, int height, Screen screen, Language language = Language.English)
     {
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
-        vault.Create(RecoveryKey.Generate());
-        var session = vault.OpenWithWindowsKey();
+        var session = MemoryDatabase.Open();
         var account = session.AddAccount(1);
         session.AddAccount(2, AccountOwner.Partner);
         var today = DateOnly.FromDateTime(DateTime.Today);

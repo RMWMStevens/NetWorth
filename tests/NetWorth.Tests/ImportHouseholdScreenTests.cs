@@ -20,8 +20,7 @@ public sealed class ImportHouseholdScreenTests
     {
         using var temp = new TempFolder();
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
-        vault.Create(RecoveryKey.Generate());
-        using var session = vault.OpenWithWindowsKey();
+        using var session = MemoryDatabase.Open();
         var window = new MainWindow(session, vault, Language.English, _ => { });
         window.Show();
         Dispatcher.UIThread.RunJobs();
@@ -45,8 +44,7 @@ public sealed class ImportHouseholdScreenTests
     {
         using var temp = new TempFolder();
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
-        vault.Create(RecoveryKey.Generate());
-        using var session = vault.OpenWithWindowsKey();
+        using var session = MemoryDatabase.Open();
         var path = temp.PathTo("rabobank.csv");
         File.Copy(TestFiles.PathOf("rabobank.csv"), path);
         new BankImporter().ImportFile(session, path, new Dictionary<AccountKey, NewAccountChoice>());
@@ -103,8 +101,7 @@ public sealed class ImportHouseholdScreenTests
     {
         using var temp = new TempFolder();
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
-        vault.Create(RecoveryKey.Generate());
-        using var session = vault.OpenWithWindowsKey();
+        using var session = MemoryDatabase.Open();
         var path = temp.PathTo("rabobank.csv");
         File.Copy(TestFiles.PathOf("rabobank.csv"), path);
         var window = new MainWindow(session, vault, Language.English, _ => { });
@@ -156,8 +153,7 @@ public sealed class ImportHouseholdScreenTests
     {
         using var temp = new TempFolder();
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
-        vault.Create(RecoveryKey.Generate());
-        using var session = vault.OpenWithWindowsKey();
+        using var session = MemoryDatabase.Open();
         session.AddAccount(new Account { Iban = "Trade Republic", Currency = "EUR", Bank = Bank.TradeRepublic });
         var window = new MainWindow(session, vault, Language.Dutch, _ => { });
         window.Show();
@@ -215,8 +211,7 @@ public sealed class ImportHouseholdScreenTests
     {
         using var temp = new TempFolder();
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
-        vault.Create(RecoveryKey.Generate());
-        using var session = vault.OpenWithWindowsKey();
+        using var session = MemoryDatabase.Open();
         var path = temp.PathTo("rabobank.csv");
         File.Copy(TestFiles.PathOf("rabobank.csv"), path);
         new BankImporter().ImportFile(session, path, new Dictionary<AccountKey, NewAccountChoice>());

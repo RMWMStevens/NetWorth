@@ -139,8 +139,7 @@ public class MainWindowTests
         // drawn in the theme's disabled colour, which WCAG exempts.
         using var temp = new TempFolder();
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
-        vault.Create(RecoveryKey.Generate());
-        using var session = vault.OpenWithWindowsKey();
+        using var session = MemoryDatabase.Open();
         var window = new MainWindow(session, vault, Language.English, _ => { });
         window.Show();
         Dispatcher.UIThread.RunJobs();
@@ -172,14 +171,13 @@ public class MainWindowTests
     {
         using var temp = new TempFolder();
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
-        vault.Create(RecoveryKey.Generate());
-        var session = vault.OpenWithWindowsKey();
+        var session = MemoryDatabase.Open();
         var csv = temp.PathTo("rabobank.csv");
         File.Copy(TestFiles.PathOf("rabobank.csv"), csv);
         new BankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
 
         // The database opens, but every read of the accounts fails, like a damaged data page.
-        var opened = DamagedDatabase.ReopenWithTableDamaged(vault, session, temp.PathTo("data/networth.db"), "Accounts");
+        var opened = MemoryDatabase.DamageTable(session, "Accounts");
         var window = new MainWindow(opened, vault, Language.English, _ => { });
         try
         {
@@ -202,7 +200,7 @@ public class MainWindowTests
     public void Closed_WithASession_DisposesItSoTheDatabaseFileIsFree()
     {
         using var temp = new TempFolder();
-        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        var vault = FileVault.At(temp.PathTo("data"), new FakeKeyProtector());
         vault.Create(RecoveryKey.Generate());
         var session = vault.OpenWithWindowsKey();
         var window = new MainWindow(session, vault, Language.English, _ => { });
@@ -220,7 +218,7 @@ public class MainWindowTests
     public void Restore_OverAnOpenWindow_ShowsTheRestoredAccountsAndClearsTheImportPick()
     {
         using var temp = new TempFolder();
-        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        var vault = FileVault.At(temp.PathTo("data"), new FakeKeyProtector());
         var recoveryKey = RecoveryKey.Generate();
         vault.Create(recoveryKey);
         var session = vault.OpenWithWindowsKey();
@@ -341,8 +339,7 @@ public class MainWindowTests
     {
         using var temp = new TempFolder();
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
-        vault.Create(RecoveryKey.Generate());
-        using var session = vault.OpenWithWindowsKey();
+        using var session = MemoryDatabase.Open();
         var csv = temp.PathTo("rabobank.csv");
         File.Copy(TestFiles.PathOf("rabobank.csv"), csv);
         new BankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
@@ -373,8 +370,7 @@ public class MainWindowTests
     {
         using var temp = new TempFolder();
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
-        vault.Create(RecoveryKey.Generate());
-        using var session = vault.OpenWithWindowsKey();
+        using var session = MemoryDatabase.Open();
         // The shop rows name only the payment service, so a rule for them keys on the description.
         var csv = temp.PathTo("rabobank-service-payee.csv");
         var lines = File.ReadAllLines(TestFiles.PathOf("rabobank-two-accounts.csv"));
@@ -434,8 +430,7 @@ public class MainWindowTests
     {
         using var temp = new TempFolder();
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
-        vault.Create(RecoveryKey.Generate());
-        using var session = vault.OpenWithWindowsKey();
+        using var session = MemoryDatabase.Open();
         var csv = temp.PathTo("rabobank.csv");
         File.Copy(TestFiles.PathOf("rabobank.csv"), csv);
         new BankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
@@ -475,8 +470,7 @@ public class MainWindowTests
     {
         using var temp = new TempFolder();
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
-        vault.Create(RecoveryKey.Generate());
-        using var session = vault.OpenWithWindowsKey();
+        using var session = MemoryDatabase.Open();
         var csv = temp.PathTo("rabobank.csv");
         File.Copy(TestFiles.PathOf("rabobank.csv"), csv);
         new BankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
@@ -517,8 +511,7 @@ public class MainWindowTests
     {
         using var temp = new TempFolder();
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
-        vault.Create(RecoveryKey.Generate());
-        using var session = vault.OpenWithWindowsKey();
+        using var session = MemoryDatabase.Open();
         var csv = temp.PathTo("rabobank.csv");
         File.Copy(TestFiles.PathOf("rabobank.csv"), csv);
         new BankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
@@ -560,8 +553,7 @@ public class MainWindowTests
     {
         using var temp = new TempFolder();
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
-        vault.Create(RecoveryKey.Generate());
-        using var session = vault.OpenWithWindowsKey();
+        using var session = MemoryDatabase.Open();
         // 30 rows, so the list scrolls. The oldest row carries an amount far wider than the rest,
         // and it sits at the bottom of the list, off screen until the list scrolls to it.
         var lines = File.ReadAllLines(TestFiles.PathOf("rabobank.csv"));
@@ -639,8 +631,7 @@ public class MainWindowTests
     {
         using var temp = new TempFolder();
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
-        vault.Create(RecoveryKey.Generate());
-        using var session = vault.OpenWithWindowsKey();
+        using var session = MemoryDatabase.Open();
         var csv = temp.PathTo("rabobank.csv");
         File.Copy(TestFiles.PathOf("rabobank.csv"), csv);
         new BankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
@@ -674,8 +665,7 @@ public class MainWindowTests
     {
         using var temp = new TempFolder();
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
-        vault.Create(RecoveryKey.Generate());
-        using var session = vault.OpenWithWindowsKey();
+        using var session = MemoryDatabase.Open();
         // 30 rows, so the list must scroll at these heights. The Volgnr makes each row its own key.
         var lines = File.ReadAllLines(TestFiles.PathOf("rabobank.csv"));
         var rows = new List<string> { lines[0] };
@@ -756,8 +746,7 @@ public class MainWindowTests
     {
         using var temp = new TempFolder();
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
-        vault.Create(RecoveryKey.Generate());
-        using var session = vault.OpenWithWindowsKey();
+        using var session = MemoryDatabase.Open();
         var csv = temp.PathTo("rabobank.csv");
         File.Copy(TestFiles.PathOf("rabobank.csv"), csv);
         new BankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
@@ -803,8 +792,7 @@ public class MainWindowTests
     {
         using var temp = new TempFolder();
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
-        vault.Create(RecoveryKey.Generate());
-        using var session = vault.OpenWithWindowsKey();
+        using var session = MemoryDatabase.Open();
         var csv = temp.PathTo("rabobank.csv");
         File.Copy(TestFiles.PathOf("rabobank.csv"), csv);
         new BankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());

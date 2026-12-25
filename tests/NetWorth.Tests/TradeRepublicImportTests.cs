@@ -20,9 +20,7 @@ public sealed class TradeRepublicImportTests : IDisposable
 
     public TradeRepublicImportTests()
     {
-        var vault = new Vault(_temp.PathTo("data"), new FakeKeyProtector());
-        vault.Create(RecoveryKey.Generate());
-        _session = vault.OpenWithWindowsKey();
+        _session = MemoryDatabase.Open();
     }
 
     public void Dispose()

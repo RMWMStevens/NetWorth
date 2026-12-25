@@ -24,20 +24,7 @@ public sealed class OwnTransfersTests : IDisposable
         _temp.Dispose();
     }
 
-    private VaultSession Session
-    {
-        get
-        {
-            if (_session is null)
-            {
-                var vault = new Vault(_temp.PathTo("data"), _protector);
-                vault.Create(RecoveryKey.Generate());
-                _session = vault.OpenWithWindowsKey();
-            }
-
-            return _session;
-        }
-    }
+    private VaultSession Session => _session ??= MemoryDatabase.Open();
 
     private string Import(AccountLevel level = AccountLevel.Everything)
     {
@@ -307,7 +294,7 @@ public sealed class OwnTransfersTests : IDisposable
     }
 
     [Fact]
-    public void OpenWithWindowsKey_DatabaseOfTheVersionBefore_HasAnEmptyListAndItsData()
+    public void Apply_OnADatabaseOfTheVersionBefore_HasAnEmptyListAndItsData()
     {
         var path = Import();
         using (var command = Session.Connection.CreateCommand())
@@ -318,8 +305,8 @@ public sealed class OwnTransfersTests : IDisposable
             command.ExecuteNonQuery();
         }
 
-        _session!.Dispose();
-        _session = new Vault(_temp.PathTo("data"), _protector).OpenWithWindowsKey();
+        // What opening a database runs: the scripts that have not run yet.
+        Schema.Apply(Session.Connection);
 
         Assert.Empty(Session.ListOwnIbans());
         Assert.Equal(2, Session.ListAccounts().Count);
@@ -334,8 +321,7 @@ public sealed class OwnTransfersTests : IDisposable
     {
         Import();
         Session.AddOwnIban(new OwnIban(Listed, ""));
-        var vault = new Vault(_temp.PathTo("data"), _protector);
-        _session = DamagedDatabase.ReopenWithTableDamaged(vault, Session, _temp.PathTo("data/networth.db"), table);
+        _session = MemoryDatabase.DamageTable(Session, table);
 
         var model = Household();
 
@@ -369,7 +355,7 @@ public sealed class OwnTransfersTests : IDisposable
     [Fact]
     public void Restore_ABackupWithOwnIbans_HoldsTheList()
     {
-        var vault = new Vault(_temp.PathTo("data"), _protector);
+        var vault = FileVault.At(_temp.PathTo("data"), _protector);
         var recoveryKey = RecoveryKey.Generate();
         vault.Create(recoveryKey);
         using (var session = vault.OpenWithWindowsKey())
@@ -378,7 +364,7 @@ public sealed class OwnTransfersTests : IDisposable
         }
 
         var backup = vault.Backup(_temp.PathTo("backups"));
-        var restored = new Vault(_temp.PathTo("restored"), _protector);
+        var restored = FileVault.At(_temp.PathTo("restored"), _protector);
         restored.Restore(backup, recoveryKey);
 
         using var after = restored.OpenWithWindowsKey();
