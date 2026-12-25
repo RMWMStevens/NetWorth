@@ -330,8 +330,8 @@ public sealed record Texts(
     string ShowAmounts,
     string CategoryToShow,
     string Part,
-    string AccountsStopAt,
-    string AccountsStopDetail)
+    string AccountStopsAt,
+    string AccountStopsDetail)
 {
     private static readonly Texts English = new(
         Overview: "Overview",
@@ -657,8 +657,8 @@ public sealed record Texts(
         ShowAmounts: "Show amounts",
         CategoryToShow: "Category to show",
         Part: "Part",
-        AccountsStopAt: "{0}'s accounts stop at {1}",
-        AccountsStopDetail: "Import {0} to complete the household.");
+        AccountStopsAt: "{0} stops at {1}",
+        AccountStopsDetail: "Import its file from {0} on.");
 
     private static readonly Texts Dutch = new(
         Overview: "Overzicht",
@@ -984,8 +984,8 @@ public sealed record Texts(
         ShowAmounts: "Bedragen tonen",
         CategoryToShow: "Categorie om te tonen",
         Part: "Aandeel",
-        AccountsStopAt: "Rekeningen van {0} lopen tot {1}",
-        AccountsStopDetail: "Importeer {0} om het huishouden compleet te maken.");
+        AccountStopsAt: "{0} loopt tot {1}",
+        AccountStopsDetail: "Importeer het bestand ervan vanaf {0}.");
 
     public static Texts For(Language language) => language == Lib.Language.Dutch ? Dutch : English;
 

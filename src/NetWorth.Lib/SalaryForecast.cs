@@ -15,9 +15,11 @@ namespace NetWorth.Lib;
 /// </summary>
 public sealed record SalaryForecast(ForecastStatus Status)
 {
-    // An account whose payments stop more than this before the newest one is left out: its balance is
-    // old.
-    private const int StaleDays = 14;
+    /// <summary>
+    /// An account whose data stops more than this many days before the newest one is left out of the
+    /// forecast, and shows its date amber on the Overview with a line to look at.
+    /// </summary>
+    public const int StaleDays = 14;
 
     // A cost this many days late is still to come, and a file this far behind the newest one is as
     // new as it.

@@ -444,4 +444,88 @@ public sealed class OverviewViewModelTests : IDisposable
 
         Assert.Equal(before, model.NetWorthText);
     }
+
+    [Fact]
+    public void Refresh_WithEveryKindOfAccount_BuildsBandsThatAddUpToTheSeries()
+    {
+        var savings = Session.AddAccount(1);
+        savings.Kind = AccountKind.Savings;
+        Session.UpdateAccount(savings);
+        var current = Session.AddAccount(2);
+        // A Trade Republic account has no IBAN of its own: its name is its key, as the importer makes it.
+        var trade = new Account { Iban = "Trade Republic", Currency = "EUR", Owner = AccountOwner.Me, Level = AccountLevel.Everything, Bank = Bank.TradeRepublic };
+        Session.AddAccount(trade);
+        Session.Pay(savings, new DateOnly(2026, 11, 25), 100_000, Category.Income);
+        Session.Pay(current, new DateOnly(2026, 11, 25), 50_000, Category.Income);
+        Session.Pay(trade, new DateOnly(2026, 11, 25), 20_000, Category.Income);
+        Session.SetHandValue(new HandValue(HandValueKind.House, AccountOwner.Me, new DateOnly(2026, 1, 1), 3_000_000));
+        Session.SetHandValue(new HandValue(HandValueKind.Mortgage, AccountOwner.Me, new DateOnly(2026, 1, 1), 1_000_000));
+
+        var (model, _) = NewModel(new DateTimeOffset(2026, 12, 24, 12, 0, 0, TimeSpan.Zero));
+
+        // Bottom to top: house, savings, current, investments; a Trade Republic account is investments.
+        Assert.Equal(
+            new[] { _texts.ValueHouse, _texts.KindSavings, _texts.KindCurrent, _texts.KindInvestments },
+            model.Bands.Select(band => band.Name).ToArray());
+        Assert.Equal(new[] { "Warn", "Good", "Accent", "Violet" }, model.Bands.Select(band => band.ColorKey).ToArray());
+        // The house and its mortgage share one band.
+        Assert.Equal(AmountText.Euros(2_000_000), model.Bands[0].Amount);
+        // Every month the bands add up to the total of the series.
+        foreach (var month in model.Series)
+        {
+            var sum = model.Bands.Sum(band => band.Points.Single(point => point.Month == month.Month).BalanceCents);
+            Assert.Equal(month.BalanceCents, sum);
+        }
+    }
+
+    [Fact]
+    public void Refresh_WithAccountsBehindTheNewest_MarksThemAmberFrom15Days()
+    {
+        var fresh = Session.AddAccount(1);
+        var twoWeeks = Session.AddAccount(2);
+        var behind = Session.AddAccount(3);
+        Session.Pay(fresh, new DateOnly(2026, 12, 20), 1000, Category.Income);
+        Session.Pay(twoWeeks, new DateOnly(2026, 12, 6), 1000, Category.Income);
+        Session.Pay(behind, new DateOnly(2026, 12, 5), 1000, Category.Income);
+
+        var (model, _) = NewModel(new DateTimeOffset(2026, 12, 24, 12, 0, 0, TimeSpan.Zero));
+
+        // 14 days behind is still fresh; 15 days shows the date amber.
+        Assert.False(model.Accounts.Single(row => row.Name == fresh.DisplayName()).IsBehind);
+        Assert.False(model.Accounts.Single(row => row.Name == twoWeeks.DisplayName()).IsBehind);
+        var late = model.Accounts.Single(row => row.Name == behind.DisplayName());
+        Assert.True(late.IsBehind);
+        Assert.Equal("5 Dec", late.DataUpTo);
+    }
+
+    [Fact]
+    public void Refresh_WithAStopInMidMonth_AsksToImportFromThatMonthOn()
+    {
+        var newest = Session.AddAccount(1);
+        var stopped = Session.AddAccount(2);
+        Session.Pay(newest, new DateOnly(2026, 12, 20), 1000, Category.Income);
+        Session.Pay(stopped, new DateOnly(2026, 11, 25), 1000, Category.Income);
+
+        var (model, _) = NewModel(new DateTimeOffset(2026, 12, 24, 12, 0, 0, TimeSpan.Zero));
+
+        // The days after 25 November are already missing, so the line names November, not December.
+        var notice = Assert.Single(model.Notices);
+        Assert.Equal(string.Format(_texts.AccountStopsAt, stopped.DisplayName(), "25 Nov"), notice.Title);
+        Assert.Equal(string.Format(_texts.AccountStopsDetail, "November"), notice.Detail);
+    }
+
+    [Fact]
+    public void Refresh_WithAStopOnTheLastDayOfAMonth_AsksToImportFromTheNextMonthOn()
+    {
+        var newest = Session.AddAccount(1);
+        var stopped = Session.AddAccount(2);
+        Session.Pay(newest, new DateOnly(2026, 12, 20), 1000, Category.Income);
+        Session.Pay(stopped, new DateOnly(2026, 11, 30), 1000, Category.Income);
+
+        var (model, _) = NewModel(new DateTimeOffset(2026, 12, 24, 12, 0, 0, TimeSpan.Zero));
+
+        var notice = Assert.Single(model.Notices);
+        Assert.Equal(string.Format(_texts.AccountStopsAt, stopped.DisplayName(), "30 Nov"), notice.Title);
+        Assert.Equal(string.Format(_texts.AccountStopsDetail, "December"), notice.Detail);
+    }
 }

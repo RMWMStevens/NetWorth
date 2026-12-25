@@ -260,7 +260,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         // The accounts and typed values grouped by what they are for, for the bands of the chart.
         var groups = new Dictionary<NetWorthGroup, List<AccountSeries>>();
         var rowData = new List<(string Name, string OwnerName, DateOnly? UpTo, string Balance)>();
-        var accountDates = new List<(AccountOwner Owner, DateOnly UpTo)>();
+        var accountDates = new List<(string Name, DateOnly UpTo)>();
         foreach (var account in accounts)
         {
             var share = _filters.ShareOf(account);
@@ -287,7 +287,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
 
             if (dataUpTo is { } dated)
             {
-                accountDates.Add((account.Owner, dated));
+                accountDates.Add((account.DisplayName(), dated));
             }
 
             var balance = carried.Count > 0
@@ -296,9 +296,10 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
             rowData.Add((account.DisplayName(), account.Owner.NameIn(Texts), dataUpTo, balance));
         }
 
-        // An account whose data stops more than 14 days before the newest one shows its date amber,
-        // and its owner gets a line to look at.
+        // An account whose data stops more than StaleDays before the newest one shows its date amber,
+        // and gets a line to look at. The rule is the forecast's own, so the two cannot drift apart.
         var newest = accountDates.Count == 0 ? (DateOnly?)null : accountDates.Max(dated => dated.UpTo);
+        bool Behind(DateOnly? upTo) => upTo is { } date && newest is { } fresh && date < fresh.AddDays(-SalaryForecast.StaleDays);
         foreach (var (name, ownerName, upTo, balance) in rowData)
         {
             rows.Add(new OverviewAccountRow(
@@ -306,10 +307,10 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
                 ownerName,
                 upTo is { } last ? DisplayText.Date(last, today) : "-",
                 balance,
-                IsBehind: upTo is { } date && newest is { } fresh && date < fresh.AddDays(-14)));
+                IsBehind: Behind(upTo)));
         }
 
-        _accountsStop = BuildAccountsStop(accountDates, newest, today);
+        _accountsStop = BuildAccountsStop(accountDates.Where(dated => Behind(dated.UpTo)).ToList(), today);
 
         // Values typed by hand belong to no account, so a picked account leaves them out. A pension
         // is an amount per year and never counts.
@@ -436,26 +437,12 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         return bands;
     }
 
-    // One line to look at per owner whose accounts stop behind the newest, with the month to import.
-    private List<NoticeRow> BuildAccountsStop(List<(AccountOwner Owner, DateOnly UpTo)> accountDates, DateOnly? newest, DateOnly today)
-    {
-        var notices = new List<NoticeRow>();
-        if (newest is not { } fresh)
-        {
-            return notices;
-        }
-
-        foreach (var owner in accountDates.Where(dated => dated.UpTo < fresh.AddDays(-14)).GroupBy(dated => dated.Owner))
-        {
-            var stop = owner.Min(dated => dated.UpTo);
-            var nextMonth = BalanceSeries.DateOf(BalanceSeries.NextMonth(BalanceSeries.MonthOf(stop)));
-            notices.Add(new NoticeRow(
-                string.Format(Texts.AccountsStopAt, owner.Key.NameIn(Texts), DisplayText.Date(stop, today)),
-                string.Format(Texts.AccountsStopDetail, nextMonth.ToString("MMMM", CultureInfo.CurrentCulture))));
-        }
-
-        return notices;
-    }
+    // One line to look at per account whose data stops behind the newest. The month to import from
+    // is the month of the day after its stop: that day is already missing, and later months are too.
+    private List<NoticeRow> BuildAccountsStop(List<(string Name, DateOnly UpTo)> behind, DateOnly today) =>
+        behind.Select(dated => new NoticeRow(
+            string.Format(Texts.AccountStopsAt, dated.Name, DisplayText.Date(dated.UpTo, today)),
+            string.Format(Texts.AccountStopsDetail, dated.UpTo.AddDays(1).ToString("MMMM", CultureInfo.CurrentCulture)))).ToList();
 
     // The strip numbers, the income and spending months and the spending per category.
     private void BuildFlows()
