@@ -5,7 +5,7 @@ using NetWorth.Lib;
 
 namespace NetWorth.Tests;
 
-/// <summary>The Overview screen logic: the net worth, the month series and the accounts, under the filters.</summary>
+/// <summary>The Overview screen logic: the net worth, the month table and the accounts, under the filters.</summary>
 public sealed class OverviewViewModelTests : IDisposable
 {
     private readonly TempFolder _temp = new();
@@ -131,16 +131,9 @@ public sealed class OverviewViewModelTests : IDisposable
         // The data starts in January 2026, so there is nothing to compare with 12 months back.
         Assert.Equal("-", model.In12MonthsText);
         Assert.Equal(
-            new List<MonthBalance>
-            {
-                new("2026-01", 82575),
-                new("2026-02", 82575),
-                new("2026-03", 82575),
-            },
-            model.Series);
-        Assert.Equal(3, model.Months.Count);
-        Assert.Equal("January 2026", model.Months[0].Month);
-        Assert.Equal(AmountText.Euros(82575), model.Months[0].Total);
+            new[] { "January 2026", "February 2026", "March 2026" },
+            model.Months.Select(row => row.Month).ToArray());
+        Assert.All(model.Months, row => Assert.Equal(AmountText.Euros(82575), row.Total));
 
         var row = Assert.Single(model.Accounts);
         Assert.Equal("Rabobank ··0001", row.Name);
@@ -171,9 +164,11 @@ public sealed class OverviewViewModelTests : IDisposable
 
         Assert.Equal(AmountText.Euros(92575), model.NetWorthText);
         Assert.Equal(AmountText.SignedEuros(10000), model.In12MonthsText);
-        Assert.Equal(13, model.Series.Count);
-        Assert.Equal(new MonthBalance("2026-01", 82575), model.Series[0]);
-        Assert.Equal(new MonthBalance("2027-01", 92575), model.Series[^1]);
+        Assert.Equal(13, model.Months.Count);
+        Assert.Equal("January 2026", model.Months[0].Month);
+        Assert.Equal(AmountText.Euros(82575), model.Months[0].Total);
+        Assert.Equal("January 2027", model.Months[^1].Month);
+        Assert.Equal(AmountText.Euros(92575), model.Months[^1].Total);
         // The clock is in 2027, so the year is written.
         Assert.Equal("2 Feb 2026", Assert.Single(model.Accounts).DataUpTo);
     }
@@ -190,7 +185,7 @@ public sealed class OverviewViewModelTests : IDisposable
         filters.PeriodIndex = periodIndex;
 
         Assert.Equal(AmountText.SignedEuros(10000), model.In12MonthsText);
-        Assert.Equal(chartMonths, model.Series.Count);
+        Assert.Equal(chartMonths, model.Months.Count);
     }
 
     [Fact]
@@ -235,17 +230,18 @@ public sealed class OverviewViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Refresh_WithAShorterPeriod_ShortensTheSeries()
+    public void Refresh_WithAShorterPeriod_ShortensTheMonthTable()
     {
         ImportRabobank();
         var (model, filters) = NewModel(new DateTimeOffset(2026, 7, 15, 12, 0, 0, TimeSpan.Zero));
-        Assert.Equal(7, model.Series.Count);
+        Assert.Equal(7, model.Months.Count);
 
         filters.PeriodIndex = 1;
 
-        Assert.Equal(6, model.Series.Count);
-        Assert.Equal(new MonthBalance("2026-02", 82575), model.Series[0]);
-        Assert.Equal(new MonthBalance("2026-07", 82575), model.Series[^1]);
+        Assert.Equal(6, model.Months.Count);
+        Assert.Equal("February 2026", model.Months[0].Month);
+        Assert.Equal(AmountText.Euros(82575), model.Months[0].Total);
+        Assert.Equal("July 2026", model.Months[^1].Month);
     }
 
     [Fact]
@@ -271,13 +267,11 @@ public sealed class OverviewViewModelTests : IDisposable
 
         Assert.Equal(AmountText.Euros(92575), model.NetWorthText);
         Assert.Equal(
-            new List<MonthBalance>
-            {
-                new("2026-01", 82575),
-                new("2026-02", 92575),
-                new("2026-03", 92575),
-            },
-            model.Series);
+            new[] { "January 2026", "February 2026", "March 2026" },
+            model.Months.Select(row => row.Month).ToArray());
+        Assert.Equal(
+            new[] { AmountText.Euros(82575), AmountText.Euros(92575), AmountText.Euros(92575) },
+            model.Months.Select(row => row.Total).ToArray());
         Assert.Equal("2 Feb", Assert.Single(model.Accounts).DataUpTo);
     }
 
@@ -294,7 +288,7 @@ public sealed class OverviewViewModelTests : IDisposable
         Assert.False(model.HasAccounts);
         Assert.False(model.HasNoAccounts);
         Assert.Equal("-", model.NetWorthText);
-        Assert.Empty(model.Series);
+        Assert.Empty(model.Months);
         Assert.Empty(model.Accounts);
     }
 
@@ -306,7 +300,7 @@ public sealed class OverviewViewModelTests : IDisposable
         Assert.False(model.HasAccounts);
         Assert.True(model.HasNoAccounts);
         Assert.Equal("-", model.NetWorthText);
-        Assert.Empty(model.Series);
+        Assert.Empty(model.Months);
         Assert.Empty(model.Accounts);
     }
 
@@ -459,7 +453,7 @@ public sealed class OverviewViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Refresh_WithEveryKindOfAccount_BuildsBandsThatAddUpToTheSeries()
+    public void Refresh_WithEveryKindOfAccount_BuildsBandsThatAddUpToTheMonthTable()
     {
         var savings = Session.AddAccount(1);
         savings.Kind = AccountKind.Savings;
@@ -483,15 +477,8 @@ public sealed class OverviewViewModelTests : IDisposable
         Assert.Equal(new[] { "Warn", "Good", "Accent", "Violet" }, model.Bands.Select(band => band.ColorKey).ToArray());
         // The house and its mortgage share one band.
         Assert.Equal(AmountText.Euros(2_000_000), model.Bands[0].Amount);
-        // Every month the bands add up to the total of the series.
-        foreach (var month in model.Series)
-        {
-            var sum = model.Bands.Sum(band => band.Points.Single(point => point.Month == month.Month).BalanceCents);
-            Assert.Equal(month.BalanceCents, sum);
-        }
-
         // The month table holds one column per band, headed by the band's name, with the band's
-        // amount of that month; the total column matches the series.
+        // amount of that month; every month the bands add up to the total column.
         Assert.Equal(model.Bands.Select(band => band.Name).ToArray(), model.BandHeaders.ToArray());
         for (var index = 0; index < model.Months.Count; index++)
         {
@@ -500,7 +487,8 @@ public sealed class OverviewViewModelTests : IDisposable
                 Assert.Equal(AmountText.Euros(model.Bands[band].Points[index].BalanceCents), model.Months[index].BandAmounts[band]);
             }
 
-            Assert.Equal(AmountText.Euros(model.Series[index].BalanceCents), model.Months[index].Total);
+            var sum = model.Bands.Sum(band => band.Points[index].BalanceCents);
+            Assert.Equal(AmountText.Euros(sum), model.Months[index].Total);
         }
     }
 

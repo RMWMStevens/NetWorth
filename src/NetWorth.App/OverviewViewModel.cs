@@ -82,8 +82,6 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
 
     public string In12MonthsText { get; private set; } = "-";
 
-    public IReadOnlyList<MonthBalance> Series { get; private set; } = [];
-
     /// <summary>The stacked bands of the chart: house, savings, current, investments, bottom to top.</summary>
     public IReadOnlyList<NetWorthBand> Bands { get; private set; } = [];
 
@@ -216,7 +214,6 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
             HasAccounts = false;
             NetWorthText = "-";
             In12MonthsText = "-";
-            Series = [];
             Bands = [];
             BandHeaders = EmptyBandHeaders();
             Months = [];
@@ -237,7 +234,6 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         Changed(nameof(HasNoAccounts));
         Changed(nameof(NetWorthText));
         Changed(nameof(In12MonthsText));
-        Changed(nameof(Series));
         Changed(nameof(Bands));
         Changed(nameof(BandHeaders));
         Changed(nameof(Months));
@@ -373,7 +369,6 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         In12MonthsText = now is null || before is null ? "-" : AmountText.SignedEuros(now.BalanceCents - before.BalanceCents);
 
         var chart = totals.Where(row => string.CompareOrdinal(row.Month, chartFirst) >= 0).ToList();
-        Series = chart;
         Bands = BuildBands(groups, chart, firstMonth, currentMonth);
         BandHeaders = Enumerable.Range(0, BandColumns).Select(index => index < Bands.Count ? Bands[index].Name : "").ToList();
         Months = chart.Select((row, index) => new OverviewMonthRow(
