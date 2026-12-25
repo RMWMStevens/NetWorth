@@ -28,8 +28,8 @@ public sealed class ImportViewModel : INotifyPropertyChanged
     private List<FileImportReport>? _lastReports;
     private string? _dataCovers;
     private DateTimeOffset? _reportTime;
-    // Set when a known account at Amounts and categories holds rows of the pick: importing the file
-    // again recomputes their saved category, so Import stays on.
+    // Set when a known account at Amounts and categories holds rows of the pick whose type does not
+    // settle the category: importing the file again recomputes their saved category, so Import stays on.
     private bool _recategorizes;
     // Trade Republic previews that share a payment ask the owner once; the groups hold them.
     private List<HashSet<AccountPreview>> _linked = [];
