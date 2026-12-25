@@ -276,8 +276,20 @@
                          Text="{Binding Texts.NoSpending}"
                          IsVisible="{Binding HasNoSpending}" />
               <StackPanel Grid.IsSharedSizeScope="True">
+                <!-- The same four columns as the Spending screen: name, bar, month, difference. -->
                 <Border Classes="row">
-                  <TextBlock Classes="cell head" Text="{Binding Texts.CategoryBarHeader}" TextWrapping="Wrap" />
+                  <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="SpendingName" />
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="SpendingMonth" />
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="SpendingDifference" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Classes="cell head" Text="{Binding Texts.Category}" />
+                    <TextBlock Grid.Column="1" Classes="cell head" Text="{Binding Texts.CategoryBarHeader}" />
+                    <TextBlock Grid.Column="2" Classes="cell head" Text="{Binding MonthHeader}" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="3" Classes="cell head" Text="{Binding Texts.AgainstAverage}" HorizontalAlignment="Right" />
+                  </Grid>
                 </Border>
                 <ItemsControl ItemsSource="{Binding SpendingRows}" AutomationProperties.Name="{Binding SpendingTitle}">
                   <ItemsControl.ItemTemplate>

@@ -162,6 +162,9 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
 
     public string SpendingTitle { get; private set; } = "";
 
+    /// <summary>The month of the spending list, as the heading of its amount column.</summary>
+    public string MonthHeader { get; private set; } = "";
+
     /// <summary>The spending of the last full month per category, under the category filter.</summary>
     public IReadOnlyList<CategorySpendingRow> SpendingRows { get; private set; } = [];
 
@@ -461,6 +464,8 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
     private void BuildFlows()
     {
         var month = SpendingPanels.LastFullMonth(_clock);
+        // The heading of the amount column is the month alone; the title above the list has the year.
+        MonthHeader = BalanceSeries.DateOf(month).ToString("MMMM", CultureInfo.CurrentCulture);
         LeftOverLabel = string.Format(Texts.LeftOverIn, SpendingPanels.MonthName(month));
         var flows = _flows;
         DataUpToNote = flows is null ? null : SpendingPanels.PaymentsUpToNote(Texts, flows, month, _clock);
@@ -575,6 +580,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         Changed(nameof(FlowBars));
         Changed(nameof(FlowRows));
         Changed(nameof(SpendingTitle));
+        Changed(nameof(MonthHeader));
         Changed(nameof(SpendingRows));
         Changed(nameof(HasNoSpending));
         Changed(nameof(BalancesOnlyNote));

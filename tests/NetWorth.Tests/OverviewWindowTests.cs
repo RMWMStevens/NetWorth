@@ -195,7 +195,7 @@ public class OverviewWindowTests
             var overview = Find<OverviewView>(window, "OverviewView");
             var bars = Find<Border>(overview, "SpendingPanel").GetVisualDescendants().OfType<ShareBar>().ToList();
             Assert.NotEmpty(bars);
-            Assert.All(bars, bar => Assert.True(bar.Bounds.Width >= 40, $"a spending bar is only {bar.Bounds.Width:0} px wide at 1360"));
+            Assert.All(bars, bar => Assert.True(bar.Bounds.Width >= 60, $"a spending bar is only {bar.Bounds.Width:0} px wide at 1360"));
         }
         finally
         {
