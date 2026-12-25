@@ -286,7 +286,7 @@
                       <ColumnDefinition Width="Auto" SharedSizeGroup="SpendingDifference" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Classes="cell head" Text="{Binding Texts.Category}" />
-                    <TextBlock Grid.Column="1" Classes="cell head" Text="{Binding Texts.CategoryBarHeader}" />
+                    <TextBlock Grid.Column="1" Classes="cell head" Text="{Binding Texts.CategoryBarHeader}" TextWrapping="Wrap" />
                     <TextBlock Grid.Column="2" Classes="cell head" Text="{Binding MonthHeader}" HorizontalAlignment="Right" />
                     <TextBlock Grid.Column="3" Classes="cell head" Text="{Binding Texts.AgainstAverage}" HorizontalAlignment="Right" />
                   </Grid>

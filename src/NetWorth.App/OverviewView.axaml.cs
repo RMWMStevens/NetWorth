@@ -79,9 +79,13 @@ public partial class OverviewView : UserControl
         var stacked = width < StackBelowWidth;
         var panels = new[] { AccountsPanel, SpendingPanel, NoticesPanel };
         var visible = panels.Where(panel => panel.IsVisible).ToList();
-        // The spending list takes a larger share of the width, so its bars stay wide enough to read.
+        // The spending list takes the largest share, so its bars stay wide enough to read, and the
+        // accounts a larger one, so their names fit; the notices wrap.
         ListsRow.ColumnDefinitions = new ColumnDefinitions(
-            stacked ? "*" : string.Join(',', visible.Select(panel => ReferenceEquals(panel, SpendingPanel) ? "1.8*" : "*")));
+            stacked ? "*" : string.Join(',', visible.Select(panel =>
+                ReferenceEquals(panel, SpendingPanel) ? "1.8*"
+                : ReferenceEquals(panel, AccountsPanel) ? "1.4*"
+                : "0.8*")));
         ListsRow.RowDefinitions = new RowDefinitions(
             stacked ? string.Join(',', Enumerable.Repeat("Auto", visible.Count)) : "Auto");
         Place(stacked, panels, visible);
