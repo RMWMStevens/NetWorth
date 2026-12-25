@@ -26,7 +26,7 @@
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" SharedSizeGroup="TransactionDate" />
                 <ColumnDefinition Width="4*" />
-                <ColumnDefinition Width="3.5*" />
+                <ColumnDefinition Width="Auto" SharedSizeGroup="TransactionAccount" />
                 <ColumnDefinition Width="Auto" SharedSizeGroup="TransactionCategory" />
                 <ColumnDefinition Width="3*" />
                 <ColumnDefinition Width="Auto" SharedSizeGroup="TransactionAmount" />
@@ -65,19 +65,22 @@
             </ListBox.Styles>
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="local:TransactionRow">
+                <!-- The account column sizes to its content like the date, category and amount
+                     columns, so a default name is never cut; the cap lets a long typed name trim
+                     instead of squeezing payee and why. -->
                 <Border Classes="row">
                   <Grid ColumnSpacing="12">
                     <Grid.ColumnDefinitions>
                       <ColumnDefinition Width="Auto" SharedSizeGroup="TransactionDate" />
                       <ColumnDefinition Width="4*" />
-                      <ColumnDefinition Width="3.5*" />
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="TransactionAccount" />
                       <ColumnDefinition Width="Auto" SharedSizeGroup="TransactionCategory" />
                       <ColumnDefinition Width="3*" />
                       <ColumnDefinition Width="Auto" SharedSizeGroup="TransactionAmount" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Classes="cell" Text="{Binding Date}" />
                     <TextBlock Grid.Column="1" Classes="cell" Text="{Binding Payee}" />
-                    <TextBlock Grid.Column="2" Classes="cell" Text="{Binding Account}" />
+                    <TextBlock Grid.Column="2" Classes="cell" Text="{Binding Account}" MaxWidth="200" />
                     <TextBlock Grid.Column="3" Classes="cell" Text="{Binding Category}" />
                     <TextBlock Grid.Column="4" Classes="cell" Classes.suggestion="{Binding IsSuggestion}" Text="{Binding Why}" />
                     <TextBlock Grid.Column="5" Classes="cell" Text="{Binding Amount}" HorizontalAlignment="Right" />

@@ -106,6 +106,47 @@ public sealed class LookTests
         }
     }
 
+    // At the width the app opens at, the account column shows a default name in full: its last
+    // digits are what tells unnamed accounts apart.
+    [AvaloniaTheory]
+    [InlineData(Language.English)]
+    [InlineData(Language.Dutch)]
+    public void Transactions_At1360_DefaultAccountNamesAreNotCut(Language language)
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        using var session = MemoryDatabase.Open();
+        Fill(session);
+        var window = new MainWindow(session, vault, language, _ => { });
+        try
+        {
+            window.Show();
+            window.Width = 1360;
+            window.Height = 850;
+            var main = (MainViewModel)window.DataContext!;
+            main.Selected = main.Screens.Single(item => item.Screen == Screen.Transactions);
+            Dispatcher.UIThread.RunJobs();
+            var view = window.FindControl<Control>("TransactionsView")!;
+            var rows = view.GetVisualDescendants().OfType<Border>()
+                .Where(border => border.Classes.Contains("row") && border.IsEffectivelyVisible
+                    && border.GetVisualAncestors().OfType<ListBox>().Any(list => list.Name == "PaymentList"))
+                .ToList();
+            Assert.True(rows.Count > 0, "no rows in the payment list");
+            foreach (var row in rows)
+            {
+                var account = row.GetVisualDescendants().OfType<TextBlock>().First(block => Grid.GetColumn(block) == 2);
+                Assert.False(account.TextLayout.TextLines.Any(line => line.HasCollapsed), $"'{account.Text}' is cut in {account.Bounds.Width:0} px");
+                var needed = OverviewWindowTests.TextWidth(account) + account.Padding.Left + account.Padding.Right;
+                Assert.True(account.Bounds.Width + 1 >= needed, $"'{account.Text}' needs {needed:0} px and has {account.Bounds.Width:0} px");
+            }
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
     // The tables behind a button.
     private static void ShowTables(Control view)
     {
