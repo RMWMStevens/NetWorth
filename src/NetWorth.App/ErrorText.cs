@@ -26,7 +26,8 @@ internal static class ErrorText
         ErrorKind.NotARabobankCsv => texts.NotARabobankCsv,
         ErrorKind.NotATradeRepublicCsv => texts.NotATradeRepublicCsv,
         // The line says how many columns are missing; the (i) on the Import screen names them.
-        ErrorKind.MissingColumns => string.Format(texts.MissingColumns, known.Items!.Count),
+        // Items is optional on the exception, so a throw site that forgets it counts as zero.
+        ErrorKind.MissingColumns => string.Format(texts.MissingColumns, known.Items?.Count ?? 0),
         _ => Fallback(texts, known),
     };
 
