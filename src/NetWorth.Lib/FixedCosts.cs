@@ -35,7 +35,8 @@ public static class FixedCosts
     private const double FourWeeklyBelowDays = 28.5;
 
     // The least average days between the payments of a contract next to another of its price.
-    // Payments every two weeks with one a day or two late average up to 29.
+    // Payments every two weeks with one a day or two late average up to 29. A young pair of
+    // contracts over February can average that too, and is then left out until it has more history.
     private const double ContractDaysApart = 29.5;
 
     // The days between two payments that fit an interval, with room for weekends and short months.

@@ -245,6 +245,19 @@ public sealed class FixedCostsTests
         Assert.Equal(Enumerable.Repeat(2_500L, days.Length), Find().Select(cost => cost.AmountCents));
     }
 
+    // January to March is 59 days: an average of 29.5, the least a contract may have.
+    [Fact]
+    public void Find_YoungContractsOverFebruary_GivesEach()
+    {
+        foreach (var month in new[] { 1, 2, 3 })
+        {
+            Pay(new DateOnly(2026, month, 5), 2_500);
+            Pay(new DateOnly(2026, month, 20), 2_500);
+        }
+
+        Assert.Equal(2, Find(new DateOnly(2026, 3, 25)).Count);
+    }
+
     [Fact]
     public void Find_AYoungCostWithOneExtraOfTheSameAmount_IsFound()
     {
