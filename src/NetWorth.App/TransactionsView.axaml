@@ -9,17 +9,19 @@
       <!-- The payments under the filters, newest first. -->
       <Border Grid.Column="0" Classes="panel">
         <DockPanel Grid.IsSharedSizeScope="True">
-          <TextBlock DockPanel.Dock="Top"
-                     Classes="title"
-                     Margin="0,0,0,8"
-                     Text="{Binding Texts.AllTransactions}"
-                     AutomationProperties.HeadingLevel="2" />
-          <TextBox DockPanel.Dock="Top"
-                   MinHeight="44"
-                   Margin="0,0,0,8"
-                   Text="{Binding SearchText}"
-                   PlaceholderText="{Binding Texts.SearchPayeeOrDescription}"
-                   AutomationProperties.Name="{Binding Texts.SearchPayeeOrDescription}" />
+          <!-- The title on the left, the search field on the right, on one line. -->
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+            <TextBlock Classes="title"
+                       Text="{Binding Texts.AllTransactions}"
+                       AutomationProperties.HeadingLevel="2"
+                       VerticalAlignment="Center" />
+            <TextBox Grid.Column="1"
+                     Width="260"
+                     MinHeight="44"
+                     Text="{Binding SearchText}"
+                     PlaceholderText="{Binding Texts.SearchPayeeOrDescription}"
+                     AutomationProperties.Name="{Binding Texts.SearchPayeeOrDescription}" />
+          </Grid>
           <!-- The margin matches a list row: its bar and padding, and on the right the scroll bar. -->
           <Border DockPanel.Dock="Top" Classes="row">
             <Grid Margin="9,0,22,0" ColumnSpacing="12">
@@ -82,7 +84,7 @@
                     <TextBlock Grid.Column="1" Classes="cell" Text="{Binding Payee}" />
                     <TextBlock Grid.Column="2" Classes="cell" Text="{Binding Account}" MaxWidth="200" />
                     <TextBlock Grid.Column="3" Classes="cell" Text="{Binding Category}" />
-                    <TextBlock Grid.Column="4" Classes="cell" Classes.suggestion="{Binding IsSuggestion}" Text="{Binding Why}" />
+                    <TextBlock Grid.Column="4" Classes="cell why" Classes.suggestion="{Binding IsSuggestion}" Text="{Binding Why}" />
                     <TextBlock Grid.Column="5" Classes="cell" Text="{Binding Amount}" HorizontalAlignment="Right" />
                   </Grid>
                 </Border>
@@ -160,7 +162,6 @@
                   </ListBox.ItemTemplate>
                 </ListBox>
               </StackPanel>
-              <Button x:Name="NextButton" Content="{Binding Texts.Next}" Click="NextClick" IsVisible="{Binding HasWaiting}" />
             </StackPanel>
 
             <TextBlock Classes="title"
@@ -214,16 +215,21 @@
                          TextWrapping="Wrap"
                          Foreground="{StaticResource Muted}" />
               <WrapPanel>
-                <Button x:Name="OnlyThisOneButton"
-                        Content="{Binding Texts.OnlyThisOne}"
-                        Click="OnlyThisOneClick"
-                        IsEnabled="{Binding CanOnlyThisOne}"
-                        Margin="0,0,8,8" />
                 <Button x:Name="AlwaysButton"
                         Classes="main"
                         Content="{Binding AlwaysButtonText}"
                         Click="AlwaysClick"
                         IsEnabled="{Binding CanAlways}"
+                        Margin="0,0,8,8" />
+                <Button x:Name="OnlyThisOneButton"
+                        Content="{Binding Texts.OnlyThisOne}"
+                        Click="OnlyThisOneClick"
+                        IsEnabled="{Binding CanOnlyThisOne}"
+                        Margin="0,0,8,8" />
+                <Button x:Name="NextButton"
+                        Content="{Binding Texts.Next}"
+                        Click="NextClick"
+                        IsVisible="{Binding HasWaiting}"
                         Margin="0,0,0,8" />
               </WrapPanel>
               <TextBlock Text="{Binding Texts.RuleNeverOverrules}"

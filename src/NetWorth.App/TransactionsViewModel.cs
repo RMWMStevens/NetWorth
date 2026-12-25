@@ -347,6 +347,11 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         }
 
         ApplySearchAndCategory();
+        // The first payment that waits is picked, so the panel shows what to answer first.
+        if (Selected is null && Waiting.Count > 0)
+        {
+            Selected = Waiting[0];
+        }
     }
 
     /// <summary>Reads again, keeping a category and keyword picked for the selected payment but not saved.</summary>

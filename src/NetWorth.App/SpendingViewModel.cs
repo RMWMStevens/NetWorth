@@ -101,6 +101,32 @@ public sealed class SpendingViewModel : INotifyPropertyChanged
 
     public string DetailTitle { get; private set; } = "";
 
+    /// <summary>The names of the rows, for the box that picks the category to show.</summary>
+    public IReadOnlyList<string> PickerNames => Rows.Select(row => row.Name).ToList();
+
+    /// <summary>The picked row in that box: the category the detail panel shows.</summary>
+    public int PickerIndex
+    {
+        get
+        {
+            for (var index = 0; index < Rows.Count; index++)
+            {
+                if (ReferenceEquals(Rows[index], _selected))
+                    return index;
+            }
+
+            return -1;
+        }
+        set
+        {
+            // The box reports -1 while its list is replaced; keep the pick then.
+            if (_replacingRows || value < 0 || value >= Rows.Count)
+                return;
+
+            Selected = Rows[value];
+        }
+    }
+
     /// <summary>The spending in the picked category per month, over the period of the filters.</summary>
     public IReadOnlyList<MonthBar> Bars { get; private set; } = [];
 
@@ -184,6 +210,8 @@ public sealed class SpendingViewModel : INotifyPropertyChanged
     {
         Changed(nameof(Texts));
         Changed(nameof(TableButtonText));
+        Changed(nameof(PickerNames));
+        Changed(nameof(PickerIndex));
         Refresh();
     }
 
@@ -227,6 +255,8 @@ public sealed class SpendingViewModel : INotifyPropertyChanged
         // Keep the picked category when the filters still show it, else take the largest.
         _selected = Rows.FirstOrDefault(row => _pick.Has && row.Category == _pick.Category) ?? Rows.FirstOrDefault();
         Changed(nameof(Selected));
+        Changed(nameof(PickerNames));
+        Changed(nameof(PickerIndex));
         Changed(nameof(MonthHeader));
         Changed(nameof(Title));
         Changed(nameof(TotalText));

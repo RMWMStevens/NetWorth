@@ -28,11 +28,10 @@
                          Text="{Binding Texts.NoSpending}"
                          IsVisible="{Binding HasNoRows}" />
               <StackPanel Grid.IsSharedSizeScope="True">
-                <!-- The margin matches the bar and padding of a list row, so the headings line up.
-                     The name, month and difference columns size to their content, so a wider font
+                <!-- The name, month and difference columns size to their content, so a wider font
                      cannot cut a text; the bar takes what is left. -->
                 <Border Classes="row">
-                  <Grid ColumnSpacing="12" Margin="9,0,6,0">
+                  <Grid ColumnSpacing="12">
                     <Grid.ColumnDefinitions>
                       <ColumnDefinition Width="Auto" SharedSizeGroup="SpendingName" />
                       <ColumnDefinition Width="*" />
@@ -45,23 +44,24 @@
                     <TextBlock Grid.Column="3" Classes="cell head" Text="{Binding Texts.AgainstAverage}" HorizontalAlignment="Right" />
                   </Grid>
                 </Border>
-                <ListBox x:Name="CategoryList"
-                         Classes="table"
-                         ItemsSource="{Binding Rows}"
-                         SelectedItem="{Binding Selected}"
-                         AutomationProperties.Name="{Binding Title}">
-                  <ListBox.Styles>
-                    <!-- A screen reader announces this name for a row, not the record's ToString. -->
-                    <Style Selector="ListBoxItem" x:DataType="local:CategorySpendingRow">
-                      <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}" />
-                    </Style>
-                  </ListBox.Styles>
-                  <ListBox.ItemTemplate>
+                <ItemsControl ItemsSource="{Binding Rows}" AutomationProperties.Name="{Binding Title}">
+                  <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="local:CategorySpendingRow">
                       <local:CategorySpendingRowView />
                     </DataTemplate>
-                  </ListBox.ItemTemplate>
-                </ListBox>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+              <!-- The box under the rows picks the category the detail panel shows. -->
+              <StackPanel Spacing="2">
+                <Label Content="{Binding Texts.CategoryToShow}"
+                       Target="CategoryBox"
+                       Foreground="{StaticResource Muted}" />
+                <ComboBox x:Name="CategoryBox"
+                          MinHeight="44"
+                          ItemsSource="{Binding PickerNames}"
+                          SelectedIndex="{Binding PickerIndex}"
+                          AutomationProperties.Name="{Binding Texts.CategoryToShow}" />
               </StackPanel>
             </StackPanel>
           </Border>

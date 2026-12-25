@@ -80,6 +80,7 @@
               <Border Classes="row">
                 <Grid ColumnDefinitions="3*,2*,100" ColumnSpacing="12">
                   <TextBlock Classes="cell head" Text="{Binding Texts.Category}" />
+                  <TextBlock Grid.Column="1" Classes="cell head" Text="{Binding Texts.Part}" />
                   <TextBlock Grid.Column="2" Classes="cell head" Text="{Binding Texts.Amount}" HorizontalAlignment="Right" />
                 </Grid>
               </Border>
