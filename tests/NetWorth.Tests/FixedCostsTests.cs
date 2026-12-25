@@ -256,14 +256,38 @@ public sealed class FixedCostsTests
     }
 
     // Such as saving on four set days of the month: more often than monthly, not four contracts.
+    // Over two years the payee is no shop.
     [Fact]
     public void Find_TheSameAmountOnFourDaysAMonth_GivesNothing()
     {
         foreach (var day in new[] { 1, 8, 15, 22 })
         {
-            Monthly(2_500, 6, day);
+            Monthly(2_500, 24, day);
         }
 
+        _payments.Sort((a, b) => a.Date.CompareTo(b.Date));
+
+        Assert.Empty(Find());
+    }
+
+    // Such as a cleaner in the first months: two payments 28 days apart are not two contracts.
+    [Fact]
+    public void Find_EveryTwoWeeksForAFewMonths_GivesNothing()
+    {
+        for (var back = 5; back >= 0; back--)
+        {
+            Pay(new DateOnly(2025, 3, 1).AddDays(-back * 14), 4_000);
+        }
+
+        Assert.Empty(Find(new DateOnly(2025, 3, 1)));
+    }
+
+    [Fact]
+    public void Find_TwoExtrasOfTheSameAmountOnOtherDays_GivesNothing()
+    {
+        Monthly(899, 3);
+        Pay(new DateOnly(2026, 9, 20), 899);
+        Pay(new DateOnly(2026, 10, 14), 899);
         _payments.Sort((a, b) => a.Date.CompareTo(b.Date));
 
         Assert.Empty(Find());

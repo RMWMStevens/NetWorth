@@ -170,9 +170,11 @@ public static class FixedCosts
     }
 
     // Contracts of one price are each paid on their own day of the month. Payments every week or
-    // two move through the month. Finds up to three such contracts.
+    // two move through the month, but in a short history they can look like two contracts, so the
+    // series must also be monthly on average, not every 4 weeks. Finds up to three such contracts.
     private static bool AreOtherContracts(IReadOnlyList<CostPayment> series, IReadOnlyList<CostPayment> others) =>
         IsOnOneDay(series)
+        && DaysApart(series) >= FourWeeklyBelowDays
         && others.Count <= 2 * series.Count
         && others.All(one => others.Count(other => IsOnOneDay([one, other])) > 1);
 
@@ -183,11 +185,14 @@ public static class FixedCosts
         return apart.Max() - apart.Min() <= DaysOff;
     }
 
+    // The average days between the payments of a series.
+    private static double DaysApart(IReadOnlyList<CostPayment> series) =>
+        (series[0].Date.DayNumber - series[^1].Date.DayNumber) / (double)(series.Count - 1);
+
     private static FixedCost CostOf(IReadOnlyList<CostPayment> series, FixedCostInterval interval)
     {
         var latest = series[0];
-        if (interval == FixedCostInterval.Monthly
-            && (latest.Date.DayNumber - series[^1].Date.DayNumber) / (double)(series.Count - 1) < FourWeeklyBelowDays)
+        if (interval == FixedCostInterval.Monthly && DaysApart(series) < FourWeeklyBelowDays)
         {
             interval = FixedCostInterval.FourWeekly;
         }
