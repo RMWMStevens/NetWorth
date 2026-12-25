@@ -302,7 +302,10 @@ public partial class MainWindow : Window
         string message;
         try
         {
-            message = $"{Texts.BackupDone}\n{BackUp(_vault, folder)}";
+            var (path, dateError) = BackUp(_vault, folder);
+            message = $"{Texts.BackupDone}\n{path}";
+            if (dateError is not null)
+                message += $"\n{ErrorText.For(Texts, dateError)}";
         }
         catch (Exception error)
         {
@@ -313,19 +316,40 @@ public partial class MainWindow : Window
         await new MessageWindow(Texts, message).ShowDialog(this);
     }
 
-    // The date is saved before the copy is made, so a restored backup shows its own date. A failed
-    // backup puts the old date back. Internal so a headless test can run it without the folder picker.
-    internal string BackUp(Vault vault, string folder)
+    // The date is saved before the copy is made, so a restored backup shows its own date. A database
+    // that cannot save the date still gets its backup, and a failed backup puts the old date back.
+    // Internal so a headless test can run it without the folder picker.
+    internal (string Path, Exception? DateError) BackUp(Vault vault, string folder)
     {
-        var previous = _session?.FindMetaValue(SettingKeys.LastBackup)?.Value;
-        _session?.SetMetaValue(SettingKeys.LastBackup, DateOnly.FromDateTime(DateTime.Now).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        string? previous = null;
+        var saved = false;
+        Exception? dateError = null;
         try
         {
-            return vault.Backup(folder);
+            previous = _session?.FindMetaValue(SettingKeys.LastBackup)?.Value;
+            _session?.SetMetaValue(SettingKeys.LastBackup, DateOnly.FromDateTime(DateTime.Now).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            saved = true;
         }
-        catch (Exception)
+        catch (Exception error)
         {
-            _session?.SetMetaValue(SettingKeys.LastBackup, previous);
+            dateError = error;
+        }
+
+        try
+        {
+            return (vault.Backup(folder), dateError);
+        }
+        catch (Exception) when (saved)
+        {
+            try
+            {
+                _session?.SetMetaValue(SettingKeys.LastBackup, previous);
+            }
+            catch (Exception)
+            {
+                // The backup's own error is the one to show.
+            }
+
             throw;
         }
     }

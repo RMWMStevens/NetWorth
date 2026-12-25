@@ -11,7 +11,6 @@ namespace NetWorth.Tests;
 /// <summary>The chart's own math and pixels: the month-label interval and the open line.</summary>
 public class NetWorthChartTests
 {
-    // LabelInterval rounds up, because integer division lets the labels slip under the 64 px they need.
     // Under three years the months are named; from there on only the years, and on a narrow plot
     // only every few years.
     [Theory]
@@ -35,6 +34,7 @@ public class NetWorthChartTests
         }
     }
 
+    // LabelInterval rounds up, because integer division lets the labels slip under the 64 px they need.
     [Theory]
     [InlineData(12, 700.0)]
     [InlineData(13, 700.0)]

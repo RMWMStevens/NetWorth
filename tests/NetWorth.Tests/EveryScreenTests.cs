@@ -272,22 +272,49 @@ public sealed partial class EveryScreenTests
     {
         using var temp = new TempFolder();
         var vault = FileVault.At(temp.PathTo("data"), new FakeKeyProtector());
-        vault.Create(RecoveryKey.Generate());
-        using var window = new Disposing(new MainWindow(vault.OpenWithWindowsKey(), vault, Language.English, _ => { }));
-        var household = (HouseholdViewModel)window.Window.FindControl<HouseholdView>("HouseholdView")!.DataContext!;
+        var recoveryKey = RecoveryKey.Generate();
+        vault.Create(recoveryKey);
         var session = vault.OpenWithWindowsKey();
+        session.SetMetaValue(SettingKeys.LastBackup, "2020-01-31");
+        using var screens = new Screens(session, vault, Language.English);
+        var household = screens.Open<HouseholdView, HouseholdViewModel>(Screen.Household);
 
         temp.Write("a-file", "not a folder");
-        Assert.ThrowsAny<Exception>(() => window.Window.BackUp(vault, temp.PathTo("a-file")));
-        Assert.Null(session.FindMetaValue(SettingKeys.LastBackup));
+        Assert.ThrowsAny<Exception>(() => screens.Window.BackUp(vault, temp.PathTo("a-file")));
+        Assert.Equal("2020-01-31", session.FindMetaValue(SettingKeys.LastBackup)!.Value);
 
-        var path = window.Window.BackUp(vault, temp.PathTo("backups"));
-        session.Dispose();
-
+        var (path, dateError) = screens.Window.BackUp(vault, temp.PathTo("backups"));
         household.ReadLastBackup();
-        var today = DateTime.Now.ToString("d MMMM yyyy", CultureInfo.CurrentCulture);
-        Assert.Contains(today, household.LastBackupText, StringComparison.Ordinal);
-        Assert.True(File.Exists(path));
+
+        Assert.Null(dateError);
+        var today = DateTime.Now;
+        Assert.Contains(today.ToString("d MMMM yyyy", CultureInfo.CurrentCulture), household.LastBackupText, StringComparison.Ordinal);
+        var newPc = FileVault.At(temp.PathTo("new-pc"), new FakeKeyProtector());
+        newPc.Restore(path, recoveryKey);
+        using var restored = newPc.OpenWithWindowsKey();
+        Assert.Equal(today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), restored.FindMetaValue(SettingKeys.LastBackup)!.Value);
+    }
+
+    [AvaloniaFact]
+    public void Backup_IsMade_AlsoWhenTheDateCannotBeSaved()
+    {
+        using var temp = new TempFolder();
+        var vault = FileVault.At(temp.PathTo("data"), new FakeKeyProtector());
+        vault.Create(RecoveryKey.Generate());
+        var damaged = MemoryDatabase.DamageTable(MemoryDatabase.Open(), "MetaValues");
+        try
+        {
+            using var screens = new Screens(damaged, vault, Language.English);
+
+            var (path, dateError) = screens.Window.BackUp(vault, temp.PathTo("backups"));
+
+            Assert.True(File.Exists(path));
+            Assert.NotNull(dateError);
+        }
+        finally
+        {
+            AmountText.Hidden = false;
+        }
     }
 
     [AvaloniaFact]
@@ -351,15 +378,6 @@ public sealed partial class EveryScreenTests
         model.Import();
 
         Assert.Equal("Dagelijks", Assert.Single(session.ListAccounts()).Name);
-    }
-
-    private sealed record Disposing(MainWindow Window) : IDisposable
-    {
-        public void Dispose()
-        {
-            Window.Close();
-            Dispatcher.UIThread.RunJobs();
-        }
     }
 
     // Buttons, fields and pickers; not the parts inside a scroll bar or a picker.

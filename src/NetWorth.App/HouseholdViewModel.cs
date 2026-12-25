@@ -434,7 +434,7 @@ public sealed partial class HouseholdViewModel : INotifyPropertyChanged
 
     private static AccountOwner? OwnerAt(int index) => index == 0 ? null : (AccountOwner)(index - 1);
 
-    /// <summary>Saves the owner and the level of the selected account, deleting what a stricter level hides.</summary>
+    /// <summary>Saves the name, kind, owner and level of the selected account, deleting what a stricter level hides.</summary>
     public void Save()
     {
         Error = null;
@@ -488,7 +488,7 @@ public sealed partial class HouseholdViewModel : INotifyPropertyChanged
             }
 
             // A new Account carries the new owner and level, so a failed save leaves the selected
-            // row untouched and a retry sees the stricter step again. Refresh reloads the row.
+            // row untouched and a retry sees the stricter step again. ReadAccounts reloads the row.
             session.UpdateAccount(new Account
             {
                 Id = account.Id,
