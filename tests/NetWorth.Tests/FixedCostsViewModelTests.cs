@@ -141,6 +141,39 @@ public sealed class FixedCostsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Refresh_WithADamagedDataPage_ShowsTheErrorAndNoNumbers()
+    {
+        AddFixedCosts();
+        var vault = new Vault(_temp.PathTo("data"), _protector);
+        _session = DamagedDatabase.ReopenWithTableDamaged(vault, Session, _temp.PathTo("data/networth.db"), "Transactions");
+
+        var (model, _) = NewModel();
+
+        Assert.StartsWith(_texts.ErrorUnexpected, model.Error);
+        Assert.False(model.HasPayments);
+        Assert.False(model.HasNoPayments);
+        Assert.Equal("-", model.TotalText);
+        Assert.Empty(model.Rows);
+        Assert.Empty(model.Upcoming);
+    }
+
+    [Fact]
+    public void Refresh_WithPaymentsImportedUpToLastMonth_StillSaysWhatIsToCome()
+    {
+        var account = Session.AddAccount(1);
+        for (var back = 0; back < 4; back++)
+        {
+            Session.Pay(account, new DateOnly(2026, 10, 17).AddMonths(-back), -1_599, Category.Phone, "Film Voorbeeld");
+        }
+
+        Session.Pay(account, new DateOnly(2026, 11, 15), -2_500);
+
+        var (model, _) = NewModel();
+
+        Assert.Equal([new UpcomingCostRow("17", "Film Voorbeeld", "-€ 15,99")], model.Upcoming);
+    }
+
+    [Fact]
     public void Overview_ShowsTheFixedCosts_ThePriceRiseAndTheCategoryFarAboveUsual()
     {
         var account = AddFixedCosts();
@@ -153,6 +186,11 @@ public sealed class FixedCostsViewModelTests : IDisposable
 
         Session.Pay(account, new DateOnly(2026, 11, 5), -18_000, Category.Groceries, "Markt 4");
         Session.Pay(account, new DateOnly(2026, 11, 6), -4_000, Category.Gifts, "Cadeau 4");
+        // Transport: 100 more on 1000 a month, more than € 50 but less than a quarter.
+        for (var back = 0; back <= 13; back++)
+        {
+            Session.Pay(account, new DateOnly(2026, 11, 7).AddMonths(-back), back == 0 ? -110_000 : -100_000, Category.Transport, $"Vervoer {back}");
+        }
 
         var model = NewOverview();
 

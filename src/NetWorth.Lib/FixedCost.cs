@@ -2,7 +2,7 @@ namespace NetWorth.Lib;
 
 /// <summary>
 /// A cost that comes back at an interval: what the newest payment was, what one a year earlier was,
-/// and since when it has the newest amount.
+/// since when it has the newest amount, and whether that is a price rise.
 /// </summary>
 public sealed record FixedCost(
     long LatestPaymentId,
@@ -10,7 +10,8 @@ public sealed record FixedCost(
     long AmountCents,
     DateOnly LastDate,
     long? YearAgoCents,
-    DateOnly AmountSince)
+    DateOnly AmountSince,
+    bool IsRise)
 {
     public long PerYearCents => AmountCents * Interval switch
     {
@@ -23,16 +24,31 @@ public sealed record FixedCost(
 
     public long PerMonthCents => (long)Math.Round(PerYearCents / 12.0, MidpointRounding.AwayFromZero);
 
-    /// <summary>The day the next payment is expected.</summary>
-    public DateOnly NextDate => Interval switch
+    /// <summary>
+    /// The first day on or after <paramref name="day"/> that a payment is expected, counted on from
+    /// the newest one: the payments may not be imported up to that day.
+    /// </summary>
+    public DateOnly NextDateFrom(DateOnly day)
     {
-        FixedCostInterval.Monthly => LastDate.AddMonths(1),
-        FixedCostInterval.FourWeekly => LastDate.AddDays(28),
-        FixedCostInterval.Quarterly => LastDate.AddMonths(3),
-        FixedCostInterval.HalfYearly => LastDate.AddMonths(6),
-        _ => LastDate.AddYears(1),
-    };
+        var times = 1;
+        while (Expected(times) < day)
+        {
+            times++;
+        }
 
-    /// <summary>How much more it is than a year ago, or null when it is not more.</summary>
-    public long? RiseCents => YearAgoCents is { } before && AmountCents > before ? AmountCents - before : null;
+        return Expected(times);
+    }
+
+    /// <summary>How much more it is than a year ago, or null when it did not go up in price.</summary>
+    public long? RiseCents => IsRise ? AmountCents - YearAgoCents : null;
+
+    // Counted from the last payment each time, so the 31st stays the 31st after February.
+    private DateOnly Expected(int times) => Interval switch
+    {
+        FixedCostInterval.Monthly => LastDate.AddMonths(times),
+        FixedCostInterval.FourWeekly => LastDate.AddDays(28 * times),
+        FixedCostInterval.Quarterly => LastDate.AddMonths(3 * times),
+        FixedCostInterval.HalfYearly => LastDate.AddMonths(6 * times),
+        _ => LastDate.AddYears(times),
+    };
 }

@@ -145,14 +145,14 @@ public sealed class FixedCostsViewModel : INotifyPropertyChanged
 
         DataUpToNote = _flows is null ? null : SpendingPanels.PaymentsUpToNote(Texts, _flows, month);
         TotalText = HasPayments ? string.Format(Texts.CategoryPerMonth, AmountText.Euros(perMonth, withCents: true)) : "-";
-        Rows = shown.Select(found => RowOf(found.Cost, found.Latest)).ToList();
+        Rows = shown.Select(found => RowOf(found.Cost, found.Latest, today)).ToList();
         ShareText = ShareOfIncome(perMonth, month);
         Upcoming = shown
-            .Where(found => found.Cost.NextDate > today
-                && found.Cost.NextDate.Year == today.Year && found.Cost.NextDate.Month == today.Month)
-            .OrderBy(found => found.Cost.NextDate)
+            .Select(found => (found.Cost, found.Latest, Next: found.Cost.NextDateFrom(today)))
+            .Where(found => found.Next.Year == today.Year && found.Next.Month == today.Month)
+            .OrderBy(found => found.Next)
             .Select(found => new UpcomingCostRow(
-                found.Cost.NextDate.Day.ToString(CultureInfo.InvariantCulture),
+                found.Next.Day.ToString(CultureInfo.InvariantCulture),
                 FixedCostPanels.PayeeOf(found.Latest),
                 AmountText.Euros(-found.Cost.AmountCents, withCents: true)))
             .ToList();
@@ -181,9 +181,9 @@ public sealed class FixedCostsViewModel : INotifyPropertyChanged
             : "-";
     }
 
-    private FixedCostRow RowOf(FixedCost cost, CategorizedPayment latest)
+    private FixedCostRow RowOf(FixedCost cost, CategorizedPayment latest, DateOnly today)
     {
-        var next = cost.NextDate.ToString("dd-MM", CultureInfo.InvariantCulture);
+        var next = cost.NextDateFrom(today).ToString("dd-MM", CultureInfo.InvariantCulture);
         var day = cost.Interval switch
         {
             FixedCostInterval.Monthly => cost.LastDate.Day.ToString(CultureInfo.InvariantCulture),

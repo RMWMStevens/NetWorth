@@ -21,8 +21,12 @@ public static class FixedCosts
     private const int PaymentsNeeded = 3;
     private const int YearlyPaymentsNeeded = 2;
 
+    // Four weeks and a month are told apart by the average days between payments. A month with
+    // February in it can average 28.5, so below that only.
+    private const double FourWeeklyBelowDays = 28.5;
+
     // The days between two payments that fit an interval, with room for weekends and short months.
-    // Monthly and every 4 weeks share a range and are told apart by the average.
+    // The shortest comes first: it takes its payments before a longer one can pick them by chance.
     private static readonly (FixedCostInterval Interval, int Min, int Max)[] Gaps =
     [
         (FixedCostInterval.Monthly, 24, 37),
@@ -47,7 +51,7 @@ public static class FixedCosts
             var open = payee.OrderBy(payment => payment.Date).ThenBy(payment => payment.Id).ToList();
             var upTo = dataUpTo[payee.Key.AccountId];
             // About the same amount first, so a price rise stays one cost. Then the exact same
-            // amount, which tells apart two contracts with one payee.
+            // amount, for the payments of a shop.
             if (!IsShop(open))
             {
                 Take(open, AboutTheSame, upTo, found);
@@ -69,89 +73,103 @@ public static class FixedCosts
         return days.Count * 30 > ShopDaysPerMonth * Math.Max(30, days[^1] - days[0]);
     }
 
-    // Takes every series out of the open payments, newest first, and keeps the ones that still run.
+    // Takes every series out of the open payments, one interval at a time and newest first, and
+    // keeps the ones that still run.
     private static void Take(List<CostPayment> open, double within, DateOnly upTo, List<FixedCost> found)
     {
-        for (var newest = open.Count - 1; newest >= 0; newest--)
+        foreach (var gap in Gaps)
         {
-            var (series, range) = SeriesFrom(open, newest, within);
-            if (range < 0)
-                continue;
-
-            var gap = Gaps[range];
             var needed = gap.Interval == FixedCostInterval.Yearly ? YearlyPaymentsNeeded : PaymentsNeeded;
-            if (series.Count < needed)
-                continue;
-
-            var taken = series.Select(payment => payment.Id).ToHashSet();
-            open.RemoveAll(payment => taken.Contains(payment.Id));
-            // The rest of the series sat before this one, so the next older payment moved down.
-            newest -= series.Count - 1;
-            var latest = series[0];
-            if (upTo.DayNumber - latest.Date.DayNumber > gap.Max)
-                continue;
-
-            var interval = gap.Interval;
-            if (interval == FixedCostInterval.Monthly
-                && (latest.Date.DayNumber - series[^1].Date.DayNumber) / (double)(series.Count - 1) < 29.5)
+            for (var newest = open.Count - 1; newest >= 0; newest--)
             {
-                interval = FixedCostInterval.FourWeekly;
-            }
+                var series = SeriesFrom(open, newest, within, gap.Min, gap.Max);
+                if (series.Count < needed || IsChance(open, series, exact: within <= 1))
+                    continue;
 
-            found.Add(new FixedCost(
-                latest.Id,
-                interval,
-                latest.CostCents,
-                latest.Date,
-                series.FirstOrDefault(payment => latest.Date.DayNumber - payment.Date.DayNumber >= YearAgoDays)?.CostCents,
-                series.TakeWhile(payment => payment.CostCents == latest.CostCents).Last().Date));
+                var taken = series.Select(payment => payment.Id).ToHashSet();
+                open.RemoveAll(payment => taken.Contains(payment.Id));
+                // The rest of the series sat before this one, so the next older payment moved down.
+                newest -= series.Count(payment => payment.Date <= series[0].Date) - 1;
+                if (upTo.DayNumber - series[0].Date.DayNumber <= gap.Max)
+                {
+                    found.Add(CostOf(series, gap.Interval));
+                }
+            }
         }
     }
 
-    // The series that ends at a payment, newest first, and the index of its gap range (-1 without
-    // one). Each step back goes to the nearest earlier day with about the same amount, and to the
-    // closest amount of that day; the series ends when that day does not fit the interval.
-    private static (List<CostPayment> Series, int Range) SeriesFrom(IReadOnlyList<CostPayment> open, int newest, double within)
+    // A payee paid at random times also has a few payments an interval apart. So amounts that are
+    // only about the same count when most of what the payee got in that time is in the series.
+    // Three times the exact same amount needs no such proof; two, the thinnest, only count with
+    // nothing else in between.
+    private static bool IsChance(IReadOnlyList<CostPayment> open, IReadOnlyList<CostPayment> series, bool exact)
+    {
+        var between = open.Count(payment => payment.Date > series[^1].Date && payment.Date < series[0].Date)
+            - (series.Count - 2);
+        return series.Count == 2 ? between > 0 : !exact && between >= series.Count;
+    }
+
+    private static FixedCost CostOf(IReadOnlyList<CostPayment> series, FixedCostInterval interval)
+    {
+        var latest = series[0];
+        if (interval == FixedCostInterval.Monthly
+            && (latest.Date.DayNumber - series[^1].Date.DayNumber) / (double)(series.Count - 1) < FourWeeklyBelowDays)
+        {
+            interval = FixedCostInterval.FourWeekly;
+        }
+
+        var yearAgo = series.FirstOrDefault(payment => latest.Date.DayNumber - payment.Date.DayNumber >= YearAgoDays);
+        var sinceNewAmount = series.TakeWhile(payment => payment.CostCents == latest.CostCents).ToList();
+        // A rise is a new price after a steady one. A bill that differs every time has no price to rise.
+        var older = series.Skip(sinceNewAmount.Count).ToList();
+        var isRise = yearAgo is not null && latest.CostCents > yearAgo.CostCents && older.Count > 0
+            && (older[0].CostCents == yearAgo.CostCents || (older.Count > 1 && older[0].CostCents == older[1].CostCents));
+
+        return new FixedCost(
+            latest.Id,
+            interval,
+            latest.CostCents,
+            latest.Date,
+            yearAgo?.CostCents,
+            sinceNewAmount[^1].Date,
+            isRise);
+    }
+
+    // The series that ends at a payment, newest first. Each step back goes to the payment with the
+    // closest amount among those an interval earlier; of equal amounts the nearest one. Payments
+    // in between, such as a one-off bill of the same payee, are passed over.
+    private static List<CostPayment> SeriesFrom(IReadOnlyList<CostPayment> open, int newest, double within, int min, int max)
     {
         var series = new List<CostPayment> { open[newest] };
-        var range = -1;
         var index = newest - 1;
         while (index >= 0)
         {
             var last = series[^1];
-            CostPayment? previous = null;
+            var previous = -1;
             for (; index >= 0; index--)
             {
                 var candidate = open[index];
-                // No interval is longer than the last range, so nothing older can fit.
-                if ((previous is not null && candidate.Date != previous.Date)
-                    || last.Date.DayNumber - candidate.Date.DayNumber > Gaps[^1].Max)
-                {
+                var days = last.Date.DayNumber - candidate.Date.DayNumber;
+                if (days > max)
                     break;
-                }
 
-                if (candidate.Date == last.Date || !IsAboutTheSame(candidate.CostCents, last.CostCents, within))
+                if (days < min || !IsAboutTheSame(candidate.CostCents, last.CostCents, within))
                     continue;
 
-                if (previous is null || Math.Abs(candidate.CostCents - last.CostCents) < Math.Abs(previous.CostCents - last.CostCents))
+                if (previous < 0 || Math.Abs(candidate.CostCents - last.CostCents) < Math.Abs(open[previous].CostCents - last.CostCents))
                 {
-                    previous = candidate;
+                    previous = index;
                 }
             }
 
-            if (previous is null)
+            if (previous < 0)
                 break;
 
-            var days = last.Date.DayNumber - previous.Date.DayNumber;
-            var fits = Array.FindIndex(Gaps, gap => days >= gap.Min && days <= gap.Max);
-            if (fits < 0 || (range >= 0 && fits != range))
-                break;
-
-            range = fits;
-            series.Add(previous);
+            series.Add(open[previous]);
+            index = previous - 1;
         }
 
-        return (series, range);
+        return series;
     }
 
     private static bool IsAboutTheSame(long a, long b, double within) => Math.Max(a, b) <= Math.Min(a, b) * within;

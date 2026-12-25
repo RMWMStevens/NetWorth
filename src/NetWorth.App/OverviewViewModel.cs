@@ -8,8 +8,9 @@ namespace NetWorth.App;
 /// <summary>
 /// The Overview screen: the net worth now and against 12 months ago, the net worth per month as a
 /// chart with its table, the accounts and typed values with their balances, what was left over in
-/// the last full month, the savings rate, income against spending, and that month's spending per
-/// category. The filters decide what counts and for how much; the month math is in NetWorth.Lib.
+/// the last full month, the savings rate, the fixed costs per month, income against spending, that
+/// month's spending per category, and what to look at (price rises and categories far above usual).
+/// The filters decide what counts and for how much; the month math is in NetWorth.Lib.
 /// </summary>
 public sealed class OverviewViewModel : INotifyPropertyChanged
 {

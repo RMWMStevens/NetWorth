@@ -73,7 +73,6 @@ public partial class MainWindow : Window
         _overview = new OverviewViewModel(() => _session, () => main.Texts, _filters);
         _spending = new SpendingViewModel(() => _session, () => main.Texts, _filters);
         _fixedCosts = new FixedCostsViewModel(() => _session, () => main.Texts, _filters);
-        FixedCostsView.DataContext = _fixedCosts;
         _import = new ImportViewModel(() => _session, () => main.Texts);
         _household = new HouseholdViewModel(() => _session, () => main.Texts);
         _transactions = new TransactionsViewModel(() => _session, () => main.Texts, _filters);
@@ -82,6 +81,7 @@ public partial class MainWindow : Window
         ValuesView.DataContext = _values;
         OverviewView.DataContext = _overview;
         SpendingView.DataContext = _spending;
+        FixedCostsView.DataContext = _fixedCosts;
         ImportView.DataContext = _import;
         HouseholdView.DataContext = _household;
         TransactionsView.DataContext = _transactions;

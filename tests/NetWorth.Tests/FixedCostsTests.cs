@@ -45,7 +45,9 @@ public sealed class FixedCostsTests
         Assert.Equal(new DateOnly(2026, 10, 2), cost.AmountSince);
         Assert.Equal(16_000, cost.PerMonthCents);
         Assert.Equal(192_000, cost.PerYearCents);
-        Assert.Equal(new DateOnly(2026, 12, 2), cost.NextDate);
+        Assert.Equal(new DateOnly(2026, 12, 2), cost.NextDateFrom(new DateOnly(2026, 11, 30)));
+        // With months that are not imported yet, the next date is still not in the past.
+        Assert.Equal(new DateOnly(2027, 2, 2), cost.NextDateFrom(new DateOnly(2027, 1, 3)));
     }
 
     // A large rise, such as a new energy contract, is still a rise from the first payment on.
@@ -103,6 +105,49 @@ public sealed class FixedCostsTests
     }
 
     [Fact]
+    public void Find_TwoContractsOfOnePayeeAndOneRises_KeepsBoth()
+    {
+        Monthly(1_750, 14, 5);
+        Monthly(2_100, 13, 20, lastMonth: 10);
+        Pay(new DateOnly(2026, 11, 20), 2_200);
+        _payments.Sort((a, b) => a.Date.CompareTo(b.Date));
+
+        var costs = Find().OrderBy(cost => cost.AmountCents).ToList();
+
+        Assert.Equal([1_750, 2_200], costs.Select(cost => cost.AmountCents));
+        Assert.Equal([null, 100L], costs.Select(cost => cost.RiseCents));
+    }
+
+    // A second bill of the same payee, such as the own risk of a health insurer.
+    [Theory]
+    [InlineData(2026, 10, 20)]
+    [InlineData(2026, 9, 20)]
+    [InlineData(2026, 11, 20)]
+    public void Find_AOneOffBillOfThePayee_LeavesTheCost(int year, int month, int day)
+    {
+        Monthly(15_240, 14);
+        Pay(new DateOnly(year, month, day), 14_000);
+
+        var cost = Assert.Single(Find());
+
+        Assert.Equal(15_240, cost.AmountCents);
+        Assert.Equal(15_240, cost.YearAgoCents);
+    }
+
+    // February makes the average of three monthly payments 29 days.
+    [Fact]
+    public void Find_AMonthlyCostOverFebruary_IsNotEveryFourWeeks()
+    {
+        Pay(new DateOnly(2026, 2, 2), 1_000);
+        Pay(new DateOnly(2026, 3, 2), 1_000);
+        Pay(new DateOnly(2026, 4, 1), 1_000);
+
+        var cost = Assert.Single(Find(new DateOnly(2026, 4, 10)));
+
+        Assert.Equal(FixedCostInterval.Monthly, cost.Interval);
+    }
+
+    [Fact]
     public void Find_AYearlyCostNextToAMonthlyOne_GivesBoth()
     {
         Monthly(6_000, 14);
@@ -131,22 +176,37 @@ public sealed class FixedCostsTests
     }
 
     [Fact]
+    public void Find_ABillThatVariesForOverAYear_IsNoPriceRise()
+    {
+        long[] amounts = [1_750, 1_980, 1_895, 1_832, 1_760, 1_990, 1_810, 1_875, 1_940, 1_785, 1_920, 1_850, 1_905, 2_015];
+        for (var index = 0; index < amounts.Length; index++)
+        {
+            Pay(new DateOnly(2025, 10, 12).AddMonths(index), amounts[index]);
+        }
+
+        var cost = Assert.Single(Find());
+
+        Assert.NotNull(cost.YearAgoCents);
+        Assert.Null(cost.RiseCents);
+    }
+
+    // 200 shops with 156 visits each in two years, on days and with amounts that jump around, the
+    // same on every run.
+    [Fact]
     public void Find_ShopsWithChangingAmounts_GivesNothing()
     {
-        // Two years of visits on days and with amounts that jump around, the same on every run.
-        for (var month = 0; month < 24; month++)
+        ulong state = 20261225;
+        int Next(int below)
         {
-            var first = new DateOnly(2024, 12, 1).AddMonths(month);
-            for (var visit = 0; visit < 13; visit++)
-            {
-                var seed = month * 31 + visit * 7;
-                Pay(first.AddDays(seed * 11 % 27), 1_800 + seed * 977 % 6_400, "Buurtsuper Voorbeeld");
-            }
+            state = (state * 6364136223846793005UL) + 1442695040888963407UL;
+            return (int)((state >> 33) % (ulong)below);
+        }
 
-            for (var visit = 0; visit < 2; visit++)
+        for (var shop = 0; shop < 200; shop++)
+        {
+            foreach (var day in Enumerable.Range(0, 156).Select(_ => Next(730)).Order().ToList())
             {
-                var seed = month * 17 + visit * 5;
-                Pay(first.AddDays(seed * 13 % 27), 4_200 + seed * 631 % 2_900, "Tankstation Voorbeeld");
+                Pay(new DateOnly(2024, 12, 1).AddDays(day), 1_800 + Next(6_400), $"Buurtsuper {shop}");
             }
         }
 
