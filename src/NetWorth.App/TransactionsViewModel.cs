@@ -413,7 +413,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
 
     // The count the panel shows before a rule is saved: how many payments would get another
     // category, over every account, because a rule works everywhere. Choices made by hand and own
-    // transfers never change, so the categorizer itself keeps them out of the count.
+    // transfers found by IBAN never change, so the categorizer itself keeps them out of the count.
     private void UpdatePreview()
     {
         var row = Selected;

@@ -118,7 +118,7 @@ public sealed class ValuesViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Savings_CountsInNetWorthAndInTheBalancesOnJanuary()
+    public void Save_Savings_CountsInNetWorthAndOnJanuary()
     {
         var model = NewModel();
 

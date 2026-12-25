@@ -25,7 +25,8 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
     private OwnIbanRow? _selectedOwnIban;
     private string _newIban = "";
     private string _newIbanName = "";
-    private string? _ownError;
+    // How to say the message, so it follows a language switch.
+    private Func<Texts, string>? _ownError;
 
     public HouseholdViewModel(Func<VaultSession?> session, Func<Texts> texts)
     {
@@ -178,18 +179,9 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
         }
     }
 
-    public string? OwnError
-    {
-        get => _ownError;
-        private set
-        {
-            _ownError = value;
-            Changed(nameof(OwnError));
-            Changed(nameof(HasOwnError));
-        }
-    }
+    public string? OwnError => _ownError?.Invoke(Texts);
 
-    public bool HasOwnError => OwnError is not null;
+    public bool HasOwnError => _ownError is not null;
 
     /// <summary>Whether an account saves no texts, so a typed IBAN finds its older payments only after a new import.</summary>
     public bool ShowOldPaymentsNote => Accounts.Any(row => row.Account.Level == AccountLevel.AmountsAndCategories);
@@ -219,24 +211,24 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
         Selected = Accounts.FirstOrDefault(row => row.Id == previousId) ?? Accounts.FirstOrDefault();
         // Picking a row clears the error, so it is set after.
         Error = failed;
-        OwnError = null;
+        SayOwn(null);
         ReadOwnIbans();
     }
 
     /// <summary>Adds the typed IBAN as an own account, unless it is no IBAN or already one of the household's.</summary>
     public void AddOwnIban()
     {
-        OwnError = null;
+        SayOwn(null);
         var session = _session();
         if (session is null)
         {
             return;
         }
 
-        var key = Ibans.KeyOf(_newIban.Trim());
+        var key = Ibans.KeyOf(_newIban);
         if (!Ibans.LooksLikeIban(key))
         {
-            OwnError = Texts.NotAnIban;
+            SayOwn(texts => texts.NotAnIban);
             return;
         }
 
@@ -244,7 +236,7 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
         {
             if (CategorizationInputs.Of(session).IbanKeys.Contains(key))
             {
-                OwnError = Texts.IbanAlreadyOwn;
+                SayOwn(texts => texts.IbanAlreadyOwn);
                 return;
             }
 
@@ -252,7 +244,7 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
         }
         catch (Exception error)
         {
-            OwnError = ErrorText.For(Texts, error);
+            SayOwn(texts => ErrorText.For(texts, error));
             return;
         }
 
@@ -262,10 +254,13 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
         ReadOwnIbans();
     }
 
-    /// <summary>Removes the selected IBAN, so its payments count again as they did before.</summary>
+    /// <summary>
+    /// Removes the selected IBAN, so its payments count again as they did before. A payment saved
+    /// without its details keeps its saved category.
+    /// </summary>
     public void RemoveOwnIban()
     {
-        OwnError = null;
+        SayOwn(null);
         var session = _session();
         if (session is null || SelectedOwnIban is not { } row)
         {
@@ -278,7 +273,7 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
         }
         catch (Exception error)
         {
-            OwnError = ErrorText.For(Texts, error);
+            SayOwn(texts => ErrorText.For(texts, error));
             return;
         }
 
@@ -302,10 +297,17 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
         catch (Exception error)
         {
             _ownRead = [];
-            OwnError = ErrorText.For(Texts, error);
+            SayOwn(texts => ErrorText.For(texts, error));
         }
 
         ShowOwnIbans();
+    }
+
+    private void SayOwn(Func<Texts, string>? message)
+    {
+        _ownError = message;
+        Changed(nameof(OwnError));
+        Changed(nameof(HasOwnError));
     }
 
     // New rows, so their words follow the language; the selection stays on the same IBAN.
@@ -406,6 +408,7 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
     public void RefreshTexts()
     {
         Changed(nameof(Texts));
+        Changed(nameof(OwnError));
         Changed(nameof(OwnerNames));
         Changed(nameof(LevelNames));
         // The new name lists clear the combo boxes; push the kept indices back into them.

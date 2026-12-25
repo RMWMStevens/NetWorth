@@ -94,11 +94,12 @@ public sealed class OwnTransfersTests : IDisposable
     private int PickerIndex(TransactionsViewModel model) => model.PickerNames.ToList().IndexOf(_texts.CategoryOwnTransfer);
 
     [Fact]
-    public void Add_AnIbanWithSpacesAndSmallLetters_SavesItsKeyAndName()
+    public void AddOwnIban_WithSpacesAndSmallLetters_SavesItsKeyAndName()
     {
         var model = Household();
 
-        Add(model, " nl00 test 0000 0000 05 ", " Spaarrekening ");
+        // With a non-breaking space, as text copied from a web page can hold.
+        Add(model, $" nl00 test{(char)0xA0}0000 0000 05 ", " Spaarrekening ");
 
         Assert.Null(model.OwnError);
         Assert.Equal([new OwnIban(Listed, "Spaarrekening")], Session.ListOwnIbans());
@@ -110,7 +111,7 @@ public sealed class OwnTransfersTests : IDisposable
     [InlineData("")]
     [InlineData("spaarrekening")]
     [InlineData("NL00TEST")]
-    public void Add_TextThatIsNoIban_IsRefused(string typed)
+    public void AddOwnIban_WithTextThatIsNoIban_IsRefused(string typed)
     {
         var model = Household();
 
@@ -124,7 +125,7 @@ public sealed class OwnTransfersTests : IDisposable
     [InlineData("NL00TEST0000000001")] // an account from a file
     [InlineData("NL00 TEST 0000 0000 09")] // the typed Trade Republic IBAN
     [InlineData("nl00test0000000005")] // already listed
-    public void Add_AnIbanTheHouseholdHas_IsRefused(string typed)
+    public void AddOwnIban_WithAnIbanTheHouseholdHas_IsRefused(string typed)
     {
         Import();
         Session.AddAccount(new Account { Iban = "Trade Republic", Currency = "EUR", Bank = Bank.TradeRepublic });
@@ -140,7 +141,7 @@ public sealed class OwnTransfersTests : IDisposable
     }
 
     [Fact]
-    public void AListedIban_MakesEarlierPaymentsNeither_AndRemovingItBringsThemBack()
+    public void RemoveOwnIban_AfterAListedIban_BringsTheEarlierCategoryBack()
     {
         Import();
         var before = January();
@@ -163,7 +164,7 @@ public sealed class OwnTransfersTests : IDisposable
     }
 
     [Fact]
-    public void Household_ShowsThePaymentsPerListedIban_AndAsksToCheckOneWithout()
+    public void Refresh_WithListedIbans_ShowsThePaymentsPerIban()
     {
         Import();
         var model = Household();
@@ -176,7 +177,7 @@ public sealed class OwnTransfersTests : IDisposable
     }
 
     [Fact]
-    public void Household_SaysOldPaymentsNeedTheirFile_OnlyWithAnAccountThatSavesNoTexts()
+    public void Save_AtTheLevelThatHidesTheTexts_ShowsTheOldPaymentsNote()
     {
         Import();
         var model = Household();
@@ -189,7 +190,7 @@ public sealed class OwnTransfersTests : IDisposable
     }
 
     [Fact]
-    public void Picker_OnlyThisOne_MakesThePaymentAnOwnTransfer_ThatCanBeCorrectedAgain()
+    public void ApplyOnlyThisOne_WithOwnTransfer_CanBeCorrectedAgain()
     {
         Import();
         var before = January();
@@ -209,7 +210,7 @@ public sealed class OwnTransfersTests : IDisposable
     }
 
     [Fact]
-    public void Picker_Always_ShowsTheCountFirst_AndMakesARule()
+    public void ApplyAlways_WithOwnTransfer_ShowsTheCountFirstAndMakesARule()
     {
         Import();
         var before = January();
@@ -224,7 +225,7 @@ public sealed class OwnTransfersTests : IDisposable
     }
 
     [Fact]
-    public void ASavedOwnTransfer_CanBeCorrected()
+    public void Selected_OnASavedOwnTransfer_CanBeCorrected()
     {
         Session.AddOwnIban(new OwnIban(Listed, ""));
         Import(AccountLevel.AmountsAndCategories);
@@ -238,7 +239,7 @@ public sealed class OwnTransfersTests : IDisposable
     }
 
     [Fact]
-    public void ADetectedOwnTransfer_IsLocked_AlsoInTheSaveMethods()
+    public void Apply_OnAnOwnTransferFoundByIban_SavesNothing()
     {
         Import();
         Session.AddOwnIban(new OwnIban(Listed, ""));
@@ -258,7 +259,7 @@ public sealed class OwnTransfersTests : IDisposable
     }
 
     [Fact]
-    public void TheSameFileAgain_AtTheLevelThatHidesTheTexts_UpdatesTheSavedCategory()
+    public void ImportFile_AgainAtTheLevelThatHidesTheTexts_UpdatesTheSavedCategory()
     {
         var path = Import(AccountLevel.AmountsAndCategories);
         var id = Session.FindAccount("NL00TEST0000000001", "EUR")!.Id;
@@ -283,7 +284,7 @@ public sealed class OwnTransfersTests : IDisposable
     }
 
     [Fact]
-    public void ADatabaseOfTheVersionBefore_OpensWithAnEmptyListAndItsData()
+    public void OpenWithWindowsKey_DatabaseOfTheVersionBefore_HasAnEmptyListAndItsData()
     {
         var path = Import();
         using (var command = Session.Connection.CreateCommand())
@@ -302,8 +303,47 @@ public sealed class OwnTransfersTests : IDisposable
         Assert.Equal(5, report.Accounts.Sum(account => account.AlreadyThere));
     }
 
+    [Theory]
+    [InlineData("Accounts")]
+    [InlineData("OwnIbans")]
+    public void Refresh_WithADamagedDataPage_ShowsTheError(string table)
+    {
+        Import();
+        Session.AddOwnIban(new OwnIban(Listed, ""));
+        var vault = new Vault(_temp.PathTo("data"), _protector);
+        _session = DamagedDatabase.ReopenWithTableDamaged(vault, Session, _temp.PathTo("data/networth.db"), table);
+
+        var model = Household();
+
+        if (table == "Accounts")
+        {
+            Assert.NotNull(model.Error);
+            Assert.Empty(model.Accounts);
+        }
+        else
+        {
+            Assert.NotNull(model.OwnError);
+            Assert.Empty(model.OwnIbans);
+            Assert.Equal(2, model.Accounts.Count);
+        }
+    }
+
     [Fact]
-    public void ABackup_HoldsTheList()
+    public void RefreshTexts_AfterARefusedIban_SaysItInTheNewLanguage()
+    {
+        var language = Language.English;
+        var model = new HouseholdViewModel(() => Session, () => Texts.For(language));
+        model.Refresh();
+        Add(model, "spaarrekening");
+
+        language = Language.Dutch;
+        model.RefreshTexts();
+
+        Assert.Equal(Texts.For(Language.Dutch).NotAnIban, model.OwnError);
+    }
+
+    [Fact]
+    public void Restore_ABackupWithOwnIbans_HoldsTheList()
     {
         var vault = new Vault(_temp.PathTo("data"), _protector);
         var recoveryKey = RecoveryKey.Generate();
