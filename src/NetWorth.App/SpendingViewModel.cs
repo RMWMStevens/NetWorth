@@ -26,7 +26,6 @@ public sealed class SpendingViewModel : INotifyPropertyChanged
     private CategorySpendingRow? _selected;
     // The picked category, kept over a refresh; a null category is spending without one.
     private (bool Has, Category? Category) _pick;
-    private bool _replacingRows;
     private bool _isTableVisible;
 
     public SpendingViewModel(Func<VaultSession?> session, Func<Texts> texts, FiltersViewModel filters, TimeProvider? clock = null)
@@ -86,14 +85,12 @@ public sealed class SpendingViewModel : INotifyPropertyChanged
         get => _selected;
         set
         {
-            // While the rows are replaced, the list box writes what it has selected itself. That is
-            // not a pick: the selection is restored right after. It also reports no selection while
-            // it is torn down.
-            if (_replacingRows || value is null)
+            if (value is null)
                 return;
 
             _selected = value;
             _pick = (true, value.Category);
+            MarkPicked();
             Changed(nameof(Selected));
             BuildDetail();
         }
@@ -120,7 +117,7 @@ public sealed class SpendingViewModel : INotifyPropertyChanged
         set
         {
             // The box reports -1 while its list is replaced; keep the pick then.
-            if (_replacingRows || value < 0 || value >= Rows.Count)
+            if (value < 0 || value >= Rows.Count)
                 return;
 
             Selected = Rows[value];
@@ -210,8 +207,6 @@ public sealed class SpendingViewModel : INotifyPropertyChanged
     {
         Changed(nameof(Texts));
         Changed(nameof(TableButtonText));
-        Changed(nameof(PickerNames));
-        Changed(nameof(PickerIndex));
         Refresh();
     }
 
@@ -249,11 +244,9 @@ public sealed class SpendingViewModel : INotifyPropertyChanged
         MovedRows = MovedPanels.Rows(Texts, _payments, month, YearMonths, flows?.Known([month]).Count > 0);
         BuildYear(flows, month, filter);
 
-        _replacingRows = true;
-        Changed(nameof(Rows));
-        _replacingRows = false;
         // Keep the picked category when the filters still show it, else take the largest.
         _selected = Rows.FirstOrDefault(row => _pick.Has && row.Category == _pick.Category) ?? Rows.FirstOrDefault();
+        MarkPicked();
         Changed(nameof(Selected));
         Changed(nameof(PickerNames));
         Changed(nameof(PickerIndex));
@@ -268,6 +261,15 @@ public sealed class SpendingViewModel : INotifyPropertyChanged
         Changed(nameof(MovedRows));
         Changed(nameof(HasMoved));
         BuildDetail();
+    }
+
+    // Marks the picked row, so the view can highlight it. The rows are rebuilt with the flag and
+    // the pick follows the new instance of its row.
+    private void MarkPicked()
+    {
+        Rows = Rows.Select(row => row with { IsPicked = ReferenceEquals(row, _selected) }).ToList();
+        _selected = Rows.FirstOrDefault(row => row.IsPicked);
+        Changed(nameof(Rows));
     }
 
     private void BuildYear(MonthlyFlows? flows, string month, CategoryFilter filter)

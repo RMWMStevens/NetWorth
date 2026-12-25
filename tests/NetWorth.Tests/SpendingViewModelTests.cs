@@ -96,6 +96,25 @@ public sealed class SpendingViewModelTests : IDisposable
     }
 
     [Fact]
+    public void PickerIndex_MarksThePickedRowAndKeepsItOverARefresh()
+    {
+        AddThreeMonths();
+        var (model, _) = NewModel();
+
+        model.PickerIndex = 1;
+
+        Assert.Equal(model.Rows[1].Category, model.Selected?.Category);
+        Assert.True(model.Rows[1].IsPicked);
+        Assert.Equal(1, model.Rows.Count(row => row.IsPicked));
+
+        model.Refresh();
+
+        Assert.Equal(1, model.PickerIndex);
+        Assert.True(model.Rows[1].IsPicked);
+        Assert.Equal(1, model.Rows.Count(row => row.IsPicked));
+    }
+
+    [Fact]
     public void Payments_BeyondEight_AreCountedInANote()
     {
         var account = Session.AddAccount(1);

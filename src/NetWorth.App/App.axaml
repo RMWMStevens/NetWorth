@@ -199,6 +199,10 @@
       <Setter Property="BorderBrush" Value="{StaticResource Line}" />
       <Setter Property="BorderThickness" Value="0,0,0,1" />
     </Style>
+    <!-- The row of the category the detail panel shows. -->
+    <Style Selector="Border.row.picked">
+      <Setter Property="Background" Value="{StaticResource Line}" />
+    </Style>
     <Style Selector="ListBox.table">
       <Setter Property="Background" Value="Transparent" />
     </Style>

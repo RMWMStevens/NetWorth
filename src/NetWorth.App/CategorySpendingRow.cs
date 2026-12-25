@@ -16,6 +16,6 @@ public sealed record CategorySpendingRow(
     bool IsMore,
     bool IsLess)
 {
-    /// <summary>The name a screen reader announces for the row.</summary>
-    public string AutomationName => $"{Name}, {Amount}, {Difference}";
+    /// <summary>Whether this row is the category the detail panel shows.</summary>
+    public bool IsPicked { get; init; }
 }

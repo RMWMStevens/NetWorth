@@ -9,7 +9,7 @@
        name, month and difference columns size to their content and are shared with the other rows
        of their list, so the bars line up and a wider font cannot cut a text; the bar takes what is
        left. -->
-  <Border Classes="row">
+  <Border Classes="row" Classes.picked="{Binding IsPicked}">
     <Grid ColumnSpacing="12">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="Auto" SharedSizeGroup="SpendingName" />

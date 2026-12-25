@@ -59,6 +59,7 @@
                        Foreground="{StaticResource Muted}" />
                 <ComboBox x:Name="CategoryBox"
                           MinHeight="44"
+                          HorizontalAlignment="Stretch"
                           ItemsSource="{Binding PickerNames}"
                           SelectedIndex="{Binding PickerIndex}"
                           AutomationProperties.Name="{Binding Texts.CategoryToShow}" />
