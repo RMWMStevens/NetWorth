@@ -124,9 +124,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
     public bool HasError => Error is not null;
 
     /// <summary>The text behind the (i) of the error line, when the error names missing columns.</summary>
-    public string? ErrorMore => _lastError is KnownErrorException { Kind: ErrorKind.MissingColumns, Items: { Count: > 0 } items }
-        ? string.Format(Texts.MissingColumnsMore, string.Join(", ", items))
-        : null;
+    public string? ErrorMore => ErrorText.More(Texts, _lastError);
 
     /// <summary>What the (i) of the error line is about: the file that caused it.</summary>
     public string? ErrorAbout => ErrorMore is null ? null : _lastErrorFile;
@@ -870,7 +868,6 @@ public sealed class ImportViewModel : INotifyPropertyChanged
                 if (report.Refused && report.Error is { } refusedError)
                 {
                     // A file the app cannot read: "-" in the table, and the reason once, here in "To look at".
-                    var (reason, more) = RefusedReason(refusedError);
                     rows.Add(new ImportTableRow(() => Texts)
                     {
                         FileName = report.FileName,
@@ -883,8 +880,8 @@ public sealed class ImportViewModel : INotifyPropertyChanged
                     entries.Add(new LookAtEntry(() => Texts)
                     {
                         Title = string.Format(Texts.FileNotReadTitle, report.FileName),
-                        Detail = reason,
-                        More = more,
+                        Detail = ErrorText.For(Texts, refusedError),
+                        More = ErrorText.More(Texts, refusedError),
                         MoreAbout = report.FileName,
                     });
                     continue;
@@ -1049,19 +1046,13 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         Changed(nameof(HasImportHint));
     }
 
-    // The red line of a file the app cannot read: how many columns are missing, and behind the (i) their names.
+    // The red line of a file the app cannot read: the reason, and behind the (i) the column names
+    // when columns are missing.
     private RefusedLine RefusedLineOf(string path, Exception error)
     {
         var fileName = Path.GetFileName(path);
-        var (reason, more) = RefusedReason(error);
-        return new RefusedLine(() => Texts, fileName, $"{fileName}: {reason}", more);
+        return new RefusedLine(() => Texts, fileName, $"{fileName}: {ErrorText.For(Texts, error)}", ErrorText.More(Texts, error));
     }
-
-    // The reason of a file the app cannot read, short, and the text behind its (i) when it has one.
-    private (string Reason, string? More) RefusedReason(Exception error) =>
-        error is KnownErrorException { Kind: ErrorKind.MissingColumns, Items: { Count: > 0 } items }
-            ? (string.Format(Texts.MissingColumns, items.Count), string.Format(Texts.MissingColumnsMore, string.Join(", ", items)))
-            : (ErrorText.For(Texts, error), null);
 
     // The error in the current language, with the file name in front when a file caused it.
     private string TranslatedError() => _lastErrorFile is null

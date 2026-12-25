@@ -26,9 +26,15 @@ internal static class ErrorText
         ErrorKind.NotARabobankCsv => texts.NotARabobankCsv,
         ErrorKind.NotATradeRepublicCsv => texts.NotATradeRepublicCsv,
         // The line says how many columns are missing; the (i) on the Import screen names them.
-        ErrorKind.MissingColumns => string.Format(texts.MissingColumns, known.Items?.Count ?? 0),
+        ErrorKind.MissingColumns => string.Format(texts.MissingColumns, known.Items!.Count),
         _ => Fallback(texts, known),
     };
+
+    /// <summary>The text behind the (i) of an error line, when the error names missing columns.</summary>
+    public static string? More(Texts texts, Exception? error) =>
+        error is KnownErrorException { Kind: ErrorKind.MissingColumns, Items: { } items }
+            ? string.Format(texts.MissingColumnsMore, string.Join(", ", items))
+            : null;
 
     private static string Fallback(Texts texts, Exception error) => $"{texts.ErrorUnexpected}\n{error.Message}";
 }
