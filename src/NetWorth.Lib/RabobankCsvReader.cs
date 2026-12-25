@@ -110,7 +110,7 @@ public static class RabobankCsvReader
 
         if (missing.Count > 0)
         {
-            throw new KnownErrorException(ErrorKind.MissingColumns, string.Join(", ", missing));
+            throw new KnownErrorException(ErrorKind.MissingColumns, string.Join(", ", missing), missing);
         }
 
         return positions;

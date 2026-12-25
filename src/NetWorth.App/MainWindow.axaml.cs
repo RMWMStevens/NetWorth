@@ -112,7 +112,7 @@ public partial class MainWindow : Window
         }
         catch (Exception error)
         {
-            await new MessageWindow(Texts, ErrorText.For(Texts, error)).ShowDialog(this);
+            await new MessageWindow(Texts, ErrorText.For(Texts, error), isError: true).ShowDialog(this);
         }
     }
 
@@ -306,20 +306,32 @@ public partial class MainWindow : Window
             return;
 
         string message;
+        bool isError;
         try
         {
             var (path, dateError) = BackUp(_vault, folder);
-            message = $"{Texts.BackupDone}\n{path}";
-            if (dateError is not null)
-                message += $"\n{Texts.BackupDateNotSaved}\n{ErrorText.For(Texts, dateError)}";
+            (message, isError) = BackupMessage(path, dateError);
         }
         catch (Exception error)
         {
             message = ErrorText.For(Texts, error);
+            isError = true;
         }
 
         _household?.ReadLastBackup();
-        await new MessageWindow(Texts, message).ShowDialog(this);
+        await new MessageWindow(Texts, message, isError).ShowDialog(this);
+    }
+
+    // The message the backup ends with, and whether it shows in red. Internal so a test can check
+    // the decision without the folder picker and the dialog.
+    internal (string Message, bool IsError) BackupMessage(string path, Exception? dateError)
+    {
+        var message = $"{Texts.BackupDone}\n{path}";
+        if (dateError is null)
+            return (message, false);
+
+        // The date not saving is an error too, so the message shows in red.
+        return ($"{message}\n{Texts.BackupDateNotSaved}\n{ErrorText.For(Texts, dateError)}", true);
     }
 
     // The date is saved before the copy is made, so a restored backup shows its own date. A database
@@ -424,7 +436,7 @@ public partial class MainWindow : Window
             }
             catch (Exception error)
             {
-                await new MessageWindow(Texts, ErrorText.For(Texts, error)).ShowDialog(this);
+                await new MessageWindow(Texts, ErrorText.For(Texts, error), isError: true).ShowDialog(this);
             }
         }
     }

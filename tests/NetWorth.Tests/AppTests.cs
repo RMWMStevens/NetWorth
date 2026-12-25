@@ -108,6 +108,16 @@ public sealed class AppTests : IDisposable
     }
 
     [Fact]
+    public void ErrorText_MissingColumnsWithoutItems_CountsZero()
+    {
+        var dutch = Texts.For(Language.Dutch);
+
+        var text = ErrorText.For(dutch, new KnownErrorException(ErrorKind.MissingColumns, "raw"));
+
+        Assert.Equal(string.Format(dutch.MissingColumns, 0), text);
+    }
+
+    [Fact]
     public void ErrorText_UnknownCase_PutsTheRawMessageUnderATranslatedFirstLine()
     {
         var dutch = Texts.For(Language.Dutch);

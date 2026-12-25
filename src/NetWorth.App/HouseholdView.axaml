@@ -105,29 +105,51 @@
                     SelectedIndex="{Binding OwnerIndex}"
                     AutomationProperties.Name="{Binding Texts.OwnerLabel}" />
           <Label Content="{Binding Texts.LevelLabel}" Target="LevelBox" />
-          <ComboBox x:Name="LevelBox"
-                    HorizontalAlignment="Stretch" MinHeight="44"
-                    ItemsSource="{Binding LevelNames}"
-                    SelectedIndex="{Binding LevelIndex}"
-                    AutomationProperties.Name="{Binding Texts.LevelLabel}" />
+          <local:MoreInfo Placement="Field"
+                          Texts="{Binding Texts}"
+                          About="{Binding Texts.LevelLabel}"
+                          More="{Binding Texts.LevelNoteMore}">
+            <local:MoreInfo.Header>
+              <ComboBox x:Name="LevelBox"
+                        HorizontalAlignment="Stretch" MinHeight="44"
+                        ItemsSource="{Binding LevelNames}"
+                        SelectedIndex="{Binding LevelIndex}"
+                        AutomationProperties.Name="{Binding Texts.LevelLabel}" />
+            </local:MoreInfo.Header>
+          </local:MoreInfo>
           <!-- The note stays by the level that causes it, above Save: a warning shows before it is pressed. -->
-          <TextBlock Classes="muted" Text="{Binding Texts.LevelNote}" IsVisible="{Binding !HasNote}" />
-          <TextBlock x:Name="NoteText"
-                     Classes="muted"
-                     Text="{Binding Note}"
-                     IsVisible="{Binding HasNote}"
-                     AutomationProperties.LiveSetting="Polite" />
+          <local:MoreInfo Placement="Line"
+                          Texts="{Binding Texts}"
+                          About="{Binding Texts.SaveButton}"
+                          More="{Binding NoteMore}"
+                          IsVisible="{Binding HasNote}">
+            <local:MoreInfo.Header>
+              <TextBlock x:Name="NoteText"
+                         Text="{Binding Note}"
+                         TextWrapping="Wrap"
+                         Classes.warn="{Binding NoteIsWarning}"
+                         Classes.muted="{Binding !NoteIsWarning}"
+                         AutomationProperties.LiveSetting="Polite" />
+            </local:MoreInfo.Header>
+          </local:MoreInfo>
           <StackPanel Spacing="6" IsVisible="{Binding AsksTransferIban}">
             <Label Content="{Binding Texts.TransferIbanLabel}" Target="IbanBox" />
-            <!-- The box comes last: Tab scrolls to the focused control, so the note is then in view too. -->
-            <TextBlock x:Name="IbanNoteText" Classes="muted" Text="{Binding Texts.TransferIbanNote}" />
-            <TextBox x:Name="IbanBox"
-                     Text="{Binding TransferIban}"
-                     AutomationProperties.Name="{Binding Texts.TransferIbanLabel}" />
+            <!-- The box comes last: Tab scrolls to the focused control, so the open text is then in view too. -->
+            <local:MoreInfo Placement="Field"
+                            Texts="{Binding Texts}"
+                            About="{Binding Texts.TransferIbanLabel}"
+                            More="{Binding Texts.TransferIbanNoteMore}">
+              <local:MoreInfo.Header>
+                <TextBox x:Name="IbanBox"
+                         Text="{Binding TransferIban}"
+                         AutomationProperties.Name="{Binding Texts.TransferIbanLabel}" />
+              </local:MoreInfo.Header>
+            </local:MoreInfo>
           </StackPanel>
-          <TextBlock Classes="muted"
+          <TextBlock Classes="bad"
                      Text="{Binding Error}"
                      IsVisible="{Binding HasError}"
+                     TextWrapping="Wrap"
                      AutomationProperties.LiveSetting="Polite" />
           <Button x:Name="SaveButton"
                   Classes="main"
@@ -141,8 +163,17 @@
       <!-- Own accounts without a bank file, typed by their IBAN. -->
       <Border x:Name="OwnIbansPanel" Grid.Row="1" Classes="panel">
         <StackPanel Spacing="8">
-          <TextBlock Classes="title" Text="{Binding Texts.OwnIbansTitle}" AutomationProperties.HeadingLevel="2" />
-          <TextBlock Classes="muted" Text="{Binding Texts.OwnIbansNote}" />
+          <local:MoreInfo Placement="Title"
+                          Texts="{Binding Texts}"
+                          About="{Binding Texts.OwnIbansTitle}"
+                          More="{Binding Texts.OwnIbansNoteMore}">
+            <local:MoreInfo.Header>
+              <TextBlock Classes="title" Text="{Binding Texts.OwnIbansTitle}" AutomationProperties.HeadingLevel="2" />
+            </local:MoreInfo.Header>
+            <local:MoreInfo.Short>
+              <TextBlock Classes="muted" Text="{Binding Texts.OwnIbansNote}" />
+            </local:MoreInfo.Short>
+          </local:MoreInfo>
           <StackPanel IsVisible="{Binding HasOwnIbans}">
             <Border Classes="row">
               <Grid Margin="9,0,6,0" ColumnDefinitions="2*,3*,2*,2*" ColumnSpacing="12">
@@ -220,16 +251,20 @@
                     VerticalAlignment="Bottom"
                     Margin="0,0,0,8" />
           </WrapPanel>
-          <TextBlock Text="{Binding OwnError}"
+          <TextBlock Classes="bad"
+                     Text="{Binding OwnError}"
                      IsVisible="{Binding HasOwnError}"
                      TextWrapping="Wrap"
                      AutomationProperties.LiveSetting="Polite" />
-          <TextBlock Classes="muted" Text="{Binding Texts.OwnIbanOwnerNote}" />
-          <TextBlock Classes="muted" Text="{Binding Texts.OwnIbanBalanceNote}" />
-          <TextBlock x:Name="OldPaymentsNoteText"
-                     Classes="muted"
-                     Text="{Binding Texts.OwnIbanOldPaymentsNote}"
-                     IsVisible="{Binding ShowOldPaymentsNote}" />
+          <local:MoreInfo Placement="Line"
+                          Texts="{Binding Texts}"
+                          About="{Binding Texts.OwnIbanOldPaymentsNote}"
+                          More="{Binding Texts.OwnIbanOldPaymentsNoteMore}"
+                          IsVisible="{Binding ShowOldPaymentsNote}">
+            <local:MoreInfo.Header>
+              <TextBlock x:Name="OldPaymentsNoteText" Classes="muted" Text="{Binding Texts.OwnIbanOldPaymentsNote}" TextWrapping="Wrap" />
+            </local:MoreInfo.Header>
+          </local:MoreInfo>
         </StackPanel>
       </Border>
 
@@ -247,9 +282,10 @@
             </StackPanel>
           </Grid>
           <TextBlock Classes="muted" Text="{Binding Texts.NamesNote}" />
-          <TextBlock Classes="muted"
+          <TextBlock Classes="bad"
                      Text="{Binding PeopleError}"
                      IsVisible="{Binding HasPeopleError}"
+                     TextWrapping="Wrap"
                      AutomationProperties.LiveSetting="Polite" />
           <Button x:Name="SaveNamesButton"
                   Content="{Binding Texts.SaveNames}"
@@ -260,16 +296,25 @@
 
       <Grid x:Name="BottomPanels" Grid.Row="2" Grid.ColumnSpan="2" ColumnDefinitions="*,*" ColumnSpacing="12">
         <Border Classes="panel">
-          <StackPanel Spacing="8">
-            <TextBlock Classes="title" Text="{Binding Texts.LockTitle}" AutomationProperties.HeadingLevel="2" />
-            <TextBlock Text="{Binding Texts.LockText}" TextWrapping="Wrap" />
-            <TextBlock Text="{Binding Texts.LockKeyWarning}" TextWrapping="Wrap" Foreground="{StaticResource Warn}" />
-          </StackPanel>
+          <local:MoreInfo Placement="Title"
+                          Texts="{Binding Texts}"
+                          About="{Binding Texts.LockTitle}"
+                          More="{Binding Texts.LockTextMore}">
+            <local:MoreInfo.Header>
+              <TextBlock Classes="title" Text="{Binding Texts.LockTitle}" AutomationProperties.HeadingLevel="2" />
+            </local:MoreInfo.Header>
+            <local:MoreInfo.Short>
+              <StackPanel Spacing="8">
+                <TextBlock Classes="muted" Text="{Binding Texts.LockText}" />
+                <TextBlock Classes="warn" Text="{Binding Texts.LockKeyWarning}" />
+              </StackPanel>
+            </local:MoreInfo.Short>
+          </local:MoreInfo>
         </Border>
         <Border Grid.Column="1" Classes="panel">
           <StackPanel Spacing="8">
             <TextBlock Classes="title" Text="{Binding Texts.BackupTitle}" AutomationProperties.HeadingLevel="2" />
-            <TextBlock x:Name="LastBackupText" Text="{Binding LastBackupText}" TextWrapping="Wrap" />
+            <TextBlock x:Name="LastBackupText" Classes="muted" Text="{Binding LastBackupText}" />
             <TextBlock Classes="muted" Text="{Binding Texts.NoInternet}" />
             <WrapPanel>
               <Button x:Name="MakeBackupButton" Content="{Binding Texts.MakeBackup}" Margin="0,0,8,0" />

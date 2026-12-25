@@ -56,6 +56,9 @@ public sealed class ImportViewModel : INotifyPropertyChanged
     /// <summary>The ready table: one row per file and account, with what the import will do.</summary>
     public IReadOnlyList<ImportTableRow> ReadyRows { get; private set; } = [];
 
+    /// <summary>The files the app cannot read: the red line under the ready table, with the text behind its (i).</summary>
+    public IReadOnlyList<RefusedLine> RefusedLines { get; private set; } = [];
+
     public bool HasPreview => _files.Count > 0;
 
     public string ReadyTitle => string.Format(Texts.ReadyToImport, _files.Count);
@@ -113,10 +116,18 @@ public sealed class ImportViewModel : INotifyPropertyChanged
             _error = value;
             Changed(nameof(Error));
             Changed(nameof(HasError));
+            Changed(nameof(ErrorMore));
+            Changed(nameof(ErrorAbout));
         }
     }
 
     public bool HasError => Error is not null;
+
+    /// <summary>The text behind the (i) of the error line, when the error names missing columns.</summary>
+    public string? ErrorMore => ErrorText.More(Texts, _lastError);
+
+    /// <summary>What the (i) of the error line is about: the file that caused it.</summary>
+    public string? ErrorAbout => ErrorMore is null ? null : _lastErrorFile;
 
     /// <summary>The report table: the same rows as the ready table, now with the owner.</summary>
     public IReadOnlyList<ImportTableRow> ReportRows { get; private set; } = [];
@@ -236,6 +247,10 @@ public sealed class ImportViewModel : INotifyPropertyChanged
             }
 
             AskEachLevelOnce();
+            // The refused lines are made once per pick; an owner or level pick re-reads the rows
+            // but keeps these objects, so an open (i) on a refused line stays open.
+            RefusedLines = _refused.Select(item => new RefusedLine(() => Texts, item.Path, item.Error)).ToList();
+            Changed(nameof(RefusedLines));
             BuildReadyRows();
             Changed(nameof(Accounts));
             ChangedPreviewState();
@@ -289,7 +304,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         // A file that could not be read stays in the report as refused, after the imported ones.
         foreach (var (path, error) in _refused)
         {
-            reports.Add(new FileImportReport { FileName = Path.GetFileName(path), Stopped = true, Error = error });
+            reports.Add(new FileImportReport { FileName = Path.GetFileName(path), Stopped = true, Error = error, Refused = true });
         }
 
         _lastReports = reports;
@@ -316,10 +331,12 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         _previews = [];
         Accounts = [];
         ReadyRows = [];
+        RefusedLines = [];
         _linked = [];
         _recategorizes = false;
         Changed(nameof(Accounts));
         Changed(nameof(ReadyRows));
+        Changed(nameof(RefusedLines));
         ChangedPreviewState();
     }
 
@@ -339,9 +356,16 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         }
 
         ChangedPreviewState();
+        // The refused lines and the look-at entries keep their objects over a language switch, so
+        // an open (i) on them stays open; only their texts are read again.
+        foreach (var line in RefusedLines)
+        {
+            line.RefreshTexts();
+        }
+
         if (_lastReports is not null)
         {
-            BuildReport(_lastReports);
+            BuildReport(_lastReports, keepEntries: true);
         }
 
         if (_lastError is not null)
@@ -630,8 +654,8 @@ public sealed class ImportViewModel : INotifyPropertyChanged
                     AccountIsBad = true,
                     PeriodText = "-",
                     Stopped = true,
-                    BalanceText = ErrorText.For(Texts, error),
-                    Kind = ImportTableRow.BalanceKind.Stopped,
+                    BalanceText = "-",
+                    Kind = ImportTableRow.BalanceKind.None,
                 });
             }
         }
@@ -825,8 +849,10 @@ public sealed class ImportViewModel : INotifyPropertyChanged
     }
 
     // The report: the same table as the ready one, now with the owner, the dates the data covers,
-    // and "To look at" with one entry per gap, missing IBAN or refused file.
-    private void BuildReport(IReadOnlyList<FileImportReport> reports)
+    // and "To look at" with one entry per gap, missing IBAN or refused file. With keepEntries (a
+    // language switch) the entry objects stay and only their texts are read again, so an open (i)
+    // stays open.
+    private void BuildReport(IReadOnlyList<FileImportReport> reports, bool keepEntries = false)
     {
         var rows = new List<ImportTableRow>();
         var entries = new List<LookAtEntry>();
@@ -850,23 +876,42 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         {
             if (report.Stopped)
             {
-                var detail = report.ConflictDate is { } conflictDate
-                    ? string.Format(Texts.ImportStopped, DateText(conflictDate))
-                    : report.Error is { } error ? ErrorText.For(Texts, error) : Texts.NotImported;
+                if (report.Refused && report.Error is { } refusedError)
+                {
+                    // A file the app cannot read: "-" in the table, and the reason once, here in "To look at".
+                    rows.Add(new ImportTableRow(() => Texts)
+                    {
+                        FileName = report.FileName,
+                        AccountName = Texts.NotImported,
+                        AccountIsBad = true,
+                        Stopped = true,
+                        BalanceText = "-",
+                        Kind = ImportTableRow.BalanceKind.None,
+                    });
+                    entries.Add(new LookAtEntry(() => Texts, texts => new LookAtEntry.Content(
+                        string.Format(texts.FileNotReadTitle, report.FileName),
+                        ErrorText.For(texts, refusedError),
+                        ErrorText.More(texts, refusedError),
+                        report.FileName)));
+                    continue;
+                }
+
+                // The reason of a stopped file, in the given language.
+                string StoppedDetail(Texts texts) => report.ConflictDate is { } date
+                    ? string.Format(texts.ImportStopped, DateText(date))
+                    : report.Error is { } stopError ? ErrorText.For(texts, stopError) : texts.NotImported;
                 rows.Add(new ImportTableRow(() => Texts)
                 {
                     FileName = report.FileName,
                     AccountName = Texts.NotImported,
                     AccountIsBad = true,
                     Stopped = true,
-                    BalanceText = detail,
+                    BalanceText = StoppedDetail(Texts),
                     Kind = ImportTableRow.BalanceKind.Stopped,
                 });
-                entries.Add(new LookAtEntry
-                {
-                    Title = string.Format(report.ConflictDate is null ? Texts.FileNotReadTitle : Texts.FileNotImportedTitle, report.FileName),
-                    Detail = detail,
-                });
+                entries.Add(new LookAtEntry(() => Texts, texts => new LookAtEntry.Content(
+                    string.Format(report.ConflictDate is null ? texts.FileNotReadTitle : texts.FileNotImportedTitle, report.FileName),
+                    StoppedDetail(texts))));
                 continue;
             }
 
@@ -895,40 +940,48 @@ public sealed class ImportViewModel : INotifyPropertyChanged
 
                 foreach (var gap in account.BalanceGaps)
                 {
-                    entries.Add(new LookAtEntry
-                    {
-                        Title = string.Format(Texts.GapEntryTitle, account.Name, DateText(gap)),
-                        Detail = Texts.GapEntryDetail,
-                    });
+                    entries.Add(new LookAtEntry(() => Texts, texts => new LookAtEntry.Content(
+                        string.Format(texts.GapEntryTitle, account.Name, DateText(gap)),
+                        texts.GapEntryDetail)));
                 }
 
                 if (account.AsksTransferIban)
                 {
                     var id = _session()?.FindAccount(account.Account.Iban, account.Account.Currency)?.Id;
-                    entries.Add(new LookAtEntry
-                    {
-                        Title = string.Format(Texts.NoIbanEntryTitle, account.Name),
-                        Detail = Texts.NoIbanEntryDetail,
-                        ActionText = id is null ? null : Texts.FillInIban,
-                        AccountId = id,
-                    });
+                    entries.Add(new LookAtEntry(() => Texts, texts => new LookAtEntry.Content(
+                        string.Format(texts.NoIbanEntryTitle, account.Name),
+                        texts.NoIbanEntryDetail,
+                        ActionText: id is null ? null : texts.FillInIban), id));
                 }
             }
         }
 
         if (sumsAllRows)
         {
-            entries.Add(new LookAtEntry { Title = Texts.NoBalanceEntryTitle, Detail = Texts.NoBalanceEntryDetail });
+            entries.Add(new LookAtEntry(() => Texts, texts => new LookAtEntry.Content(texts.NoBalanceEntryTitle, texts.NoBalanceEntryDetail)));
         }
 
         ReportRows = rows;
-        LookAtEntries = entries;
+        if (keepEntries)
+        {
+            // The walk above still builds the entries and they are discarded; the kept objects
+            // only read their texts again.
+            foreach (var entry in LookAtEntries)
+            {
+                entry.RefreshTexts();
+            }
+        }
+        else
+        {
+            LookAtEntries = entries;
+            Changed(nameof(LookAtEntries));
+        }
+
         ReportTitle = string.Format(Texts.ImportedCount, totalNew.ToString("N0", CultureInfo.CurrentCulture));
         HasImportedCheck = totalNew > 0;
         ReportDate = _reportTime?.ToString("d MMMM yyyy, HH:mm", CultureInfo.CurrentCulture) ?? "";
         _dataCovers = DataCoversText();
         Changed(nameof(ReportRows));
-        Changed(nameof(LookAtEntries));
         Changed(nameof(ReportTitle));
         Changed(nameof(HasImportedCheck));
         Changed(nameof(ReportDate));

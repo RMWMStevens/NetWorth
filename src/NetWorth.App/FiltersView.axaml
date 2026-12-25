@@ -60,13 +60,13 @@
         </ComboBox.ItemTemplate>
       </ComboBox>
     </StackPanel>
-    <TextBlock Text="{Binding Error}"
+    <TextBlock Classes="bad"
+               Text="{Binding Error}"
                IsVisible="{Binding HasError}"
                MaxWidth="360"
                Margin="0,0,0,4"
                TextWrapping="Wrap"
                VerticalAlignment="Bottom"
-               Foreground="{StaticResource Muted}"
                AutomationProperties.LiveSetting="Polite" />
   </WrapPanel>
 </UserControl>

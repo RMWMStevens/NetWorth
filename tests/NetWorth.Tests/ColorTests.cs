@@ -23,6 +23,8 @@ public class ColorTests
     [InlineData("Good", "Soft", 4.5)]
     [InlineData("Bad", "Surface", 4.5)]
     [InlineData("Bad", "Soft", 4.5)]
+    [InlineData("Bad", "Bg", 4.5)]
+    [InlineData("Warn", "Bg", 4.5)]
     [InlineData("Muted", "Soft", 4.5)]
     [InlineData("Bg", "Accent", 4.5)]
     [InlineData("Bg", "Violet", 4.5)]

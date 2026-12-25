@@ -24,6 +24,10 @@ public sealed partial class HouseholdViewModel : INotifyPropertyChanged
     private string _transferIban = "";
     private string? _error;
     private string? _note;
+    private bool _noteIsWarning;
+    // Set while a language switch replaces the account list: the pickers report no selection for a
+    // moment then, and the note must not clear, so an open (i) on it stays open.
+    private bool _replacingAccounts;
     private List<(OwnIban Own, int Payments)> _ownRead = [];
     private OwnIbanRow? _selectedOwnIban;
     private string _newIban = "";
@@ -66,7 +70,6 @@ public sealed partial class HouseholdViewModel : INotifyPropertyChanged
             Changed(nameof(NamePlaceholder));
             Changed(nameof(KindIndex));
             Changed(nameof(AsksKind));
-            _note = null;
             Error = null;
             Changed(nameof(Selected));
             Changed(nameof(HasSelection));
@@ -74,8 +77,10 @@ public sealed partial class HouseholdViewModel : INotifyPropertyChanged
             Changed(nameof(LevelIndex));
             Changed(nameof(TransferIban));
             Changed(nameof(AsksTransferIban));
-            Changed(nameof(Note));
-            Changed(nameof(HasNote));
+            if (!_replacingAccounts)
+            {
+                SetNote(null, false);
+            }
         }
     }
 
@@ -172,18 +177,15 @@ public sealed partial class HouseholdViewModel : INotifyPropertyChanged
 
     public bool HasError => Error is not null;
 
-    public string? Note
-    {
-        get => _note;
-        private set
-        {
-            _note = value;
-            Changed(nameof(Note));
-            Changed(nameof(HasNote));
-        }
-    }
+    public string? Note => _note;
 
     public bool HasNote => Note is not null;
+
+    /// <summary>Whether the note warns that Save deletes data, so it carries an (i) and the warn colour.</summary>
+    public bool NoteIsWarning => _noteIsWarning;
+
+    /// <summary>The text behind the (i) of the note, when the note warns; null otherwise, so no button shows.</summary>
+    public string? NoteMore => _noteIsWarning ? Texts.LevelStricterNoteMore : null;
 
     public IReadOnlyList<OwnIbanRow> OwnIbans { get; private set; } = [];
 
@@ -439,7 +441,7 @@ public sealed partial class HouseholdViewModel : INotifyPropertyChanged
     public void Save()
     {
         Error = null;
-        Note = null;
+        SetNote(null, false);
         var session = _session();
         var selected = Selected;
         if (session is null || selected is null)
@@ -504,7 +506,7 @@ public sealed partial class HouseholdViewModel : INotifyPropertyChanged
             });
             transaction.Commit();
             ReadAccounts();
-            Note = (int)newLevel < (int)oldLevel ? Texts.LevelWiderNote : Texts.SavedNote;
+            SetNote((int)newLevel < (int)oldLevel ? Texts.LevelWiderNote : Texts.SavedNote, false);
         }
         catch (Exception error)
         {
@@ -531,11 +533,20 @@ public sealed partial class HouseholdViewModel : INotifyPropertyChanged
         // New rows carry the new language; the same list instance would leave the old words drawn.
         var previousId = Selected?.Id;
         var today = DateOnly.FromDateTime(_clock.GetLocalNow().DateTime);
-        Accounts = Accounts.Select(row => new AccountRow(row.Account, () => Texts, row.Data, today)).ToList();
-        Changed(nameof(Accounts));
-        _selected = Accounts.FirstOrDefault(row => row.Id == previousId) ?? Accounts.FirstOrDefault();
-        Changed(nameof(Selected));
-        Changed(nameof(HasSelection));
+        _replacingAccounts = true;
+        try
+        {
+            Accounts = Accounts.Select(row => new AccountRow(row.Account, () => Texts, row.Data, today)).ToList();
+            Changed(nameof(Accounts));
+            _selected = Accounts.FirstOrDefault(row => row.Id == previousId) ?? Accounts.FirstOrDefault();
+            Changed(nameof(Selected));
+            Changed(nameof(HasSelection));
+        }
+        finally
+        {
+            _replacingAccounts = false;
+        }
+
         UpdateNote();
         ShowOwnIbans();
     }
@@ -598,13 +609,23 @@ public sealed partial class HouseholdViewModel : INotifyPropertyChanged
     private void UpdateNote()
     {
         var account = Selected?.Account;
-        Note = account is null
-            ? null
-            : _levelIndex > (int)account.Level
-                ? Texts.LevelStricterNote
-                : _levelIndex < (int)account.Level
-                    ? Texts.LevelWiderNote
-                    : null;
+        var stricter = account is not null && _levelIndex > (int)account.Level;
+        SetNote(
+            account is null ? null
+                : stricter ? Texts.LevelStricterNote
+                : _levelIndex < (int)account.Level ? Texts.LevelWiderNote
+                : null,
+            stricter);
+    }
+
+    private void SetNote(string? note, bool isWarning)
+    {
+        _note = note;
+        _noteIsWarning = isWarning;
+        Changed(nameof(Note));
+        Changed(nameof(HasNote));
+        Changed(nameof(NoteIsWarning));
+        Changed(nameof(NoteMore));
     }
 
     private void Changed(string property) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));

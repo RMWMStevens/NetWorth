@@ -47,10 +47,10 @@
                      TextWrapping="Wrap"
                      Foreground="{StaticResource Muted}" />
           <TextBlock DockPanel.Dock="Top"
+                     Classes="bad"
                      Text="{Binding ReadError}"
                      IsVisible="{Binding HasReadError}"
                      TextWrapping="Wrap"
-                     Foreground="{StaticResource Muted}"
                      AutomationProperties.LiveSetting="Polite" />
           <ListBox x:Name="PaymentList"
                    Classes="table"
@@ -241,10 +241,10 @@
                        TextWrapping="Wrap"
                        Foreground="{StaticResource Muted}"
                        AutomationProperties.LiveSetting="Polite" />
-            <TextBlock Text="{Binding Error}"
+            <TextBlock Classes="bad"
+                       Text="{Binding Error}"
                        IsVisible="{Binding HasError}"
                        TextWrapping="Wrap"
-                       Foreground="{StaticResource Muted}"
                        AutomationProperties.LiveSetting="Polite" />
           </StackPanel>
         </ScrollViewer>

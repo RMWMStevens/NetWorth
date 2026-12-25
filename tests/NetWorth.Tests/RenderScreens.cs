@@ -4,6 +4,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using NetWorth.App;
 using NetWorth.DAL;
 using NetWorth.Lib;
@@ -101,14 +102,45 @@ public sealed class RenderScreens
                 {
                     preview.ChooseOwner(AccountOwner.Me);
                 }
+
+                // The same pick with every (i) open, next to the mockup that shows the open text.
+                window.Height = 1600;
+                SetAll(window, Screen.Import, true);
+                Save(window, Path.Combine(folder!, "Import-ready-open-1920.png"));
+                SetAll(window, Screen.Import, false);
+                window.Height = height;
             }
 
             Save(window, Path.Combine(folder!, $"Import-ready-{width}.png"));
         }
 
+        // The screens with every (i) open, next to the mockups that show the open text. Household
+        // picks a stricter level first, so the warning line and its (i) show, as the mockup does.
+        window.Width = 1920;
+        window.Height = 1600;
+        var household = (HouseholdViewModel)window.FindControl<HouseholdView>("HouseholdView")!.DataContext!;
+        foreach (var screen in new[] { Screen.Household, Screen.Overview, Screen.Spending, Screen.FixedCosts, Screen.Values })
+        {
+            main.Selected = main.Screens.Single(item => item.Screen == screen);
+            if (screen == Screen.Household)
+            {
+                household.LevelIndex = (int)AccountLevel.BalancesOnly;
+            }
+
+            SetAll(window, screen, true);
+            Save(window, Path.Combine(folder!, $"{screen}-open-1920.png"));
+            SetAll(window, screen, false);
+            if (screen == Screen.Household)
+            {
+                household.LevelIndex = (int)AccountLevel.Everything;
+            }
+        }
+
         // The report, at the wide width: the waiting owner is chosen and the import runs.
         window.Width = 1920;
         window.Height = 1080;
+        main.Selected = main.Screens.Single(item => item.Screen == Screen.Import);
+        Dispatcher.UIThread.RunJobs();
         foreach (var preview in import.Accounts.Where(preview => preview.IsNew))
         {
             preview.ChooseOwner(AccountOwner.Me);
@@ -116,6 +148,28 @@ public sealed class RenderScreens
 
         import.Import();
         Save(window, Path.Combine(folder!, "Import-done-1920.png"));
+
+        // Transactions on a damaged data page, so the picture shows the red read error.
+        // DamageTable closes the given session.
+        using (var damaged = MemoryDatabase.DamageTable(session, "Transactions"))
+        {
+            var broken = new MainWindow(damaged, vault, Language.English, _ => { });
+            try
+            {
+                broken.Show();
+                broken.Width = 1920;
+                broken.Height = 1080;
+                var brokenMain = (MainViewModel)broken.DataContext!;
+                brokenMain.Selected = brokenMain.Screens.Single(item => item.Screen == Screen.Transactions);
+                Dispatcher.UIThread.RunJobs();
+                Save(broken, Path.Combine(folder!, "Transactions-error-1920.png"));
+            }
+            finally
+            {
+                broken.Close();
+                Dispatcher.UIThread.RunJobs();
+            }
+        }
 
         window.Close();
         RenderSetupWindows(temp, folder!);
@@ -129,6 +183,9 @@ public sealed class RenderScreens
         var first = new VaultWindow(vault, texts, VaultMode.FirstRun);
         first.Show();
         Save(first, Path.Combine(folder, "Window-first-run.png"));
+        SetAll(first, true);
+        Save(first, Path.Combine(folder, "Window-first-run-open.png"));
+        SetAll(first, false);
         ((VaultViewModel)first.DataContext!).Create();
         Save(first, Path.Combine(folder, "Window-recovery-key.png"));
         first.Close();
@@ -141,10 +198,34 @@ public sealed class RenderScreens
             window.Close();
         }
 
+        // The app opens the failed window only with an error (App.ChooseStart), so draw it with one.
+        var failed = new VaultWindow(vault, texts, VaultMode.Failed, initialError: texts.NotABackup);
+        failed.Show();
+        Save(failed, Path.Combine(folder, "Window-failed.png"));
+        failed.Close();
+
         var message = new MessageWindow(texts, texts.RestoreWarning);
         message.Show();
         Save(message, Path.Combine(folder, "Window-message.png"));
         message.Close();
+    }
+
+    private static void SetAll(Window window, Screen screen, bool open) =>
+        SetAll(window.FindControl<Control>($"{screen}View")!, open);
+
+    private static void SetAll(Control root, bool open)
+    {
+        // A list row can materialize only in the first pass after a pick, so walk twice.
+        for (var turn = 0; turn < 2; turn++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            foreach (var info in root.GetVisualDescendants().OfType<MoreInfo>())
+            {
+                info.IsOpen = open;
+            }
+        }
+
+        Dispatcher.UIThread.RunJobs();
     }
 
     private static void Save(Window window, string path)

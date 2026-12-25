@@ -249,4 +249,86 @@ public sealed class LookTests
         // An own account without payments: its row carries the longest text of that table.
         session.AddOwnIban(new OwnIban(FakeData.Account(21), "Spaargeld elders", AccountOwner.Me));
     }
+
+    // R7.1: a note stands in the first panel, not loose above the panels.
+    [AvaloniaTheory]
+    [InlineData(Screen.Spending)]
+    [InlineData(Screen.FixedCosts)]
+    [InlineData(Screen.SharedAccount)]
+    public void Notes_StandInsidePanels(Screen screen)
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        using var session = MemoryDatabase.Open();
+        Fill(session);
+        var window = new MainWindow(session, vault, Language.English, _ => { });
+        try
+        {
+            window.Show();
+            window.Width = 1920;
+            window.Height = 1080;
+            var main = (MainViewModel)window.DataContext!;
+            main.Selected = main.Screens.Single(item => item.Screen == screen);
+            Dispatcher.UIThread.RunJobs();
+            var view = window.FindControl<Control>($"{screen}View")!;
+            foreach (var block in view.GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible && !string.IsNullOrEmpty(block.Text)))
+            {
+                Assert.True(block.GetVisualAncestors().OfType<Border>().Any(border => border.Classes.Contains("panel")), $"{screen}: \"{block.Text}\" stands outside a panel");
+            }
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    // R7.3: a warning about losing data has the warn class.
+    [AvaloniaFact]
+    public void DataLossWarnings_HaveTheWarnClass()
+    {
+        var texts = Texts.For(Language.English);
+        using var temp = new TempFolder();
+        var vault = FileVault.At(temp.PathTo("setup"), new FakeKeyProtector());
+
+        var restore = new VaultWindow(vault, texts, VaultMode.Restore);
+        restore.Show();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains("warn", restore.GetVisualDescendants().OfType<TextBlock>().First(block => block.Text == texts.RestoreWarning).Classes);
+        restore.Close();
+
+        var first = new VaultWindow(vault, texts, VaultMode.FirstRun);
+        first.Show();
+        Dispatcher.UIThread.RunJobs();
+        ((VaultViewModel)first.DataContext!).Create();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains("warn", first.GetVisualDescendants().OfType<TextBlock>().First(block => block.Text == texts.RecoveryKeyLoss).Classes);
+        first.Close();
+        Dispatcher.UIThread.RunJobs();
+
+        using var session = MemoryDatabase.Open();
+        Fill(session);
+        var window = new MainWindow(session, new Vault(temp.PathTo("data"), new FakeKeyProtector()), Language.English, _ => { });
+        try
+        {
+            window.Show();
+            window.Width = 1920;
+            window.Height = 1080;
+            var main = (MainViewModel)window.DataContext!;
+            main.Selected = main.Screens.Single(item => item.Screen == Screen.Household);
+            Dispatcher.UIThread.RunJobs();
+            var household = (HouseholdViewModel)window.FindControl<HouseholdView>("HouseholdView")!.DataContext!;
+            household.LevelIndex = (int)AccountLevel.BalancesOnly;
+            Dispatcher.UIThread.RunJobs();
+            var view = window.FindControl<HouseholdView>("HouseholdView")!;
+            var note = view.GetVisualDescendants().OfType<TextBlock>().First(block => block.Name == "NoteText");
+            Assert.Equal(texts.LevelStricterNote, note.Text);
+            Assert.Contains("warn", note.Classes);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
 }

@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 
 namespace NetWorth.App;
 
@@ -14,7 +15,8 @@ public partial class HouseholdView : UserControl
         InitializeComponent();
         SizeChanged += (_, args) => Arrange(args.NewSize.Width >= SideBySide);
         // A warning that appears under the box in focus scrolls into view, so it is read before Save.
-        NoteText.SizeChanged += (_, _) => NoteText.BringIntoView();
+        // Posted: during the layout pass the scroll viewer does not know its new extent yet.
+        NoteText.SizeChanged += (_, _) => Dispatcher.UIThread.Post(() => NoteText.BringIntoView());
     }
 
     private HouseholdViewModel Model => (HouseholdViewModel)DataContext!;

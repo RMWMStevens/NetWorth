@@ -183,7 +183,14 @@
                   VerticalAlignment="Top"
                   IsVisible="{Binding HasPayments}">
             <StackPanel Spacing="8">
-              <TextBlock Classes="title" Text="{Binding Texts.UntilNextSalary}" AutomationProperties.HeadingLevel="2" />
+              <local:MoreInfo Placement="Title"
+                              Texts="{Binding Texts}"
+                              About="{Binding Texts.UntilNextSalary}"
+                              More="{Binding Forecast.More}">
+                <local:MoreInfo.Header>
+                  <TextBlock Classes="title" Text="{Binding Texts.UntilNextSalary}" AutomationProperties.HeadingLevel="2" />
+                </local:MoreInfo.Header>
+              </local:MoreInfo>
               <local:ForecastChart Days="{Binding Forecast.Days}"
                                    Height="110"
                                    IsVisible="{Binding HasForecast}"
@@ -330,15 +337,15 @@
       </StackPanel>
     </ScrollViewer>
 
-    <TextBlock Text="{Binding Error}"
-               IsVisible="{Binding HasError}"
-               TextWrapping="Wrap"
-               Foreground="{StaticResource Muted}"
-               AutomationProperties.LiveSetting="Polite" />
+    <Border Classes="panel" IsVisible="{Binding HasError}" VerticalAlignment="Top">
+      <TextBlock Classes="bad"
+                 Text="{Binding Error}"
+                 TextWrapping="Wrap"
+                 AutomationProperties.LiveSetting="Polite" />
+    </Border>
 
-    <TextBlock Text="{Binding Texts.NoAccountsYet}"
-               IsVisible="{Binding HasNoAccounts}"
-               TextWrapping="Wrap"
-               Foreground="{StaticResource Muted}" />
+    <Border Classes="panel" IsVisible="{Binding HasNoAccounts}" VerticalAlignment="Top">
+      <TextBlock Classes="muted" Text="{Binding Texts.NoAccountsYet}" />
+    </Border>
   </Panel>
 </UserControl>
