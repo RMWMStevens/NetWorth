@@ -131,6 +131,12 @@ public partial class MainWindow : Window
         _spending = new SpendingViewModel(() => _session, () => main.Texts, _filters);
         _fixedCosts = new FixedCostsViewModel(() => _session, () => main.Texts, _filters);
         _import = new ImportViewModel(() => _session, () => main.Texts);
+        _import.ShowOverviewRequested += () => main.Selected = main.Screens.Single(item => item.Screen == Screen.Overview);
+        _import.FillIbanRequested += id =>
+        {
+            main.Selected = main.Screens.Single(item => item.Screen == Screen.Household);
+            _household!.Selected = _household.Accounts.FirstOrDefault(row => row.Id == id);
+        };
         _household = new HouseholdViewModel(() => _session, () => main.Texts);
         _household.NamesChanged += (me, partner) => main.UseNames(me, partner);
         _transactions = new TransactionsViewModel(() => _session, () => main.Texts, _filters);

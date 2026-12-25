@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Globalization;
+using NetWorth.DAL;
 using NetWorth.Lib;
 
 namespace NetWorth.App;
@@ -28,8 +29,11 @@ public sealed class AccountPreview : INotifyPropertyChanged
 
     public AccountKey Account { get; }
 
-    /// <summary>What the screens call the account, null for one that is new.</summary>
-    public string? KnownAs { get; init; }
+    /// <summary>
+    /// The account this preview's rows belong to when it is not new: the holder of a Trade Republic
+    /// file, or the Rabobank account its IBAN finds. Null while the account is new.
+    /// </summary>
+    public Account? KnownAccount { get; init; }
 
     /// <summary>The name typed for a new account; empty keeps the default one.</summary>
     public string Name { get; set; } = "";
@@ -38,8 +42,6 @@ public sealed class AccountPreview : INotifyPropertyChanged
 
     /// <summary>A Trade Republic account is named where its level is asked: by the file that makes it.</summary>
     public bool AsksName => TradeRepublicPath is null ? IsNew : AsksLevel;
-
-    public int Rows { get; set; }
 
     /// <summary>Whether the owner is asked: the file brings an account the app cannot tell yet.</summary>
     public bool IsNew { get; set; }
@@ -70,11 +72,32 @@ public sealed class AccountPreview : INotifyPropertyChanged
 
     public bool HasNote => Note is not null;
 
-    /// <summary>The file name or IBAN that names this preview in a text.</summary>
-    public string PreviewName => TradeRepublicPath is { } path ? Path.GetFileName(path) : Number;
+    private bool _noteIsWarning;
 
-    // Trade Republic names no IBAN, so what stands for it stays as it is.
-    private string Number => TradeRepublicPath is null ? DisplayText.Iban(Account.Iban) : Account.Iban;
+    /// <summary>Whether the note warns that the app cannot tell whose the account is, instead of explaining a proof.</summary>
+    public bool NoteIsWarning
+    {
+        get => _noteIsWarning;
+        set
+        {
+            if (value == _noteIsWarning)
+                return;
+
+            _noteIsWarning = value;
+            Changed(nameof(NoteIsWarning));
+        }
+    }
+
+    /// <summary>The title of the account's block: its IBAN, or the file and the bank of a Trade Republic file.</summary>
+    public string BlockTitle => TradeRepublicPath is { } path
+        ? string.Create(CultureInfo.InvariantCulture, $"{Path.GetFileName(path)}, {AccountNames.NameOf(Bank.TradeRepublic)}")
+        : DisplayText.Iban(Account.Iban);
+
+    /// <summary>What the ready table calls a new account: its IBAN in groups, or the bank's own name.</summary>
+    public string NewName => TradeRepublicPath is null ? DisplayText.Iban(Account.Iban) : Account.Iban;
+
+    /// <summary>The file name or IBAN that names this preview in a text.</summary>
+    public string PreviewName => TradeRepublicPath is { } path ? Path.GetFileName(path) : NewName;
 
     public bool AsksLevel => IsNew && Owner is { } owner && !LevelAskedAbove && !OwnersWithAccount.Contains(owner);
 
@@ -93,31 +116,18 @@ public sealed class AccountPreview : INotifyPropertyChanged
         }
     }
 
-    public string NewAccountText => OwnersWithAccount.Count > 0 ? Texts.TradeRepublicWhose : Texts.NewAccount;
-
     public Texts Texts => _texts();
-
-    /// <summary>The account by its name, or a new one by its IBAN, and how many rows the file has for it.</summary>
-    public string Summary
-    {
-        get
-        {
-            var account = KnownAs ?? string.Create(CultureInfo.InvariantCulture, $"{Number} ({Account.Currency})");
-            var rows = string.Format(Texts.RowsCount, Rows);
-            return TradeRepublicPath is { } path ? $"{Path.GetFileName(path)}: {account}, {rows}" : $"{account}: {rows}";
-        }
-    }
 
     public IReadOnlyList<string> OwnerNames => [Texts.OwnerChoose, Texts.OwnerMe, Texts.OwnerPartner, Texts.OwnerBoth];
 
     public IReadOnlyList<string> LevelNames => [Texts.LevelEverything, Texts.LevelAmountsAndCategories, Texts.LevelBalancesOnly];
 
     // The screen reader reads these names; with several new accounts the IBAN says which one.
-    public string OwnerBoxName => $"{Texts.OwnerLabel} ({Number})";
+    public string OwnerBoxName => $"{Texts.OwnerLabel} ({NewName})";
 
-    public string LevelBoxName => $"{Texts.LevelLabel} ({Number})";
+    public string LevelBoxName => $"{Texts.LevelLabel} ({NewName})";
 
-    public string NameBoxName => $"{Texts.NameLabel} ({Number})";
+    public string NameBoxName => $"{Texts.NameLabel} ({NewName})";
 
     public int OwnerIndex
     {
@@ -165,8 +175,6 @@ public sealed class AccountPreview : INotifyPropertyChanged
     public void RefreshTexts()
     {
         Changed(nameof(Texts));
-        Changed(nameof(Summary));
-        Changed(nameof(NewAccountText));
         Changed(nameof(OwnerNames));
         Changed(nameof(LevelNames));
         Changed(nameof(OwnerBoxName));

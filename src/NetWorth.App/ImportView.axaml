@@ -4,78 +4,245 @@
              x:Class="NetWorth.App.ImportView"
              x:DataType="local:ImportViewModel">
 
-  <DockPanel>
-    <!-- A grid, not a horizontal stack: the stack gives the hint endless width, so it cannot wrap. -->
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="8" Margin="0,0,0,12">
-      <Button Content="{Binding Texts.PickFiles}" Click="PickFilesClick" />
-      <Button Grid.Column="1" Content="{Binding Texts.ImportButton}" Click="ImportClick" IsEnabled="{Binding CanImport}" />
-      <TextBlock Grid.Column="2"
-                 Text="{Binding ImportHint}"
-                 IsVisible="{Binding HasImportHint}"
-                 VerticalAlignment="Center"
-                 TextWrapping="Wrap"
-                 Foreground="{StaticResource Muted}"
-                 AutomationProperties.LiveSetting="Polite" />
-    </Grid>
+  <!-- The panels scroll as one page. -->
+  <ScrollViewer x:Name="PageScroller" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Spacing="12">
 
-    <ScrollViewer>
-      <StackPanel Spacing="8">
-        <ItemsControl ItemsSource="{Binding FileNames}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="x:String">
-              <TextBlock Text="{Binding .}" Foreground="{StaticResource Muted}" />
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-
-        <ItemsControl ItemsSource="{Binding Accounts}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="local:AccountPreview">
-              <StackPanel Spacing="4" Margin="0,4">
-                <TextBlock Text="{Binding Summary}" />
-                <TextBlock Text="{Binding NewAccountText}" IsVisible="{Binding IsNew}" Foreground="{StaticResource Muted}" />
-                <TextBlock Text="{Binding Note}"
-                           IsVisible="{Binding HasNote}"
-                           TextWrapping="Wrap"
-                           Foreground="{StaticResource Muted}"
-                           AutomationProperties.LiveSetting="Polite" />
-                <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsNew}">
-                  <Label Content="{Binding Texts.NameLabel}" Target="NameBox" IsVisible="{Binding AsksName}" VerticalAlignment="Center" Foreground="{StaticResource Muted}" />
-                  <TextBox x:Name="NameBox"
-                           IsVisible="{Binding AsksName}"
-                           MinHeight="44" Width="240"
-                           Text="{Binding Name}"
-                           PlaceholderText="{Binding NamePlaceholder}"
-                           AutomationProperties.Name="{Binding NameBoxName}" />
-                  <Label Content="{Binding Texts.OwnerLabel}" Target="OwnerBox" VerticalAlignment="Center" Foreground="{StaticResource Muted}" />
-                  <ComboBox x:Name="OwnerBox"
-                            MinHeight="44" MinWidth="144"
-                            ItemsSource="{Binding OwnerNames}"
-                            SelectedIndex="{Binding OwnerIndex}"
-                            AutomationProperties.Name="{Binding OwnerBoxName}" />
-                  <Label Content="{Binding Texts.LevelLabel}" Target="LevelBox" IsVisible="{Binding AsksLevel}" VerticalAlignment="Center" Foreground="{StaticResource Muted}" />
-                  <ComboBox x:Name="LevelBox"
-                            IsVisible="{Binding AsksLevel}"
-                            MinHeight="44" MinWidth="240"
-                            ItemsSource="{Binding LevelNames}"
-                            SelectedIndex="{Binding LevelIndex}"
-                            AutomationProperties.Name="{Binding LevelBoxName}" />
-                </StackPanel>
+      <!-- The drop area and the pick button. A dropped file goes through the same checks as a picked one. -->
+      <Border Classes="panel">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="title" Text="{Binding Texts.ImportBankFiles}" AutomationProperties.HeadingLevel="2" />
+          <Grid>
+            <!-- A Border has no dashed edge, so a Rectangle draws it. -->
+            <Rectangle Stroke="{StaticResource Edge}" StrokeThickness="2" StrokeDashArray="5,3" RadiusX="6" RadiusY="6" />
+            <Grid x:Name="DropArea" ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="16,12" Background="Transparent"
+                  DragDrop.AllowDrop="True"
+                  AutomationProperties.Name="{Binding Texts.DropHere}">
+              <StackPanel Spacing="4" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Texts.DropHere}" TextWrapping="Wrap" />
+                <TextBlock Classes="muted" Text="{Binding Texts.DropNote}" />
               </StackPanel>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
+              <Button Grid.Column="1" Content="{Binding Texts.ChooseFiles}" Click="PickFilesClick" VerticalAlignment="Center" />
+            </Grid>
+          </Grid>
+          <TextBlock Text="{Binding Error}" IsVisible="{Binding HasError}" Classes="bad" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+      </Border>
 
-        <TextBlock Text="{Binding Report}"
-                   IsVisible="{Binding HasReport}"
-                   TextWrapping="Wrap"
-                   AutomationProperties.LiveSetting="Polite" />
-        <TextBlock Text="{Binding Error}"
-                   IsVisible="{Binding HasError}"
-                   TextWrapping="Wrap"
-                   Foreground="{StaticResource Muted}"
-                   AutomationProperties.LiveSetting="Polite" />
-      </StackPanel>
-    </ScrollViewer>
-  </DockPanel>
+      <!-- On a wide window the two cells stand side by side; the code-behind stacks them when narrow. -->
+      <Grid x:Name="Columns" ColumnDefinitions="7*,5*" RowDefinitions="Auto" ColumnSpacing="12" RowSpacing="12">
+        <Panel x:Name="LeftCell">
+
+          <!-- Ready to import: one row per file and account. Nothing is saved yet. -->
+          <Border Classes="panel" IsVisible="{Binding HasPreview}">
+            <StackPanel Spacing="8">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Classes="muted" Text="{Binding Texts.NothingSavedYet}" VerticalAlignment="Center" />
+                <TextBlock Classes="title" Text="{Binding ReadyTitle}" AutomationProperties.HeadingLevel="2" />
+              </DockPanel>
+              <!-- A narrow window scrolls the table sideways instead of cutting its texts. -->
+              <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                            Focusable="True" local:SidewaysScroll.ArrowKeys="True"
+                            AutomationProperties.Name="{Binding ReadyTitle}">
+                <ScrollViewer.FocusAdorner>
+                  <FocusAdornerTemplate>
+                    <Border BorderBrush="{StaticResource Accent}" BorderThickness="2" />
+                  </FocusAdornerTemplate>
+                </ScrollViewer.FocusAdorner>
+                <StackPanel Grid.IsSharedSizeScope="True">
+                  <Border Classes="row">
+                    <Grid Margin="9,0,6,0" ColumnSpacing="12">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="ReadyFile" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="ReadyAccount" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="ReadyPeriod" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="ReadyNew" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="ReadyKnown" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="ReadyBalance" />
+                      </Grid.ColumnDefinitions>
+                      <TextBlock Classes="head" Text="{Binding Texts.FileColumn}" />
+                      <TextBlock Grid.Column="1" Classes="head" Text="{Binding Texts.Account}" />
+                      <TextBlock Grid.Column="2" Classes="head" Text="{Binding Texts.Period}" />
+                      <TextBlock Grid.Column="3" Classes="head" Text="{Binding Texts.NewColumn}" HorizontalAlignment="Right" />
+                      <TextBlock Grid.Column="4" Classes="head" Text="{Binding Texts.KnownColumn}" HorizontalAlignment="Right" />
+                      <TextBlock Grid.Column="5" Classes="head" Text="{Binding Texts.BalanceCheckColumn}" />
+                    </Grid>
+                  </Border>
+                  <ListBox Classes="table" ItemsSource="{Binding ReadyRows}" AutomationProperties.Name="{Binding ReadyTitle}">
+                    <ListBox.Styles>
+                      <!-- A screen reader announces this name for a row, not the type's ToString. -->
+                      <Style Selector="ListBoxItem" x:DataType="local:ImportTableRow">
+                        <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}" />
+                      </Style>
+                    </ListBox.Styles>
+                    <ListBox.ItemTemplate>
+                      <DataTemplate x:DataType="local:ImportTableRow">
+                        <Border Classes="row">
+                          <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="Auto" SharedSizeGroup="ReadyFile" />
+                              <ColumnDefinition Width="Auto" SharedSizeGroup="ReadyAccount" />
+                              <ColumnDefinition Width="Auto" SharedSizeGroup="ReadyPeriod" />
+                              <ColumnDefinition Width="Auto" SharedSizeGroup="ReadyNew" />
+                              <ColumnDefinition Width="Auto" SharedSizeGroup="ReadyKnown" />
+                              <ColumnDefinition Width="Auto" SharedSizeGroup="ReadyBalance" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Classes="cell" Text="{Binding FileName}" />
+                            <TextBlock Grid.Column="1" Classes="cell" Text="{Binding AccountName}" Classes.bad="{Binding AccountIsBad}" />
+                            <TextBlock Grid.Column="2" Classes="cell" Text="{Binding PeriodText}" />
+                            <TextBlock Grid.Column="3" Classes="cell" Text="{Binding NewText}" HorizontalAlignment="Right" />
+                            <TextBlock Grid.Column="4" Classes="cell" Text="{Binding KnownText}" HorizontalAlignment="Right" />
+                            <!-- The balance text wraps at a cap, so a long error does not widen the table. -->
+                            <TextBlock Grid.Column="5" Text="{Binding BalanceText}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="280"
+                                       Classes.good="{Binding IsOk}" Classes.suggestion="{Binding IsGap}" Classes.bad="{Binding IsBad}" Classes.muted="{Binding IsNone}" />
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
+                </StackPanel>
+              </ScrollViewer>
+              <TextBlock Classes="muted" Text="{Binding Texts.ReadOnlyNote}" />
+            </StackPanel>
+          </Border>
+
+          <!-- The report: the same table with the owner, the dates the data covers, and the way on. -->
+          <Border Classes="panel" IsVisible="{Binding HasReport}">
+            <StackPanel Spacing="8">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Classes="muted" Text="{Binding ReportDate}" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBlock Text="✓" Classes="good" FontWeight="SemiBold" IsVisible="{Binding HasImportedCheck}" VerticalAlignment="Center" />
+                  <TextBlock Classes="title" Text="{Binding ReportTitle}" AutomationProperties.HeadingLevel="2" AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
+              </DockPanel>
+              <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                            Focusable="True" local:SidewaysScroll.ArrowKeys="True"
+                            AutomationProperties.Name="{Binding ReportTitle}">
+                <ScrollViewer.FocusAdorner>
+                  <FocusAdornerTemplate>
+                    <Border BorderBrush="{StaticResource Accent}" BorderThickness="2" />
+                  </FocusAdornerTemplate>
+                </ScrollViewer.FocusAdorner>
+                <StackPanel Grid.IsSharedSizeScope="True">
+                  <Border Classes="row">
+                    <Grid Margin="9,0,6,0" ColumnSpacing="12">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="ReportFile" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="ReportAccount" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="ReportOwner" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="ReportNew" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="ReportKnown" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="ReportBalance" />
+                      </Grid.ColumnDefinitions>
+                      <TextBlock Classes="head" Text="{Binding Texts.FileColumn}" />
+                      <TextBlock Grid.Column="1" Classes="head" Text="{Binding Texts.Account}" />
+                      <TextBlock Grid.Column="2" Classes="head" Text="{Binding Texts.Of}" />
+                      <TextBlock Grid.Column="3" Classes="head" Text="{Binding Texts.NewColumn}" HorizontalAlignment="Right" />
+                      <TextBlock Grid.Column="4" Classes="head" Text="{Binding Texts.KnownColumn}" HorizontalAlignment="Right" />
+                      <TextBlock Grid.Column="5" Classes="head" Text="{Binding Texts.BalanceCheckColumn}" />
+                    </Grid>
+                  </Border>
+                  <ListBox Classes="table" ItemsSource="{Binding ReportRows}" AutomationProperties.Name="{Binding ReportTitle}">
+                    <ListBox.Styles>
+                      <Style Selector="ListBoxItem" x:DataType="local:ImportTableRow">
+                        <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}" />
+                      </Style>
+                    </ListBox.Styles>
+                    <ListBox.ItemTemplate>
+                      <DataTemplate x:DataType="local:ImportTableRow">
+                        <Border Classes="row">
+                          <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="Auto" SharedSizeGroup="ReportFile" />
+                              <ColumnDefinition Width="Auto" SharedSizeGroup="ReportAccount" />
+                              <ColumnDefinition Width="Auto" SharedSizeGroup="ReportOwner" />
+                              <ColumnDefinition Width="Auto" SharedSizeGroup="ReportNew" />
+                              <ColumnDefinition Width="Auto" SharedSizeGroup="ReportKnown" />
+                              <ColumnDefinition Width="Auto" SharedSizeGroup="ReportBalance" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Classes="cell" Text="{Binding FileName}" />
+                            <TextBlock Grid.Column="1" Classes="cell" Text="{Binding AccountName}" Classes.bad="{Binding AccountIsBad}" />
+                            <TextBlock Grid.Column="2" Classes="cell" Text="{Binding OwnerName}" />
+                            <TextBlock Grid.Column="3" Classes="cell" Text="{Binding NewText}" HorizontalAlignment="Right" />
+                            <TextBlock Grid.Column="4" Classes="cell" Text="{Binding KnownText}" HorizontalAlignment="Right" />
+                            <TextBlock Grid.Column="5" Text="{Binding BalanceText}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="280"
+                                       Classes.good="{Binding IsOk}" Classes.suggestion="{Binding IsGap}" Classes.bad="{Binding IsBad}" Classes.muted="{Binding IsNone}" />
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
+                </StackPanel>
+              </ScrollViewer>
+              <TextBlock Classes="muted" Text="{Binding DataCovers}" IsVisible="{Binding HasDataCovers}" />
+              <Button Classes="main" Content="{Binding Texts.ShowOverview}" Click="ShowOverviewClick" HorizontalAlignment="Left" />
+            </StackPanel>
+          </Border>
+        </Panel>
+
+        <Panel x:Name="RightCell" Grid.Column="1">
+
+          <!-- The new accounts, each with its name, owner and level, and Import last. -->
+          <Border Classes="panel" IsVisible="{Binding HasPreview}">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="title" Text="{Binding NewAccountsTitle}" AutomationProperties.HeadingLevel="2" />
+              <ItemsControl ItemsSource="{Binding NewAccounts}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="local:AccountPreview">
+                    <StackPanel Spacing="6" Margin="0,2">
+                      <Border Height="1" Background="{StaticResource Line}" />
+                      <TextBlock Text="{Binding BlockTitle}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0" />
+                      <WrapPanel>
+                        <StackPanel Spacing="4" Margin="0,0,12,8" IsVisible="{Binding AsksName}">
+                          <Label Content="{Binding Texts.NameLabel}" Target="NameBox" />
+                          <TextBox x:Name="NameBox" MinWidth="200" Text="{Binding Name}" PlaceholderText="{Binding NamePlaceholder}" AutomationProperties.Name="{Binding NameBoxName}" />
+                        </StackPanel>
+                        <StackPanel Spacing="4" Margin="0,0,12,8">
+                          <Label Content="{Binding Texts.OwnerLabel}" Target="OwnerBox" />
+                          <ComboBox x:Name="OwnerBox" MinHeight="44" MinWidth="150" ItemsSource="{Binding OwnerNames}" SelectedIndex="{Binding OwnerIndex}" AutomationProperties.Name="{Binding OwnerBoxName}" />
+                        </StackPanel>
+                        <StackPanel Spacing="4" Margin="0,0,0,8" IsVisible="{Binding AsksLevel}">
+                          <Label Content="{Binding Texts.LevelLabel}" Target="LevelBox" />
+                          <ComboBox x:Name="LevelBox" MinHeight="44" MinWidth="190" ItemsSource="{Binding LevelNames}" SelectedIndex="{Binding LevelIndex}" AutomationProperties.Name="{Binding LevelBoxName}" />
+                        </StackPanel>
+                      </WrapPanel>
+                      <TextBlock Text="{Binding Note}" IsVisible="{Binding HasNote}"
+                                 Classes.muted="{Binding !NoteIsWarning}" Classes.warn="{Binding NoteIsWarning}"
+                                 AutomationProperties.LiveSetting="Polite" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <DockPanel Margin="0,6,0,0">
+                <Button x:Name="ImportButton" DockPanel.Dock="Right" Classes="main" VerticalAlignment="Center"
+                        Content="{Binding ImportButtonText}" Click="ImportClick" IsEnabled="{Binding CanImport}" />
+                <TextBlock Text="{Binding ImportHint}" IsVisible="{Binding HasImportHint}" Classes="muted"
+                           VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,12,0" AutomationProperties.LiveSetting="Polite" />
+              </DockPanel>
+            </StackPanel>
+          </Border>
+
+          <!-- To look at: one entry per gap, missing IBAN or refused file, each with what to do. -->
+          <Border Classes="panel" IsVisible="{Binding HasLookAt}">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="title" Text="{Binding Texts.ToLookAt}" AutomationProperties.HeadingLevel="2" />
+              <ItemsControl ItemsSource="{Binding LookAtEntries}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="local:LookAtEntry">
+                    <StackPanel Spacing="4" Margin="0,2">
+                      <Border Height="1" Background="{StaticResource Line}" />
+                      <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0" />
+                      <TextBlock Classes="muted" Text="{Binding Detail}" />
+                      <Button Content="{Binding ActionText}" IsVisible="{Binding HasAction}" Click="LookAtActionClick" HorizontalAlignment="Left" Margin="0,4,0,0" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </Panel>
+      </Grid>
+    </StackPanel>
+  </ScrollViewer>
 </UserControl>

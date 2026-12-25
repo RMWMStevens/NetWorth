@@ -50,8 +50,12 @@ public sealed class LookTests
             window.Width = 1920;
             window.Height = 1080;
             var main = (MainViewModel)window.DataContext!;
-            // Import has no table.
-            foreach (var screen in Enum.GetValues<Screen>().Where(screen => screen != Screen.Import))
+            // Import shows its table only after a pick, so pick a file.
+            var import = (ImportViewModel)window.FindControl<ImportView>("ImportView")!.DataContext!;
+            var csv = temp.PathTo("rabobank.csv");
+            File.Copy(TestFiles.PathOf("rabobank.csv"), csv);
+            import.UseFiles([csv]);
+            foreach (var screen in Enum.GetValues<Screen>())
             {
                 main.Selected = main.Screens.Single(item => item.Screen == screen);
                 Dispatcher.UIThread.RunJobs();
