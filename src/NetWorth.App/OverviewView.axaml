@@ -260,7 +260,7 @@
                 <TextBlock Classes="muted"
                            Text="{Binding Texts.NoSpending}"
                            IsVisible="{Binding HasNoSpending}" />
-                <StackPanel>
+                <StackPanel Grid.IsSharedSizeScope="True">
                   <Border Classes="row">
                     <TextBlock Classes="cell head" Text="{Binding Texts.CategoryBarHeader}" TextWrapping="Wrap" />
                   </Border>

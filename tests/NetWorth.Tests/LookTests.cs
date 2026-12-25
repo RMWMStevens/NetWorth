@@ -67,6 +67,45 @@ public sealed class LookTests
         }
     }
 
+    // The bars of the Overview spending list share one set of columns, so every bar starts at the
+    // same edge and has the same width, whatever the length of its row's texts.
+    [AvaloniaTheory]
+    [InlineData(Language.English)]
+    [InlineData(Language.Dutch)]
+    public void Overview_SpendingBars_HaveTheSameLeftEdgeAndWidth(Language language)
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        using var session = MemoryDatabase.Open();
+        Fill(session);
+        var window = new MainWindow(session, vault, language, _ => { });
+        try
+        {
+            window.Show();
+            window.Width = 1920;
+            window.Height = 1080;
+            var main = (MainViewModel)window.DataContext!;
+            main.Selected = main.Screens.Single(item => item.Screen == Screen.Overview);
+            Dispatcher.UIThread.RunJobs();
+            var view = window.FindControl<Control>("OverviewView")!;
+            var bars = view.GetVisualDescendants().OfType<ShareBar>().Where(bar => bar.IsEffectivelyVisible).ToList();
+            Assert.True(bars.Count > 1, $"only {bars.Count} bars in the spending list");
+            var first = bars[0];
+            var left = first.TranslatePoint(default, view)!.Value.X;
+            foreach (var bar in bars.Skip(1))
+            {
+                var at = bar.TranslatePoint(default, view)!.Value.X;
+                Assert.True(Math.Abs(at - left) <= 0.5 && Math.Abs(bar.Bounds.Width - first.Bounds.Width) <= 0.5,
+                    $"a bar starts at {at:0} px and is {bar.Bounds.Width:0} px wide, the first at {left:0} px and {first.Bounds.Width:0} px");
+            }
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
     // The tables behind a button.
     private static void ShowTables(Control view)
     {
