@@ -60,7 +60,7 @@ public sealed class SharedAccountViewModelTests : IDisposable
 
     private (SharedAccountViewModel Model, FiltersViewModel Filters) NewModel()
     {
-        var filters = new FiltersViewModel(() => Session, () => _texts);
+        var filters = new FiltersViewModel(() => Session, () => _texts, _clock);
         var model = new SharedAccountViewModel(() => Session, () => _texts, filters, _clock);
         filters.Refresh();
         model.Refresh();
@@ -79,7 +79,7 @@ public sealed class SharedAccountViewModelTests : IDisposable
 
         Assert.Null(model.Error);
         Assert.Null(model.EmptyText);
-        Assert.Equal("Joint accounts, 24 months", model.Title);
+        Assert.Equal("Joint accounts, 2 months", model.Title);
         Assert.Equal("Costs € 1.250", model.CostsText);
         Assert.Equal(["Me 60%", "Partner 40%"], new[] { model.MineBarLabel, model.PartnerBarLabel });
         Assert.Equal(
@@ -97,7 +97,27 @@ public sealed class SharedAccountViewModelTests : IDisposable
         Assert.Equal(["Groceries € 1.150", "Phone, internet, subscriptions € 100"], model.Costs.Select(cost => $"{cost.Name} {cost.Amount}"));
         Assert.Equal(0.92, model.Costs[0].Part, 3);
         Assert.Contains(string.Format(_texts.OwnerNotSaid, 1), model.Notes);
-        Assert.Contains(string.Format(_texts.IncomeMonths, SpendingPanels.MonthName("2026-10"), SpendingPanels.MonthName("2026-11")), model.Notes);
+    }
+
+    [Fact]
+    public void Refresh_WhenOnlySomeMonthsHaveBothPeople_SaysWhichOnesCount()
+    {
+        var joint = Session.AddAccount(3, AccountOwner.Both);
+        var mine = Session.AddAccount(1);
+        var partner = Session.AddAccount(2, AccountOwner.Partner);
+        foreach (var month in new[] { 9, 10, 11 })
+        {
+            Session.Pay(mine, new DateOnly(2026, month, 3), 300_000, Category.Income);
+        }
+
+        // The partner's payments stop in October.
+        Session.Pay(partner, new DateOnly(2026, 9, 3), 200_000, Category.Income);
+        Session.Pay(partner, new DateOnly(2026, 10, 3), 200_000, Category.Income);
+        Session.Pay(joint, new DateOnly(2026, 11, 5), -10_000, Category.Groceries);
+
+        var (model, _) = NewModel();
+
+        Assert.Contains(string.Format(_texts.IncomeMonths, SpendingPanels.MonthName("2026-09"), SpendingPanels.MonthName("2026-10")), model.Notes);
     }
 
     [Fact]
@@ -127,8 +147,8 @@ public sealed class SharedAccountViewModelTests : IDisposable
         Assert.Equal(rows, Lines(model));
 
         filters.PersonIndex = (int)PersonFilter.Household;
-        filters.PeriodIndex = 2;
-        Assert.Equal("Joint accounts, 6 months", model.Title);
+        // All there is, from October to the last full month.
+        Assert.Equal("Joint accounts, 2 months", model.Title);
         Assert.Equal(rows, Lines(model));
 
         filters.CategoryIndex = filters.CategoryItems.ToList().FindIndex(item => item.Name == "Groceries");
@@ -189,8 +209,10 @@ public sealed class SharedAccountViewModelTests : IDisposable
         Session.Pay(mine, new DateOnly(2026, 9, 3), 300_000, Category.Income);
         Session.Pay(partner, new DateOnly(2026, 11, 3), 200_000, Category.Income);
         Session.Pay(joint, new DateOnly(2026, 11, 5), -10_000, Category.Groceries);
+        var (model, filters) = NewModel();
 
-        var (model, _) = NewModel();
+        // For "Me", "All" starts at my first payment, before the partner's.
+        filters.PersonIndex = (int)PersonFilter.Me;
 
         Assert.Equal("By income | - | -", Lines(model)[4]);
         Assert.Contains(_texts.NoSharedMonthForIncome, model.Notes);

@@ -232,7 +232,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
 
         var today = DateOnly.FromDateTime(_clock.GetLocalNow().DateTime);
         var currentMonth = BalanceSeries.MonthOf(today);
-        var period = _filters.PeriodMonths;
+        var period = _filters.PeriodMonthsUpTo(currentMonth);
         // Twelve months back always stays in reach, for the comparison of the strip.
         var firstMonth = BalanceSeries.MonthsBefore(currentMonth, Math.Max(period - 1, 12));
         var chartFirst = BalanceSeries.MonthsBefore(currentMonth, period - 1);

@@ -81,7 +81,6 @@ public sealed class MonthBarsChart : Control
         Rect BarAt(int index, double part, long cents) =>
             new(left + (index * slot) + (slot * (1 - part) / 2), Math.Min(Y(cents), Y(0)), slot * part, Math.Abs(Y(cents) - Y(0)));
 
-        var every = ChartParts.LabelInterval(bars.Count, plotWidth);
         for (var index = 0; index < bars.Count; index++)
         {
             var bar = bars[index];
@@ -94,13 +93,13 @@ public sealed class MonthBarsChart : Control
             {
                 context.DrawRectangle(fill, null, BarAt(index, 0.68, bar.Cents));
             }
+        }
 
-            if (index % every == 0)
-            {
-                var label = ChartParts.Label(ChartParts.MonthLabel(bar.Month, index == 0), muted);
-                var x = Math.Clamp(left + (index * slot) + (slot / 2) - (label.Width / 2), left, left + plotWidth - label.Width);
-                context.DrawText(label, new Point(x, top + plotHeight + 6));
-            }
+        foreach (var (index, text) in ChartParts.MonthLabels(bars.Select(bar => bar.Month).ToList(), plotWidth))
+        {
+            var label = ChartParts.Label(text, muted);
+            var x = Math.Clamp(left + (index * slot) + (slot / 2) - (label.Width / 2), left, left + plotWidth - label.Width);
+            context.DrawText(label, new Point(x, top + plotHeight + 6));
         }
 
         if (_averageCents is { } average)

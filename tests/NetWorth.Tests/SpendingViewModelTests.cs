@@ -37,8 +37,9 @@ public sealed class SpendingViewModelTests : IDisposable
 
     private (SpendingViewModel Model, FiltersViewModel Filters) NewModel()
     {
-        var filters = new FiltersViewModel(() => Session, () => _texts);
-        var model = new SpendingViewModel(() => Session, () => _texts, filters, new FixedClock(2026, 12, 24));
+        var clock = new FixedClock(2026, 12, 24);
+        var filters = new FiltersViewModel(() => Session, () => _texts, clock);
+        var model = new SpendingViewModel(() => Session, () => _texts, filters, clock);
         filters.Refresh();
         model.Refresh();
         return (model, filters);
@@ -192,7 +193,7 @@ public sealed class SpendingViewModelTests : IDisposable
         var (model, filters) = NewModel();
         Assert.Equal(11, model.Bars.Count);
 
-        filters.PeriodIndex = 2;
+        filters.PeriodIndex = 1;
 
         Assert.Equal(6, model.Bars.Count);
         Assert.Equal("2026-06", model.Bars[0].Month);
@@ -249,7 +250,7 @@ public sealed class SpendingViewModelTests : IDisposable
         var (model, filters) = NewModel();
 
         // The last 6 months start in June, after the newest payment; the average still has March.
-        filters.PeriodIndex = 2;
+        filters.PeriodIndex = 1;
 
         Assert.Empty(model.Bars);
         Assert.NotNull(model.AverageCents);

@@ -150,7 +150,7 @@ public sealed class SharedAccountViewModel : INotifyPropertyChanged
         }
 
         var month = SpendingPanels.LastFullMonth(_clock);
-        var months = BalanceSeries.MonthsUpTo(month, _filters.PeriodMonths);
+        var months = BalanceSeries.MonthsUpTo(month, _filters.PeriodMonthsUpTo(month));
         var shown = months.ToHashSet(StringComparer.Ordinal);
         var jointIds = joint.Select(account => account.Id).ToHashSet();
         var payments = CategorizedPayments.Of(session, account => account.Currency == "EUR" ? 1.0 : 0.0).ToList();
@@ -210,7 +210,7 @@ public sealed class SharedAccountViewModel : INotifyPropertyChanged
             notes.Add(upTo);
         }
 
-        Title = string.Format(Texts.JointTitle, _filters.PeriodMonths);
+        Title = months.Count == 1 ? Texts.JointTitleOneMonth : string.Format(Texts.JointTitle, months.Count);
         CostsText = string.Format(Texts.CostsTotal, AmountText.Euros(split.CostCents));
         // Without any account that saves the payee nobody is known to have paid in: a 0 would be wrong.
         SplitParts? paid = joint.Any(account => account.Level == AccountLevel.Everything) ? split.PaidIn : null;

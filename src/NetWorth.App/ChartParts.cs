@@ -42,6 +42,35 @@ internal static class ChartParts
     public static int LabelInterval(int pointCount, double plotWidth) =>
         Math.Max(1, (int)Math.Ceiling(pointCount * 64.0 / plotWidth));
 
+    /// <summary>From this many months on, a chart labels years instead of months.</summary>
+    public const int YearLabelsFrom = 36;
+
+    /// <summary>The labels under a chart: the point each one belongs to and its text.</summary>
+    public static IEnumerable<(int Index, string Text)> MonthLabels(IReadOnlyList<string> months, double plotWidth)
+    {
+        var every = LabelInterval(months.Count, plotWidth);
+        if (months.Count < YearLabelsFrom)
+        {
+            for (var index = 0; index < months.Count; index += every)
+            {
+                yield return (index, MonthLabel(months[index], index == 0));
+            }
+
+            yield break;
+        }
+
+        // Each January, or every so many years when they would sit too close.
+        var everyYears = (int)Math.Ceiling(every / 12.0);
+        for (var index = 0; index < months.Count; index++)
+        {
+            var date = BalanceSeries.DateOf(months[index]);
+            if (date.Month == 1 && date.Year % everyYears == 0)
+            {
+                yield return (index, date.Year.ToString(CultureInfo.InvariantCulture));
+            }
+        }
+    }
+
     /// <summary>The short month name, with the year on the first label and on every January.</summary>
     public static string MonthLabel(string month, bool first)
     {

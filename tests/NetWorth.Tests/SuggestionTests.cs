@@ -198,9 +198,12 @@ public sealed class SuggestionTests : IDisposable
     {
         PayWithTwoWaiting();
         _session.Pay(_mine, Day.AddYears(-3), -600, payee: "Supermarkt Vroeger");
-        var filters = new FiltersViewModel(() => _session, () => _texts);
-        var model = new OverviewViewModel(() => _session, () => _texts, filters, new FixedClock(2026, 12, 20));
+        var clock = new FixedClock(2026, 12, 20);
+        var filters = new FiltersViewModel(() => _session, () => _texts, clock);
+        var model = new OverviewViewModel(() => _session, () => _texts, filters, clock);
         filters.Refresh();
+        // The list is All, then 3 years, then shorter: the payment is older than 3 years.
+        filters.PeriodIndex = 1;
 
         model.Refresh();
 

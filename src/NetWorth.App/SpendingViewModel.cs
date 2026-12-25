@@ -273,7 +273,7 @@ public sealed class SpendingViewModel : INotifyPropertyChanged
         var month = SpendingPanels.LastFullMonth(_clock);
         if (_flows is { } flows && _selected is { } picked)
         {
-            var months = flows.Known(BalanceSeries.MonthsUpTo(month, _filters.PeriodMonths));
+            var months = flows.Known(BalanceSeries.MonthsUpTo(month, _filters.PeriodMonthsUpTo(month)));
             DetailTitle = string.Format(Texts.CategoryPerMonth, picked.Name);
             Bars = months.Select(shown => new MonthBar(shown, flows.Spending(shown, picked.Category))).ToList();
             // The same average the table holds the month against, so the screen has one.

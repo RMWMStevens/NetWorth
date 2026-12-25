@@ -94,12 +94,10 @@ public sealed class NetWorthChart : Control
 
         context.DrawGeometry(null, new Pen(ChartParts.Resource("Accent"), 2), lineGeometry);
 
-        // The month labels, every so many months so they do not overlap.
         var muted = ChartParts.Resource("Muted");
-        var every = ChartParts.LabelInterval(points.Count, plotWidth);
-        for (var index = 0; index < points.Count; index += every)
+        foreach (var (index, text) in ChartParts.MonthLabels(points.Select(point => point.Month).ToList(), plotWidth))
         {
-            var label = ChartParts.Label(ChartParts.MonthLabel(points[index].Month, index == 0), muted);
+            var label = ChartParts.Label(text, muted);
             var x = Math.Clamp(X(index) - (label.Width / 2), left, left + plotWidth - label.Width);
             context.DrawText(label, new Point(x, top + plotHeight + 6));
         }

@@ -498,7 +498,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         _score = session.SuggestionScore();
         var today = DateOnly.FromDateTime(_clock.GetLocalNow().DateTime);
         var currentMonth = BalanceSeries.MonthOf(today);
-        var firstMonth = BalanceSeries.MonthsBefore(currentMonth, _filters.PeriodMonths - 1);
+        var firstMonth = BalanceSeries.MonthsBefore(currentMonth, _filters.PeriodMonthsUpTo(currentMonth) - 1);
 
         var read = new List<TransactionRow>();
         foreach (var (account, transaction, fields, categorization, amount) in CategorizedPayments.Of(session, _filters, firstMonth))

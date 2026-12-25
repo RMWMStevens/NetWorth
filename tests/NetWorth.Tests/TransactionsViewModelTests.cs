@@ -25,8 +25,9 @@ public sealed class TransactionsViewModelTests : IDisposable
 
     private (TransactionsViewModel Model, FiltersViewModel Filters) NewModel(DateTimeOffset now)
     {
-        var filters = new FiltersViewModel(() => Session, () => _texts);
-        var model = new TransactionsViewModel(() => Session, () => _texts, filters, new FixedClock(now.Year, now.Month, now.Day));
+        var clock = new FixedClock(now.Year, now.Month, now.Day);
+        var filters = new FiltersViewModel(() => Session, () => _texts, clock);
+        var model = new TransactionsViewModel(() => Session, () => _texts, filters, clock);
         filters.Refresh();
         model.Refresh();
         return (model, filters);
@@ -193,7 +194,10 @@ public sealed class TransactionsViewModelTests : IDisposable
     public void Refresh_WithAPeriodThatEndsBeforeTheData_ShowsNoRows()
     {
         ImportTwoAccounts();
-        var (model, _) = NewModel(new DateTimeOffset(2028, 1, 15, 12, 0, 0, TimeSpan.Zero));
+        var (model, filters) = NewModel(new DateTimeOffset(2028, 1, 15, 12, 0, 0, TimeSpan.Zero));
+
+        // The last 24 months start in February 2026, after the data.
+        filters.PeriodIndex = 1;
 
         Assert.False(model.HasRows);
         Assert.Empty(model.Rows);

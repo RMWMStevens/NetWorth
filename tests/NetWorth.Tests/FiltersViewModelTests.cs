@@ -1,3 +1,4 @@
+using System.Globalization;
 using NetWorth.App;
 using NetWorth.DAL;
 using NetWorth.Lib;
@@ -11,6 +12,9 @@ public sealed class FiltersViewModelTests : IDisposable
     private readonly Texts _texts = Texts.For(Language.English);
     private VaultSession? _session;
 
+    // Dates follow the culture of the language, like MainViewModel sets it.
+    public FiltersViewModelTests() => CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-GB");
+
     public void Dispose()
     {
         _session?.Dispose();
@@ -19,7 +23,9 @@ public sealed class FiltersViewModelTests : IDisposable
 
     private VaultSession Session => _session ??= MemoryDatabase.Open();
 
-    private FiltersViewModel NewModel() => new(() => Session, () => _texts);
+    private FiltersViewModel NewModel() => new(() => Session, () => _texts, new FixedClock(2026, 12, 25));
+
+    private static List<string> Periods(FiltersViewModel model) => model.PeriodItems.Select(item => item.ToString()).ToList();
 
     private void ImportTwoAccounts(AccountOwner first, AccountOwner second)
     {
@@ -180,15 +186,51 @@ public sealed class FiltersViewModelTests : IDisposable
     }
 
     [Fact]
-    public void PeriodIndex_Pick_ChangesTheMonths()
+    public void PeriodItems_ListAllWithItsStartAndOnlyTheShorterPeriods()
     {
+        Session.Pay(Session.AddAccount(1), new DateOnly(2018, 12, 25), 1_000);
         var model = NewModel();
-        Assert.Equal(24, model.PeriodMonths);
+
+        model.Refresh();
+
+        Assert.Equal(["All, since 25 Dec 2018", "Last 5 years", "Last 3 years", "Last 24 months", "Last 12 months", "Last 6 months"], Periods(model));
+        Assert.Equal(0, model.PeriodIndex);
+        Assert.Equal(97, model.PeriodMonthsUpTo("2026-12"));
 
         model.PeriodIndex = 2;
 
-        Assert.Equal(6, model.PeriodMonths);
-        Assert.Equal(string.Format(_texts.LastMonths, 6), model.PeriodNames[2]);
+        Assert.Equal(36, model.PeriodMonthsUpTo("2026-12"));
+    }
+
+    [Fact]
+    public void PeriodIndex_APickTheAccountDoesNotReach_BecomesAll()
+    {
+        Session.Pay(Session.AddAccount(1), new DateOnly(2018, 12, 25), 1_000);
+        Session.Pay(Session.AddAccount(2), new DateOnly(2026, 3, 1), 1_000);
+        var model = NewModel();
+        model.Refresh();
+        model.PeriodIndex = 1;
+
+        model.AccountIndex = 2;
+
+        Assert.Equal(["All, since 1 Mar", "Last 6 months"], Periods(model));
+        Assert.Equal(0, model.PeriodIndex);
+        Assert.Equal(10, model.PeriodMonthsUpTo("2026-12"));
+    }
+
+    [Fact]
+    public void Refresh_StartsOnThePeriodPickedLast()
+    {
+        Session.Pay(Session.AddAccount(1), new DateOnly(2018, 12, 25), 1_000);
+        var model = NewModel();
+        model.Refresh();
+        model.PeriodIndex = 4;
+
+        var next = NewModel();
+        next.Refresh();
+
+        Assert.Equal(4, next.PeriodIndex);
+        Assert.Equal(12, next.PeriodMonthsUpTo("2026-12"));
     }
 
     [Fact]
@@ -206,7 +248,7 @@ public sealed class FiltersViewModelTests : IDisposable
         var dutch = Texts.For(Language.Dutch);
         Assert.Equal([dutch.Household, dutch.OwnerMe, dutch.OwnerPartner], model.PersonNames);
         Assert.Equal(dutch.AllAccounts, model.AccountNames[0]);
-        Assert.Equal(string.Format(dutch.LastMonths, 24), model.PeriodNames[0]);
+        Assert.Equal(dutch.PeriodAll, model.PeriodItems[0].Name);
         Assert.True(model.HasJointNote);
         Assert.Equal((int)PersonFilter.Me, model.PersonIndex);
     }

@@ -28,8 +28,9 @@ public sealed class OverviewViewModelTests : IDisposable
 
     private (OverviewViewModel Model, FiltersViewModel Filters) NewModel(DateTimeOffset now)
     {
-        var filters = new FiltersViewModel(() => Session, () => _texts);
-        var model = new OverviewViewModel(() => Session, () => _texts, filters, new FixedClock(now.Year, now.Month, now.Day));
+        var clock = new FixedClock(now.Year, now.Month, now.Day);
+        var filters = new FiltersViewModel(() => Session, () => _texts, clock);
+        var model = new OverviewViewModel(() => Session, () => _texts, filters, clock);
         filters.Refresh();
         model.Refresh();
         return (model, filters);
@@ -240,7 +241,7 @@ public sealed class OverviewViewModelTests : IDisposable
         var (model, filters) = NewModel(new DateTimeOffset(2026, 7, 15, 12, 0, 0, TimeSpan.Zero));
         Assert.Equal(7, model.Series.Count);
 
-        filters.PeriodIndex = 2;
+        filters.PeriodIndex = 1;
 
         Assert.Equal(6, model.Series.Count);
         Assert.Equal(new MonthBalance("2026-02", 82575), model.Series[0]);
