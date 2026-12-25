@@ -166,6 +166,36 @@ public sealed class FixedCostsTests
         Assert.Equal(41_000, Assert.Single(Find()).AmountCents);
     }
 
+    [Fact]
+    public void Find_AYearlyCostThatRoseALotWithAnotherBillInBetween_IsFound()
+    {
+        Pay(new DateOnly(2025, 9, 20), 40_000);
+        Pay(new DateOnly(2026, 3, 1), 5_000);
+        Pay(new DateOnly(2026, 9, 20), 46_000);
+
+        Assert.Equal(6_000, Assert.Single(Find()).RiseCents);
+    }
+
+    // Two payments a year apart with other payments in between are too thin a proof when they are
+    // not on one day of the month, when the others are many, or when one of them is about as large.
+    [Theory]
+    [InlineData(30, 1, 5_000)]
+    [InlineData(20, 4, 5_000)]
+    [InlineData(20, 1, 39_000)]
+    public void Find_TwoPaymentsAYearApartWithOthersInBetween_GivesNothing(int lastDay, int others, long otherCents)
+    {
+        DateOnly[] dates = [new(2025, 12, 1), new(2026, 2, 10), new(2026, 5, 1), new(2026, 7, 10)];
+        Pay(new DateOnly(2025, 9, 20), 40_000);
+        for (var index = 0; index < others; index++)
+        {
+            Pay(dates[index], otherCents + (index * 3_000));
+        }
+
+        Pay(new DateOnly(2026, 9, lastDay), 40_000);
+
+        Assert.Empty(Find());
+    }
+
     // A second bill of the same payee, such as the own risk of a health insurer.
     [Theory]
     [InlineData(2026, 10, 20)]
@@ -196,17 +226,23 @@ public sealed class FixedCostsTests
         Assert.Equal(FixedCostInterval.Monthly, cost.Interval);
     }
 
-    // Such as two phone subscriptions of one price.
+    // Such as two or three phone subscriptions of one price, also young ones.
     [Theory]
-    [InlineData(5, 5)]
-    [InlineData(5, 20)]
-    public void Find_TwoContractsOfTheSamePrice_GivesBoth(int firstDay, int secondDay)
+    [InlineData(12, new[] { 5, 5 })]
+    [InlineData(12, new[] { 5, 20 })]
+    [InlineData(3, new[] { 5, 20 })]
+    [InlineData(12, new[] { 5, 12, 20 })]
+    [InlineData(3, new[] { 5, 12, 20 })]
+    public void Find_ContractsOfTheSamePrice_GivesEach(int months, int[] days)
     {
-        Monthly(2_500, 12, firstDay);
-        Monthly(2_500, 12, secondDay);
+        foreach (var day in days)
+        {
+            Monthly(2_500, months, day);
+        }
+
         _payments.Sort((a, b) => a.Date.CompareTo(b.Date));
 
-        Assert.Equal([2_500, 2_500], Find().Select(cost => cost.AmountCents));
+        Assert.Equal(Enumerable.Repeat(2_500L, days.Length), Find().Select(cost => cost.AmountCents));
     }
 
     [Fact]
@@ -217,6 +253,31 @@ public sealed class FixedCostsTests
         _payments.Sort((a, b) => a.Date.CompareTo(b.Date));
 
         Assert.Equal(899, Assert.Single(Find()).AmountCents);
+    }
+
+    // Such as saving on four set days of the month: more often than monthly, not four contracts.
+    [Fact]
+    public void Find_TheSameAmountOnFourDaysAMonth_GivesNothing()
+    {
+        foreach (var day in new[] { 1, 8, 15, 22 })
+        {
+            Monthly(2_500, 6, day);
+        }
+
+        _payments.Sort((a, b) => a.Date.CompareTo(b.Date));
+
+        Assert.Empty(Find());
+    }
+
+    [Fact]
+    public void Find_TheSameAmountAgainAndNoFixedDay_GivesNothing()
+    {
+        Pay(new DateOnly(2026, 9, 2), 899);
+        Pay(new DateOnly(2026, 10, 4), 899);
+        Pay(new DateOnly(2026, 10, 20), 899);
+        Pay(new DateOnly(2026, 11, 9), 899);
+
+        Assert.Empty(Find());
     }
 
     // A debit on the 1st moves to the next working day: the 4th of May, then the 1st of June.
@@ -231,6 +292,20 @@ public sealed class FixedCostsTests
         var cost = Assert.Single(Find(new DateOnly(2026, 6, 30)));
 
         Assert.Equal(99_000, cost.AmountCents);
+    }
+
+    // One month above the new price, for arrears, or below the old one, for a credit.
+    [Theory]
+    [InlineData(11_500, 10_500)]
+    [InlineData(9_500, 13_000)]
+    public void Find_ARiseAfterOneOtherAmount_IsARiseOnceTheNewPriceIsPaidTwice(long other, long price)
+    {
+        Monthly(10_000, 12, lastMonth: 8);
+        Pay(new DateOnly(2026, 9, 2), other);
+        Pay(new DateOnly(2026, 10, 2), price);
+        Pay(new DateOnly(2026, 11, 2), price);
+
+        Assert.Equal(price - 10_000, Assert.Single(Find()).RiseCents);
     }
 
     // A phone bill with extra use in one month and less the next.
@@ -311,7 +386,7 @@ public sealed class FixedCostsTests
     }
 
     // The same at shops where only a few prices exist, so an amount comes back often. Some of the
-    // 200 still line up by chance, about 1 in 7, but not nearly all of them.
+    // 200 still line up by chance, about 1 in 6, but not nearly all of them.
     [Fact]
     public void Find_ShopsWithAFewPrices_GivesAlmostNothing()
     {

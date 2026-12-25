@@ -21,8 +21,8 @@ public static class FixedCosts
     private const int PaymentsNeeded = 3;
     private const int YearlyPaymentsNeeded = 2;
 
-    // For a yearly cost seen twice with other payments of the payee in between: how close its two
-    // amounts must be, and how many others there may be.
+    // For a yearly cost seen twice with other payments of the payee in between: how close an amount
+    // of those others is too close, and how many there may be.
     private const double Close = 1.1;
     private const int OthersInAYear = 3;
 
@@ -61,12 +61,13 @@ public static class FixedCosts
             var upTo = dataUpTo[payee.Key.AccountId];
             // About the same amount first, so a price rise stays one cost. Then the exact same
             // amount, for the payments of a shop.
-            if (!IsShop(open))
+            var isShop = IsShop(open);
+            if (!isShop)
             {
-                Take(open, AboutTheSame, upTo, found);
+                Take(open, AboutTheSame, isShop, upTo, found);
             }
 
-            Take(open, 1, upTo, found);
+            Take(open, 1, isShop, upTo, found);
         }
 
         return found;
@@ -84,7 +85,7 @@ public static class FixedCosts
 
     // Takes every series out of the open payments, one interval at a time and newest first, and
     // keeps the ones that still run.
-    private static void Take(List<CostPayment> open, double within, DateOnly upTo, List<FixedCost> found)
+    private static void Take(List<CostPayment> open, double within, bool isShop, DateOnly upTo, List<FixedCost> found)
     {
         foreach (var gap in Gaps)
         {
@@ -94,7 +95,7 @@ public static class FixedCosts
                 var series = SeriesFrom(open, newest, within, gap.Min, gap.Max);
                 if (series.Count < needed
                     || IsOffItsDay(series, upTo, gap.Max)
-                    || IsChance(open, series, exact: within <= 1))
+                    || IsChance(open, series, exact: within <= 1, isShop))
                 {
                     continue;
                 }
@@ -124,28 +125,34 @@ public static class FixedCosts
 
     // A payee paid at random times, or more often than the interval, also has payments an interval
     // apart. Such a series is chance.
-    private static bool IsChance(IReadOnlyList<CostPayment> open, IReadOnlyList<CostPayment> series, bool exact)
+    private static bool IsChance(
+        IReadOnlyList<CostPayment> open,
+        IReadOnlyList<CostPayment> series,
+        bool exact,
+        bool isShop)
     {
         var taken = series.Select(payment => payment.Id).ToHashSet();
         var between = open
             .Where(payment => payment.Date > series[^1].Date && payment.Date < series[0].Date && !taken.Contains(payment.Id))
             .ToList();
-        // Two payments are thin proof. With other payments in between, their amounts must be close
-        // to each other and unlike those others, which must be few.
+        // Two payments are thin proof. With other payments in between, both must be on one day of
+        // the month, and the others few and unlike them.
         if (series.Count == 2)
         {
             return between.Count > 0
                 && (between.Count > OthersInAYear
-                    || !IsAboutTheSame(series[0].CostCents, series[1].CostCents, Close)
+                    || !IsOnOneDay(series)
                     || between.Any(payment => IsAboutTheSame(payment.CostCents, series[0].CostCents, Close)));
         }
 
         // The same amounts coming back in between: the payee is paid more often than this. At a
-        // payee that is no shop one such payment can be an extra one.
+        // payee that is no shop one such payment can be an extra one, if the series has a fixed day.
         var amounts = series.Select(payment => payment.CostCents).ToHashSet();
         var days = series.Select(payment => payment.Date).ToHashSet();
         var again = between.Where(payment => amounts.Contains(payment.CostCents) && !days.Contains(payment.Date)).ToList();
-        if (again.Count * 2 >= series.Count - 1 && (exact || again.Count > 1) && !IsSecondContract(series, again))
+        if (again.Count * 2 >= series.Count - 1
+            && (exact || again.Count > 1 || !IsOnOneDay(series))
+            && (isShop || !AreOtherContracts(series, again)))
         {
             return true;
         }
@@ -162,10 +169,12 @@ public static class FixedCosts
         return between.Count(payment => !common.Contains(payment.CostCents)) >= series.Count;
     }
 
-    // Two contracts of the same price are each paid on their own day of the month. Payments every
-    // week or two, or at a shop, move through the month.
-    private static bool IsSecondContract(IReadOnlyList<CostPayment> series, IReadOnlyList<CostPayment> others) =>
-        others.Count >= PaymentsNeeded && IsOnOneDay(series) && IsOnOneDay(others);
+    // Contracts of one price are each paid on their own day of the month. Payments every week or
+    // two move through the month. Finds up to three such contracts.
+    private static bool AreOtherContracts(IReadOnlyList<CostPayment> series, IReadOnlyList<CostPayment> others) =>
+        IsOnOneDay(series)
+        && others.Count <= 2 * series.Count
+        && others.All(one => others.Count(other => IsOnOneDay([one, other])) > 1);
 
     private static bool IsOnOneDay(IReadOnlyList<CostPayment> payments)
     {
@@ -186,12 +195,15 @@ public static class FixedCosts
         var yearAgo = series.FirstOrDefault(payment => latest.Date.DayNumber - payment.Date.DayNumber >= YearAgoDays);
         var sinceNewAmount = series.TakeWhile(payment => payment.CostCents == latest.CostCents).ToList();
         // A rise is a new price after a steady one. A bill that differs every time has no price to rise.
-        // One payment in between, such as a part of a month, may sit between the old price and the new.
+        // One payment may sit between the old price and the new: a part of a month, between the two,
+        // or any other amount, such as arrears, once the new price is paid twice.
         var older = series.Skip(sinceNewAmount.Count).Select(payment => payment.CostCents).ToList();
         bool IsSteadyAt(int index) => index < older.Count
             && (older[index] == yearAgo.CostCents || (index + 1 < older.Count && older[index] == older[index + 1]));
         var isRise = yearAgo is not null && latest.CostCents > yearAgo.CostCents
-            && (IsSteadyAt(0) || (IsSteadyAt(1) && older[0] > yearAgo.CostCents && older[0] < latest.CostCents));
+            && (IsSteadyAt(0)
+                || (IsSteadyAt(1)
+                    && (sinceNewAmount.Count > 1 || (older[0] > yearAgo.CostCents && older[0] < latest.CostCents))));
 
         return new FixedCost(
             latest.Id,
