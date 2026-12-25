@@ -118,11 +118,59 @@ public sealed class FixedCostsTests
         Assert.Equal([null, 100L], costs.Select(cost => cost.RiseCents));
     }
 
+    [Fact]
+    public void Find_ThreeContractsOfOnePayeeAndOneRises_KeepsAll()
+    {
+        Monthly(1_750, 14, 5);
+        Monthly(1_900, 14, 12);
+        Monthly(2_100, 13, 20, lastMonth: 10);
+        Pay(new DateOnly(2026, 11, 20), 2_200);
+        _payments.Sort((a, b) => a.Date.CompareTo(b.Date));
+
+        Assert.Equal([1_750, 1_900, 2_200], Find().Select(cost => cost.AmountCents).Order());
+    }
+
+    // Paid every week or every two weeks is none of the intervals.
+    [Theory]
+    [InlineData(7)]
+    [InlineData(14)]
+    public void Find_TheSameAmountMoreOftenThanMonthly_GivesNothing(int days)
+    {
+        for (var back = 25; back >= 0; back--)
+        {
+            Pay(UpTo.AddDays(-back * days), 4_000);
+        }
+
+        Assert.Empty(Find());
+    }
+
+    // A pro-rata month between the old price and the new one.
+    [Fact]
+    public void Find_ARiseWithAnAmountInBetween_IsStillARise()
+    {
+        Monthly(10_000, 13, lastMonth: 9);
+        Pay(new DateOnly(2026, 10, 2), 11_700);
+        Pay(new DateOnly(2026, 11, 2), 13_000);
+
+        Assert.Equal(3_000, Assert.Single(Find()).RiseCents);
+    }
+
+    [Fact]
+    public void Find_AYearlyCostWithAnotherBillInBetween_IsFound()
+    {
+        Pay(new DateOnly(2025, 9, 20), 40_000);
+        Pay(new DateOnly(2026, 3, 1), 5_000);
+        Pay(new DateOnly(2026, 9, 20), 41_000);
+
+        Assert.Equal(41_000, Assert.Single(Find()).AmountCents);
+    }
+
     // A second bill of the same payee, such as the own risk of a health insurer.
     [Theory]
     [InlineData(2026, 10, 20)]
     [InlineData(2026, 9, 20)]
     [InlineData(2026, 11, 20)]
+    [InlineData(2026, 11, 28)]
     public void Find_AOneOffBillOfThePayee_LeavesTheCost(int year, int month, int day)
     {
         Monthly(15_240, 14);
@@ -211,6 +259,30 @@ public sealed class FixedCostsTests
         }
 
         Assert.Empty(Find());
+    }
+
+    // The same at shops where only a few prices exist, so an amount comes back often. Some of the
+    // 200 still line up by chance, about 1 in 7, but not nearly all of them.
+    [Fact]
+    public void Find_ShopsWithAFewPrices_GivesAlmostNothing()
+    {
+        long[] prices = [1_000, 2_000, 2_500, 5_000];
+        ulong state = 20261225;
+        int Next(int below)
+        {
+            state = (state * 6364136223846793005UL) + 1442695040888963407UL;
+            return (int)((state >> 33) % (ulong)below);
+        }
+
+        for (var shop = 0; shop < 200; shop++)
+        {
+            foreach (var day in Enumerable.Range(0, 156).Select(_ => Next(730)).Order().ToList())
+            {
+                Pay(new DateOnly(2024, 12, 1).AddDays(day), prices[Next(prices.Length)], $"Kiosk {shop}");
+            }
+        }
+
+        Assert.InRange(Find().Count, 0, 40);
     }
 
     [Fact]
