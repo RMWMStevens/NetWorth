@@ -21,6 +21,11 @@ public static class FixedCosts
     private const int PaymentsNeeded = 3;
     private const int YearlyPaymentsNeeded = 2;
 
+    // For a yearly cost seen twice with other payments of the payee in between: how close its two
+    // amounts must be, and how many others there may be.
+    private const double Close = 1.1;
+    private const int OthersInAYear = 3;
+
     // How far the newest payment of another amount may be off the usual day, in days: months and
     // weekends move it up to this much.
     private const int DaysOff = 4;
@@ -87,8 +92,12 @@ public static class FixedCosts
             for (var newest = open.Count - 1; newest >= 0; newest--)
             {
                 var series = SeriesFrom(open, newest, within, gap.Min, gap.Max);
-                if (series.Count < needed || IsOffItsDay(series) || IsChance(open, series, exact: within <= 1))
+                if (series.Count < needed
+                    || IsOffItsDay(series, upTo, gap.Max)
+                    || IsChance(open, series, exact: within <= 1))
+                {
                     continue;
+                }
 
                 var taken = series.Select(payment => payment.Id).ToHashSet();
                 open.RemoveAll(payment => taken.Contains(payment.Id));
@@ -102,10 +111,11 @@ public static class FixedCosts
         }
     }
 
-    // A newest payment with another amount, well off the day of a steady cost, is another bill of
-    // the payee: the series starts at the one before it.
-    private static bool IsOffItsDay(IReadOnlyList<CostPayment> series) =>
+    // A newest payment with another amount, well off the day of a steady cost that still runs
+    // without it, is another bill of the payee: the series starts at the one before it.
+    private static bool IsOffItsDay(IReadOnlyList<CostPayment> series, DateOnly upTo, int longestGap) =>
         series.Count > 2
+        && upTo.DayNumber - series[1].Date.DayNumber <= longestGap
         && series[0].CostCents != series[1].CostCents
         && series[1].CostCents == series[2].CostCents
         && Math.Abs(
@@ -120,16 +130,22 @@ public static class FixedCosts
         var between = open
             .Where(payment => payment.Date > series[^1].Date && payment.Date < series[0].Date && !taken.Contains(payment.Id))
             .ToList();
-        // Two payments are thin proof: at most one other payment may sit in between, of another size.
+        // Two payments are thin proof. With other payments in between, their amounts must be close
+        // to each other and unlike those others, which must be few.
         if (series.Count == 2)
         {
-            return between.Count > 1
-                || between.Any(payment => IsAboutTheSame(payment.CostCents, series[0].CostCents, AboutTheSame));
+            return between.Count > 0
+                && (between.Count > OthersInAYear
+                    || !IsAboutTheSame(series[0].CostCents, series[1].CostCents, Close)
+                    || between.Any(payment => IsAboutTheSame(payment.CostCents, series[0].CostCents, Close)));
         }
 
-        // The same amounts coming back in between: the payee is paid more often than this.
+        // The same amounts coming back in between: the payee is paid more often than this. At a
+        // payee that is no shop one such payment can be an extra one.
         var amounts = series.Select(payment => payment.CostCents).ToHashSet();
-        if (between.Count(payment => amounts.Contains(payment.CostCents)) * 2 >= series.Count - 1)
+        var days = series.Select(payment => payment.Date).ToHashSet();
+        var again = between.Where(payment => amounts.Contains(payment.CostCents) && !days.Contains(payment.Date)).ToList();
+        if (again.Count * 2 >= series.Count - 1 && (exact || again.Count > 1) && !IsSecondContract(series, again))
         {
             return true;
         }
@@ -144,6 +160,18 @@ public static class FixedCosts
         var common = open.GroupBy(payment => payment.CostCents).Where(group => group.Count() >= PaymentsNeeded)
             .Select(group => group.Key).ToHashSet();
         return between.Count(payment => !common.Contains(payment.CostCents)) >= series.Count;
+    }
+
+    // Two contracts of the same price are each paid on their own day of the month. Payments every
+    // week or two, or at a shop, move through the month.
+    private static bool IsSecondContract(IReadOnlyList<CostPayment> series, IReadOnlyList<CostPayment> others) =>
+        others.Count >= PaymentsNeeded && IsOnOneDay(series) && IsOnOneDay(others);
+
+    private static bool IsOnOneDay(IReadOnlyList<CostPayment> payments)
+    {
+        // Days apart within a month of 31, so the 31st and the 1st are next to each other.
+        var apart = payments.Select(payment => ((payment.Date.Day - payments[0].Date.Day + 46) % 31) - 15).ToList();
+        return apart.Max() - apart.Min() <= DaysOff;
     }
 
     private static FixedCost CostOf(IReadOnlyList<CostPayment> series, FixedCostInterval interval)
@@ -162,7 +190,8 @@ public static class FixedCosts
         var older = series.Skip(sinceNewAmount.Count).Select(payment => payment.CostCents).ToList();
         bool IsSteadyAt(int index) => index < older.Count
             && (older[index] == yearAgo.CostCents || (index + 1 < older.Count && older[index] == older[index + 1]));
-        var isRise = yearAgo is not null && latest.CostCents > yearAgo.CostCents && (IsSteadyAt(0) || IsSteadyAt(1));
+        var isRise = yearAgo is not null && latest.CostCents > yearAgo.CostCents
+            && (IsSteadyAt(0) || (IsSteadyAt(1) && older[0] > yearAgo.CostCents && older[0] < latest.CostCents));
 
         return new FixedCost(
             latest.Id,

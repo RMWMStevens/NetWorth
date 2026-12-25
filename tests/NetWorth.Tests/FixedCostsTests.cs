@@ -160,6 +160,7 @@ public sealed class FixedCostsTests
     {
         Pay(new DateOnly(2025, 9, 20), 40_000);
         Pay(new DateOnly(2026, 3, 1), 5_000);
+        Pay(new DateOnly(2026, 6, 1), 7_500);
         Pay(new DateOnly(2026, 9, 20), 41_000);
 
         Assert.Equal(41_000, Assert.Single(Find()).AmountCents);
@@ -193,6 +194,54 @@ public sealed class FixedCostsTests
         var cost = Assert.Single(Find(new DateOnly(2026, 4, 10)));
 
         Assert.Equal(FixedCostInterval.Monthly, cost.Interval);
+    }
+
+    // Such as two phone subscriptions of one price.
+    [Theory]
+    [InlineData(5, 5)]
+    [InlineData(5, 20)]
+    public void Find_TwoContractsOfTheSamePrice_GivesBoth(int firstDay, int secondDay)
+    {
+        Monthly(2_500, 12, firstDay);
+        Monthly(2_500, 12, secondDay);
+        _payments.Sort((a, b) => a.Date.CompareTo(b.Date));
+
+        Assert.Equal([2_500, 2_500], Find().Select(cost => cost.AmountCents));
+    }
+
+    [Fact]
+    public void Find_AYoungCostWithOneExtraOfTheSameAmount_IsFound()
+    {
+        Monthly(899, 3);
+        Pay(new DateOnly(2026, 10, 14), 899);
+        _payments.Sort((a, b) => a.Date.CompareTo(b.Date));
+
+        Assert.Equal(899, Assert.Single(Find()).AmountCents);
+    }
+
+    // A debit on the 1st moves to the next working day: the 4th of May, then the 1st of June.
+    [Fact]
+    public void Find_ARiseAfterAMovedDay_KeepsTheCost()
+    {
+        Pay(new DateOnly(2026, 3, 2), 95_000);
+        Pay(new DateOnly(2026, 4, 1), 95_000);
+        Pay(new DateOnly(2026, 5, 4), 95_000);
+        Pay(new DateOnly(2026, 6, 1), 99_000);
+
+        var cost = Assert.Single(Find(new DateOnly(2026, 6, 30)));
+
+        Assert.Equal(99_000, cost.AmountCents);
+    }
+
+    // A phone bill with extra use in one month and less the next.
+    [Fact]
+    public void Find_ABillAboveUsualTwoMonths_IsNoPriceRise()
+    {
+        Monthly(2_500, 13, lastMonth: 9);
+        Pay(new DateOnly(2026, 10, 2), 3_100);
+        Pay(new DateOnly(2026, 11, 2), 2_700);
+
+        Assert.Null(Assert.Single(Find()).RiseCents);
     }
 
     [Fact]
