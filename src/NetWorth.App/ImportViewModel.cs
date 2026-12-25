@@ -690,8 +690,9 @@ public sealed class ImportViewModel : INotifyPropertyChanged
             else if (match == BankImporter.RowMatch.Known)
             {
                 part.Known++;
-                // At the level that hides the texts the import computes the saved category again.
-                part.Recategorizes |= state.Level == AccountLevel.AmountsAndCategories;
+                // At the level that hides the texts the import computes the saved category again,
+                // unless the row's type settles it.
+                part.Recategorizes |= state.Level == AccountLevel.AmountsAndCategories && item.Row.FixedCategory is null;
             }
             else
             {

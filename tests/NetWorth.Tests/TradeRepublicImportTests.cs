@@ -484,4 +484,36 @@ public sealed class TradeRepublicImportTests : IDisposable
         Assert.False(row.NoPaymentsSaved);
         Assert.Equal(1, row.New);
     }
+
+    [Fact]
+    public void Preview_AtAmountsAndCategories_WithOnlyFixedCategoryRows_KeepsImportOff()
+    {
+        // A BUY settles its category by type, so the import recomputes nothing on a re-import.
+        var path = File("trade.csv", TradeRepublicFile.Row(1, January, "BUY", "-250.00", "TRADING"));
+        Import(path, level: AccountLevel.AmountsAndCategories);
+        var model = new ImportViewModel(() => _session, () => _texts);
+
+        model.UseFiles([path]);
+
+        var row = Assert.Single(model.ReadyRows);
+        Assert.Equal((0, 1), (row.New, row.Known));
+        Assert.False(model.CanImport);
+        Assert.Equal(_texts.NothingNewToImport, model.ImportHint);
+    }
+
+    [Fact]
+    public void Preview_AtAmountsAndCategories_WithARowWithoutFixedCategory_KeepsImportOn()
+    {
+        // A transfer goes through the rules, so a re-import recomputes its saved category.
+        var path = File("trade.csv", Deposit(1, January));
+        Import(path, level: AccountLevel.AmountsAndCategories);
+        var model = new ImportViewModel(() => _session, () => _texts);
+
+        model.UseFiles([path]);
+
+        var row = Assert.Single(model.ReadyRows);
+        Assert.Equal((0, 1), (row.New, row.Known));
+        Assert.True(model.CanImport);
+        Assert.Equal(_texts.NothingNewToImport, model.ImportHint);
+    }
 }
