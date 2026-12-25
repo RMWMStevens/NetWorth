@@ -615,7 +615,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
 
             foreach (var (path, error) in _refused)
             {
-                rows.Add(new ImportTableRow
+                rows.Add(new ImportTableRow(() => Texts)
                 {
                     FileName = Path.GetFileName(path),
                     AccountName = Texts.NotImported,
@@ -784,7 +784,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
     {
         if (conflict is { } conflictDate)
         {
-            return new ImportTableRow
+            return new ImportTableRow(() => Texts)
             {
                 FileName = fileName,
                 AccountName = part.AccountName,
@@ -796,7 +796,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
             };
         }
 
-        return new ImportTableRow
+        return new ImportTableRow(() => Texts)
         {
             FileName = fileName,
             AccountName = part.AccountName,
@@ -839,7 +839,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
                 var detail = report.ConflictDate is { } conflictDate
                     ? string.Format(Texts.ImportStopped, DateText(conflictDate))
                     : report.Error is { } error ? ErrorText.For(Texts, error) : Texts.NotImported;
-                rows.Add(new ImportTableRow
+                rows.Add(new ImportTableRow(() => Texts)
                 {
                     FileName = report.FileName,
                     AccountName = Texts.NotImported,
@@ -863,7 +863,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
                 var (balanceText, balanceKind) = account.SumsAllRows
                     ? (Texts.NotInThisFile, ImportTableRow.BalanceKind.None)
                     : GapText(account.BalanceGaps);
-                rows.Add(new ImportTableRow
+                rows.Add(new ImportTableRow(() => Texts)
                 {
                     FileName = report.FileName,
                     AccountName = account.Name,

@@ -10,6 +10,10 @@ namespace NetWorth.App;
 /// </summary>
 public sealed class ImportTableRow : INotifyPropertyChanged
 {
+    private readonly Func<Texts> _texts;
+
+    public ImportTableRow(Func<Texts> texts) => _texts = texts;
+
     public enum BalanceKind
     {
         Ok,
@@ -62,6 +66,7 @@ public sealed class ImportTableRow : INotifyPropertyChanged
             Changed(nameof(NoPaymentsSaved));
             Changed(nameof(NewText));
             Changed(nameof(KnownText));
+            Changed(nameof(AutomationName));
         }
     }
 
@@ -77,9 +82,29 @@ public sealed class ImportTableRow : INotifyPropertyChanged
 
     public bool IsBad => Kind == BalanceKind.Stopped;
 
-    /// <summary>What a screen reader reads for the row.</summary>
-    public string AutomationName => string.Create(CultureInfo.InvariantCulture,
-        $"{FileName}, {AccountName}, {PeriodText}, {NewText} new, {KnownText} known, {BalanceText}");
+    /// <summary>What a screen reader reads for the row: the words of the current language, and the owner when the table shows it.</summary>
+    public string AutomationName
+    {
+        get
+        {
+            var texts = _texts();
+            var parts = new List<string> { FileName, AccountName };
+            if (OwnerName is { Length: > 0 } owner)
+            {
+                parts.Add(owner);
+            }
+
+            if (PeriodText.Length > 0)
+            {
+                parts.Add(PeriodText);
+            }
+
+            parts.Add($"{NewText} {texts.NewColumn}");
+            parts.Add($"{KnownText} {texts.KnownColumn}");
+            parts.Add(BalanceText);
+            return string.Join(", ", parts);
+        }
+    }
 
     private void Changed(string property) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
 }
