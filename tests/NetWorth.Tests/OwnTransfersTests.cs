@@ -24,18 +24,7 @@ public sealed class OwnTransfersTests : IDisposable
         _temp.Dispose();
     }
 
-    private VaultSession Session
-    {
-        get
-        {
-            if (_session is null)
-            {
-                _session = MemoryDatabase.Open();
-            }
-
-            return _session;
-        }
-    }
+    private VaultSession Session => _session ??= MemoryDatabase.Open();
 
     private string Import(AccountLevel level = AccountLevel.Everything)
     {
@@ -305,7 +294,7 @@ public sealed class OwnTransfersTests : IDisposable
     }
 
     [Fact]
-    public void OpenWithWindowsKey_DatabaseOfTheVersionBefore_HasAnEmptyListAndItsData()
+    public void Apply_OnADatabaseOfTheVersionBefore_HasAnEmptyListAndItsData()
     {
         var path = Import();
         using (var command = Session.Connection.CreateCommand())

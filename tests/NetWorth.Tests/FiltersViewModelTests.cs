@@ -17,18 +17,7 @@ public sealed class FiltersViewModelTests : IDisposable
         _temp.Dispose();
     }
 
-    private VaultSession Session
-    {
-        get
-        {
-            if (_session is null)
-            {
-                _session = MemoryDatabase.Open();
-            }
-
-            return _session;
-        }
-    }
+    private VaultSession Session => _session ??= MemoryDatabase.Open();
 
     private FiltersViewModel NewModel() => new(() => Session, () => _texts);
 

@@ -10,18 +10,13 @@ public sealed class SharedAccountViewModelTests : IDisposable
     private const string PartnerSavings = "NL00TEST0000000009";
     private const string NoOneSaid = "NL00TEST0000000008";
 
-    private readonly TempFolder _temp = new();
     private readonly FixedClock _clock = new(2026, 12, 25);
     private readonly Texts _texts = Texts.For(Language.English);
     private VaultSession? _session;
 
     private VaultSession Session => _session ??= MemoryDatabase.Open();
 
-    public void Dispose()
-    {
-        _session?.Dispose();
-        _temp.Dispose();
-    }
+    public void Dispose() => _session?.Dispose();
 
     // October and November 2026. Income: me 3.000 and partner 2.000 a month, so 60% and 40%.
     // Paid in: me 1.000 + 1.000 - 200 back = 1.800; partner 800 + 400 = 1.200.

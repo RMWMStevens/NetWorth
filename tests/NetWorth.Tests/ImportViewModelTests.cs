@@ -17,18 +17,7 @@ public sealed class ImportViewModelTests : IDisposable
         _temp.Dispose();
     }
 
-    private VaultSession Session
-    {
-        get
-        {
-            if (_session is null)
-            {
-                _session = MemoryDatabase.Open();
-            }
-
-            return _session;
-        }
-    }
+    private VaultSession Session => _session ??= MemoryDatabase.Open();
 
     private ImportViewModel NewModel() => new(() => Session, () => Texts.For(_language));
 

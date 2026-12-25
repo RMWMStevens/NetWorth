@@ -24,18 +24,7 @@ public sealed class OverviewViewModelTests : IDisposable
         _temp.Dispose();
     }
 
-    private VaultSession Session
-    {
-        get
-        {
-            if (_session is null)
-            {
-                _session = MemoryDatabase.Open();
-            }
-
-            return _session;
-        }
-    }
+    private VaultSession Session => _session ??= MemoryDatabase.Open();
 
     private (OverviewViewModel Model, FiltersViewModel Filters) NewModel(DateTimeOffset now)
     {

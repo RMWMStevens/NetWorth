@@ -39,7 +39,7 @@ dotnet test NetWorth.slnx -c Release --no-build
 
 The tests use made-up data only, in code or in `tests/NetWorth.Tests/TestData/`. Never put a real bank file in this folder.
 
-To spare the SSD, a test keeps its database in memory (`MemoryDatabase.Open()`) unless it is about the file, the keys, a backup, a restore or the import time. Those use `FileVault.At(...)`, which does not wait for the disk; the 10,000-row import keeps the app's own settings, because its time is what it tests. A build without `-r` copies the native libraries of the system that builds only (`Directory.Build.props`).
+To spare the SSD, a test keeps its database in memory (`MemoryDatabase.Open()`) unless it is about the file, the keys, a backup, a restore or the import time. Those use `FileVault.At(...)`, which does not wait for the disk; the 10,000-row import keeps the app's own settings, because its time is what it tests. A build without `-r` copies only the native libraries of the system that builds, without their debug files (`Directory.Build.props`).
 
 Every start of a Release build appends one line to `start-times.txt` in the data folder: the time and the milliseconds from the first line of `Main` to the second drawn frame. A Debug build (`dotnet run`) records nothing, so its starts do not mix into the log of the published app. `python scripts/report-start-times.py` prints the median and flags the starts over 2 seconds.
 

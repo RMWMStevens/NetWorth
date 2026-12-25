@@ -6,14 +6,9 @@ namespace NetWorth.Tests;
 /// <summary>The learned rules and the manual category of a payment, as the session saves them.</summary>
 public sealed class CategoryRulesTests : IDisposable
 {
-    private readonly TempFolder _temp = new();
     private VaultSession? _session;
 
-    public void Dispose()
-    {
-        _session?.Dispose();
-        _temp.Dispose();
-    }
+    public void Dispose() => _session?.Dispose();
 
     private VaultSession Session
     {

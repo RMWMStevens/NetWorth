@@ -460,7 +460,7 @@ public sealed class VaultTests : IDisposable
 
         using var session = vault.OpenWithWindowsKey();
 
-        // SQLite's own defaults, what the app had before the tests got a setting of their own.
+        // SQLite's own defaults: a crash or power cut must not damage the real data.
         Assert.Equal("2", Pragma(session, "synchronous"));
         Assert.Equal("delete", Pragma(session, "journal_mode"));
     }

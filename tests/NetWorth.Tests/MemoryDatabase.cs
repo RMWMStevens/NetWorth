@@ -59,7 +59,8 @@ internal static class MemoryDatabase
         return new VaultSession(damaged);
     }
 
-    private static SqliteConnection Connect()
+    /// <summary>An empty database in memory, without the schema.</summary>
+    public static SqliteConnection Connect()
     {
         var connection = new SqliteConnection("Data Source=:memory:;Pooling=False");
         connection.Open();

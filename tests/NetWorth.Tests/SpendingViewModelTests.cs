@@ -8,7 +8,6 @@ namespace NetWorth.Tests;
 /// <summary>The Spending screen logic: the month by category, the picked category and twelve months.</summary>
 public sealed class SpendingViewModelTests : IDisposable
 {
-    private readonly TempFolder _temp = new();
     private readonly Texts _texts = Texts.For(Language.English);
     private VaultSession? _session;
 
@@ -18,24 +17,9 @@ public sealed class SpendingViewModelTests : IDisposable
         CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-GB");
     }
 
-    public void Dispose()
-    {
-        _session?.Dispose();
-        _temp.Dispose();
-    }
+    public void Dispose() => _session?.Dispose();
 
-    private VaultSession Session
-    {
-        get
-        {
-            if (_session is null)
-            {
-                _session = MemoryDatabase.Open();
-            }
-
-            return _session;
-        }
-    }
+    private VaultSession Session => _session ??= MemoryDatabase.Open();
 
     // The shown month is November 2026. The first payment is in September, so the average is over
     // September and October: groceries (200 + 230) / 2 = 215.
