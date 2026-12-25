@@ -4,10 +4,17 @@
              x:Class="NetWorth.App.CategorySpendingRowView"
              x:DataType="local:CategorySpendingRow">
 
-  <!-- One category: its name, the bar with the average mark, the amount of the month and the
-       difference against the average. The columns match the headings above the rows. -->
+  <!-- One category row of the Overview spending list: its name, the bar with the average mark,
+       the amount of the month and the difference against the average. Every column sizes to its
+       content except the bar, which takes what is left, so a wider font cannot cut a text. -->
   <Border Classes="row">
-    <Grid ColumnDefinitions="3*,2*,80,124" ColumnSpacing="12">
+    <Grid ColumnSpacing="12">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
       <TextBlock Classes="cell" Text="{Binding Name}" />
       <local:ShareBar Grid.Column="1" Value="{Binding NowPart}" Mark="{Binding AveragePart}" />
       <TextBlock Grid.Column="2" Classes="cell" Text="{Binding Amount}" HorizontalAlignment="Right" />

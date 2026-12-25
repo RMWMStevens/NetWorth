@@ -27,14 +27,22 @@
               <TextBlock Classes="muted"
                          Text="{Binding Texts.NoSpending}"
                          IsVisible="{Binding HasNoRows}" />
-              <StackPanel>
-                <!-- The margin matches the bar and padding of a list row, so the headings line up. -->
+              <StackPanel Grid.IsSharedSizeScope="True">
+                <!-- The margin matches the bar and padding of a list row, so the headings line up.
+                     The month and difference columns size to their content, so a wider font cannot
+                     cut a text; the category and bar columns share what is left, as in the mockup. -->
                 <Border Classes="row">
-                  <Grid ColumnDefinitions="3*,2*,80,124" ColumnSpacing="12" Margin="9,0,6,0">
+                  <Grid ColumnSpacing="12" Margin="9,0,6,0">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="SpendingMonth" />
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="SpendingDifference" />
+                    </Grid.ColumnDefinitions>
                     <TextBlock Classes="cell head" Text="{Binding Texts.Category}" />
-                    <TextBlock Grid.Column="1" Classes="cell head" Text="{Binding Texts.CategoryBarHeader}" TextWrapping="Wrap" />
+                    <TextBlock Grid.Column="1" Classes="cell head" Text="{Binding Texts.CategoryBarHeader}" />
                     <TextBlock Grid.Column="2" Classes="cell head" Text="{Binding MonthHeader}" HorizontalAlignment="Right" />
-                    <TextBlock Grid.Column="3" Classes="cell head" Text="{Binding Texts.AgainstAverage}" HorizontalAlignment="Right" TextWrapping="Wrap" />
+                    <TextBlock Grid.Column="3" Classes="cell head" Text="{Binding Texts.AgainstAverage}" HorizontalAlignment="Right" />
                   </Grid>
                 </Border>
                 <ListBox x:Name="CategoryList"
@@ -49,8 +57,41 @@
                     </Style>
                   </ListBox.Styles>
                   <ListBox.ItemTemplate>
+                    <!-- The rows stand here, not in a shared view, because this wide panel gives
+                         the category and the bar equal shares, where the Overview panel gives the
+                         bar what is left. The columns match the headings above. -->
                     <DataTemplate x:DataType="local:CategorySpendingRow">
-                      <local:CategorySpendingRowView />
+                      <Border Classes="row">
+                        <Grid ColumnSpacing="12">
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="SpendingMonth" />
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="SpendingDifference" />
+                          </Grid.ColumnDefinitions>
+                          <TextBlock Classes="cell" Text="{Binding Name}" />
+                          <local:ShareBar Grid.Column="1" Value="{Binding NowPart}" Mark="{Binding AveragePart}" />
+                          <TextBlock Grid.Column="2" Classes="cell" Text="{Binding Amount}" HorizontalAlignment="Right" />
+                          <TextBlock Grid.Column="3"
+                                     Classes="cell"
+                                     Text="{Binding Difference}"
+                                     Classes.more="{Binding IsMore}"
+                                     Classes.less="{Binding IsLess}"
+                                     HorizontalAlignment="Right">
+                            <TextBlock.Styles>
+                              <Style Selector="TextBlock">
+                                <Setter Property="Foreground" Value="{StaticResource Muted}" />
+                              </Style>
+                              <Style Selector="TextBlock.more">
+                                <Setter Property="Foreground" Value="{StaticResource Bad}" />
+                              </Style>
+                              <Style Selector="TextBlock.less">
+                                <Setter Property="Foreground" Value="{StaticResource Good}" />
+                              </Style>
+                            </TextBlock.Styles>
+                          </TextBlock>
+                        </Grid>
+                      </Border>
                     </DataTemplate>
                   </ListBox.ItemTemplate>
                 </ListBox>

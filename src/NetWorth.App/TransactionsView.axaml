@@ -27,7 +27,7 @@
                 <ColumnDefinition Width="Auto" SharedSizeGroup="TransactionDate" />
                 <ColumnDefinition Width="4*" />
                 <ColumnDefinition Width="3.5*" />
-                <ColumnDefinition Width="4.5*" />
+                <ColumnDefinition Width="Auto" SharedSizeGroup="TransactionCategory" />
                 <ColumnDefinition Width="3*" />
                 <ColumnDefinition Width="Auto" SharedSizeGroup="TransactionAmount" />
               </Grid.ColumnDefinitions>
@@ -71,7 +71,7 @@
                       <ColumnDefinition Width="Auto" SharedSizeGroup="TransactionDate" />
                       <ColumnDefinition Width="4*" />
                       <ColumnDefinition Width="3.5*" />
-                      <ColumnDefinition Width="4.5*" />
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="TransactionCategory" />
                       <ColumnDefinition Width="3*" />
                       <ColumnDefinition Width="Auto" SharedSizeGroup="TransactionAmount" />
                     </Grid.ColumnDefinitions>
