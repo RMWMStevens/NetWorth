@@ -270,16 +270,23 @@ public sealed class FixedCostsTests
         Assert.Empty(Find());
     }
 
-    // Such as a cleaner in the first months: two payments 28 days apart are not two contracts.
-    [Fact]
-    public void Find_EveryTwoWeeksForAFewMonths_GivesNothing()
+    // Such as a cleaner in the first months, also when the last payment is a day or two late: two
+    // payments about 28 days apart are not two contracts.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Find_EveryTwoWeeksForAFewMonths_GivesNothing(int late)
     {
-        for (var back = 5; back >= 0; back--)
+        var last = new DateOnly(2025, 3, 1);
+        for (var back = 5; back >= 1; back--)
         {
-            Pay(new DateOnly(2025, 3, 1).AddDays(-back * 14), 4_000);
+            Pay(last.AddDays(-back * 14), 4_000);
         }
 
-        Assert.Empty(Find(new DateOnly(2025, 3, 1)));
+        Pay(last.AddDays(late), 4_000);
+
+        Assert.Empty(Find(last.AddDays(late)));
     }
 
     [Fact]

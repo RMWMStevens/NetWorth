@@ -34,6 +34,10 @@ public static class FixedCosts
     // February in it can average 28.5, so below that only.
     private const double FourWeeklyBelowDays = 28.5;
 
+    // The least average days between the payments of a contract next to another of its price.
+    // Payments every two weeks with one a day or two late average up to 29.
+    private const double ContractDaysApart = 29.5;
+
     // The days between two payments that fit an interval, with room for weekends and short months.
     // The shortest comes first: it takes its payments before a longer one can pick them by chance.
     private static readonly (FixedCostInterval Interval, int Min, int Max)[] Gaps =
@@ -171,10 +175,11 @@ public static class FixedCosts
 
     // Contracts of one price are each paid on their own day of the month. Payments every week or
     // two move through the month, but in a short history they can look like two contracts, so the
-    // series must also be monthly on average, not every 4 weeks. Finds up to three such contracts.
+    // payments of the series must also be a full month apart on average. Finds up to three such
+    // contracts.
     private static bool AreOtherContracts(IReadOnlyList<CostPayment> series, IReadOnlyList<CostPayment> others) =>
         IsOnOneDay(series)
-        && DaysApart(series) >= FourWeeklyBelowDays
+        && DaysApart(series) >= ContractDaysApart
         && others.Count <= 2 * series.Count
         && others.All(one => others.Count(other => IsOnOneDay([one, other])) > 1);
 
