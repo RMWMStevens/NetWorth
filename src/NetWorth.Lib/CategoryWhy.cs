@@ -10,4 +10,7 @@ public enum CategoryWhy
     RuleIban,
     RuleName,
     RuleKeyword,
+
+    /// <summary>Guessed by <see cref="CategoryClassifier"/>; nobody has confirmed it.</summary>
+    Suggested,
 }

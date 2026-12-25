@@ -164,6 +164,9 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
     /// <summary>Shows or hides the table next to the income and spending chart.</summary>
     public void ToggleFlowTable() => IsFlowTableVisible = !IsFlowTableVisible;
 
+    /// <summary>How many payments of the period wait with a suggested category.</summary>
+    public int WaitingCount { get; private set; }
+
     /// <summary>Reads the database and rebuilds every number and row for the current filters.</summary>
     public void Refresh()
     {
@@ -186,6 +189,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
             _flows = null;
             _fixedCosts = [];
             Forecast = ForecastPanel.Empty;
+            WaitingCount = 0;
             HasPayments = false;
             BalancesOnlyNote = null;
             BuildFlows();
@@ -201,6 +205,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         Changed(nameof(Accounts));
         Changed(nameof(Error));
         Changed(nameof(HasError));
+        Changed(nameof(WaitingCount));
     }
 
     private void OnFiltersChanged()
@@ -306,6 +311,8 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
 
         var (flows, payments, balancesOnly) = session is null ? (null, [], 0) : SpendingPanels.Read(session, _filters);
         _flows = flows;
+        WaitingCount = payments.Count(payment => payment.Categorization.Why == CategoryWhy.Suggested
+            && string.CompareOrdinal(BalanceSeries.MonthOf(payment.Transaction.BookingDate), chartFirst) >= 0);
         _fixedCosts = FixedCostPanels.Find(payments);
         var noPayee = FixedCostPanels.AccountsWithoutPayee(accounts, _filters);
         Forecast = ForecastPanel.Of(Texts, balancesNow, payments, noPayee, DateOnly.FromDateTime(_clock.GetLocalNow().DateTime));
@@ -362,6 +369,9 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
 
         Notices =
         [
+            .. WaitingCount > 0
+                ? [new NoticeRow(string.Format(Texts.WaitingCount, WaitingCount), Texts.WaitingDetail)]
+                : Array.Empty<NoticeRow>(),
             .. rises.Take(ListedNotices).Select(found => new NoticeRow(
                 string.Format(Texts.WentUp, FixedCostPanels.PayeeOf(found.Latest)),
                 string.Format(

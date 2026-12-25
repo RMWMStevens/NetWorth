@@ -18,6 +18,9 @@
     <SolidColorBrush x:Key="Bad" Color="#f59aa8" />
     <!-- The partner's part, where both people show side by side. -->
     <SolidColorBrush x:Key="Violet" Color="#b69be6" />
+    <!-- A suggestion nobody has answered. -->
+    <SolidColorBrush x:Key="Warn" Color="#f0bd72" />
+    <SolidColorBrush x:Key="WarnSoft" Color="#3a2e1a" />
 
     <StaticResource x:Key="ComboBoxBackground" ResourceKey="Raised" />
     <StaticResource x:Key="ComboBoxBorderBrush" ResourceKey="Edge" />
@@ -94,6 +97,14 @@
     </Style>
     <Style Selector="CheckBox">
       <Setter Property="MinHeight" Value="44" />
+    </Style>
+
+    <!-- The count in the menu, and the why of a row that is only a suggestion. -->
+    <Style Selector="TextBlock.count, TextBlock.suggestion">
+      <Setter Property="Background" Value="{StaticResource WarnSoft}" />
+      <Setter Property="Foreground" Value="{StaticResource Warn}" />
+      <Setter Property="Padding" Value="6,1" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
     </Style>
   </Application.Styles>
 </Application>

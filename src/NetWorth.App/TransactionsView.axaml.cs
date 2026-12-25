@@ -27,6 +27,8 @@ public partial class TransactionsView : UserControl
 
     private void AlwaysClick(object? sender, RoutedEventArgs e) => Model.ApplyAlways();
 
+    private void NextClick(object? sender, RoutedEventArgs e) => Model.SelectNextWaiting();
+
     private void LayoutPanels(double width)
     {
         var stacked = width < StackBelowWidth;

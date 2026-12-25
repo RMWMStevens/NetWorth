@@ -30,9 +30,22 @@
                    ItemsSource="{Binding Screens}"
                    SelectedItem="{Binding Selected}"
                    AutomationProperties.Name="{Binding Texts.Screens}">
+            <ListBox.Styles>
+              <Style Selector="ListBoxItem" x:DataType="local:NavigationItem">
+                <Setter Property="AutomationProperties.Name" Value="{Binding SpokenName}" />
+              </Style>
+            </ListBox.Styles>
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="local:NavigationItem">
-                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Right"
+                             Classes="count"
+                             Text="{Binding Badge}"
+                             IsVisible="{Binding HasBadge}"
+                             Margin="6,0,0,0"
+                             VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                </DockPanel>
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>

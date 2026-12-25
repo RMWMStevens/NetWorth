@@ -88,6 +88,21 @@ public partial class MainWindow : Window
         ImportView.DataContext = _import;
         HouseholdView.DataContext = _household;
         TransactionsView.DataContext = _transactions;
+        // The two screens that read the waiting payments keep the badge in the menu up to date.
+        _overview.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(OverviewViewModel.WaitingCount))
+            {
+                main.ShowWaiting(_overview.WaitingCount);
+            }
+        };
+        _transactions.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(TransactionsViewModel.WaitingCount))
+            {
+                main.ShowWaiting(_transactions.WaitingCount);
+            }
+        };
         main.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(MainViewModel.Selected))

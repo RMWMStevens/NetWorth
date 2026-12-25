@@ -14,6 +14,8 @@ public static class RuleKey
     public static bool IsProcessorPayment(PaymentFields fields) =>
         ContainsProcessor(fields.CounterpartyName) || ContainsProcessor(fields.Description);
 
+    public static bool IsProcessorName(string word) => ProcessorNames.Contains(word, StringComparer.OrdinalIgnoreCase);
+
     /// <summary>
     /// Whether two keys are the same rule key of a kind: the case is ignored, and an IBAN is
     /// compared without its spaces. Every place that asks "same rule" uses this one comparison.

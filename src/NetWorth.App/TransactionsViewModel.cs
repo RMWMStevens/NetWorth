@@ -7,9 +7,10 @@ namespace NetWorth.App;
 
 /// <summary>
 /// The Transactions screen: every payment under the filters, with its category and the step that
-/// gave it, and the correction panel. A correction saves a choice for one payment or a learned rule
-/// for its payee. The panel first shows how many payments the rule changes, and a rule never
-/// overrules a choice made by hand.
+/// gave it, the payments that wait with a suggested category, and the correction panel. A
+/// correction saves a choice for one payment or a learned rule for its payee. The panel first shows
+/// how many payments the rule changes, and a rule never overrules a choice made by hand. Answering
+/// a suggestion also counts whether it was right.
 /// </summary>
 public sealed class TransactionsViewModel : INotifyPropertyChanged
 {
@@ -32,6 +33,10 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
     private bool _canOnlyThisOne;
     private bool _showOwnTransferNote;
     private bool _showOwnTransferPickNote;
+    private (int Right, int Answered) _score;
+
+    // Below this the panel asks to check the suggestion.
+    private const double SureEnough = 0.75;
 
     public TransactionsViewModel(Func<VaultSession?> session, Func<Texts> texts, FiltersViewModel filters, TimeProvider? clock = null)
     {
@@ -89,15 +94,67 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
                 return;
 
             _selected = value;
-            // The picker starts at the row's own category, else at nothing picked yet (-1), so one
-            // click cannot save a category nobody chose.
+            // The picker starts at the row's own category, a suggested one too, so one click
+            // accepts a suggestion. Without one it starts at nothing picked (-1), so one click
+            // cannot save a category nobody saw.
             _categoryIndex = value?.CurrentCategory is { } current ? Array.IndexOf(PickerCategories, current) : -1;
             Changed(nameof(Selected));
             Changed(nameof(HasSelection));
             Changed(nameof(ShowPickHint));
             Changed(nameof(CategoryIndex));
+            ChangedSelectedSuggestion();
             UpdatePreview();
         }
+    }
+
+    /// <summary>The payments in the table that wait with a suggested category, newest first.</summary>
+    public IReadOnlyList<TransactionRow> Waiting { get; private set; } = [];
+
+    public bool HasWaiting => Waiting.Count > 0;
+
+    /// <summary>The selected payment in the list of waiting ones, or null when it does not wait.</summary>
+    public TransactionRow? SelectedWaiting
+    {
+        get => Selected is { IsSuggestion: true } row ? row : null;
+        set
+        {
+            // The list box reports no selection when the selected payment is not in its list.
+            if (value is not null)
+            {
+                Selected = value;
+            }
+        }
+    }
+
+    /// <summary>
+    /// How many payments wait under the person, account and period filters, whatever the search and
+    /// category filter show.
+    /// </summary>
+    public int WaitingCount => _read.Count(row => row.IsSuggestion);
+
+    public bool HasSuggestion => Selected is { IsSuggestion: true };
+
+    public string? SuggestionNote => Selected is { Sure: { } sure }
+        ? sure >= SureEnough ? Texts.SuggestionSure : Texts.SuggestionUnsure
+        : null;
+
+    /// <summary>How often an answered suggestion was right.</summary>
+    public string ScoreText => _score.Answered == 0
+        ? Texts.SuggestionScoreEmpty
+        : string.Format(Texts.SuggestionScore, _score.Right, _score.Answered);
+
+    public bool ShowSuggestions => HasWaiting || _score.Answered > 0;
+
+    /// <summary>Selects the waiting payment after the selected one, the first after the last.</summary>
+    public void SelectNextWaiting()
+    {
+        if (!HasWaiting)
+        {
+            return;
+        }
+
+        var at = IndexInWaiting(Selected?.Id);
+        Selected = Waiting[(at + 1) % Waiting.Count];
     }
 
     public bool HasSelection => Selected is not null;
@@ -248,10 +305,14 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
             return;
         }
 
+        var position = IndexInWaiting(row.Id);
         Exception? failed = null;
         try
         {
+            using var transaction = session.BeginTransaction();
             session.SetManualCategory(row.Id, category.Value);
+            CountAnswer(session, row, category.Value);
+            transaction.Commit();
         }
         catch (Exception error)
         {
@@ -259,7 +320,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         }
 
         Refresh();
-        Report(failed, row.Id);
+        Report(failed, row.Id, position);
     }
 
     /// <summary>Saves the picked category as a learned rule for the payee of the selected payment.</summary>
@@ -279,11 +340,13 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
             return;
         }
 
+        var position = IndexInWaiting(row.Id);
         Exception? failed = null;
         try
         {
             using var transaction = session.BeginTransaction();
             session.AddOrUpdateRule(row.AccountId, key.Kind, key.Key, category.Value);
+            CountAnswer(session, row, category.Value);
             transaction.Commit();
         }
         catch (Exception error)
@@ -292,7 +355,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         }
 
         Refresh();
-        Report(failed, row.Id);
+        Report(failed, row.Id, position);
     }
 
     /// <summary>Re-builds every text after a language switch.</summary>
@@ -321,10 +384,35 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         }
     }
 
-    private void Report(Exception? failed, long rowId)
+    // The answer to a suggestion is the category saved for it: right when it is the suggested one.
+    private static void CountAnswer(VaultSession session, TransactionRow row, Category category)
     {
-        // First the selection: a new selection clears the message of the one before.
-        Selected = Rows.FirstOrDefault(row => row.Id == rowId);
+        if (row.IsSuggestion)
+        {
+            session.CountSuggestionAnswer(row.CurrentCategory == category);
+        }
+    }
+
+    private int IndexInWaiting(long? rowId)
+    {
+        for (var index = 0; index < Waiting.Count; index++)
+        {
+            if (Waiting[index].Id == rowId)
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+
+    private void Report(Exception? failed, long rowId, int waitingPosition)
+    {
+        // First the selection: a new selection clears the message of the one before. An answered
+        // suggestion moves on to the payment that waits in its place.
+        Selected = failed is null && waitingPosition >= 0 && HasWaiting
+            ? Waiting[Math.Min(waitingPosition, Waiting.Count - 1)]
+            : Rows.FirstOrDefault(row => row.Id == rowId);
         if (failed is not null)
         {
             Error = ErrorText.For(Texts, failed);
@@ -341,9 +429,11 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         if (session is null)
         {
             _read = [];
+            _score = default;
             return;
         }
 
+        _score = session.SuggestionScore();
         var currentMonth = BalanceSeries.MonthOf(DateOnly.FromDateTime(_clock.GetLocalNow().DateTime));
         var firstMonth = BalanceSeries.MonthsBefore(currentMonth, _filters.PeriodMonths - 1);
 
@@ -363,7 +453,8 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
                 fields,
                 categorization.Category,
                 transaction.SavedCategory is not null,
-                categorization.Why == CategoryWhy.OwnTransfer));
+                categorization.Why == CategoryWhy.OwnTransfer,
+                categorization.Sure));
         }
 
         _read = read.OrderByDescending(row => row.BookingDate).ThenByDescending(row => row.Id).ToList();
@@ -375,9 +466,15 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         var search = _searchText.Trim();
         var selected = Selected;
         Rows = _read.Where(row => filter.Matches(row.CurrentCategory) && MatchesSearch(row, search)).ToList();
+        Waiting = Rows.Where(row => row.IsSuggestion).ToList();
         _replacingRows = true;
         Changed(nameof(Rows));
+        Changed(nameof(Waiting));
         _replacingRows = false;
+        Changed(nameof(HasWaiting));
+        Changed(nameof(WaitingCount));
+        Changed(nameof(ScoreText));
+        Changed(nameof(ShowSuggestions));
         Changed(nameof(HasRows));
         Changed(nameof(ShowNoTransactions));
         Changed(nameof(ShowPickHint));
@@ -400,6 +497,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         // Also for the same instance: the list box lost its selection with the old list.
         _selected = kept;
         Changed(nameof(Selected));
+        ChangedSelectedSuggestion();
         if (!ReferenceEquals(kept, selected))
         {
             UpdatePreview();
@@ -494,6 +592,13 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         }
 
         return changed;
+    }
+
+    private void ChangedSelectedSuggestion()
+    {
+        Changed(nameof(SelectedWaiting));
+        Changed(nameof(HasSuggestion));
+        Changed(nameof(SuggestionNote));
     }
 
     private void Changed(string property) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
