@@ -1,12 +1,14 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="using:NetWorth.App"
-             x:Class="NetWorth.App.MoreInfo">
+             x:Class="NetWorth.App.MoreInfo"
+             ClipToBounds="False">
 
   <!-- The (i) button and the text it opens. The button is 44 px to click, with a 20 px icon that
        turns from Muted to Accent on a 32 px ring of Soft when open; the code-behind sets those
        colours and the focus ring. After a panel title the button overflows its row, so the panel
-       stays as high as it was; the code-behind sets that row too. -->
+       stays as high as it was; the code-behind sets that row too. The control does not clip, so
+       the overflowing button draws and reacts in full. -->
   <StackPanel x:Name="RootPanel" Spacing="8">
     <Grid x:Name="HeaderRow" ColumnDefinitions="Auto,Auto,*">
       <ContentPresenter x:Name="HeaderPresenter" />

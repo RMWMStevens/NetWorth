@@ -49,12 +49,15 @@ public sealed class MoreInfoTests
     private static Border BoxOf(MoreInfo info) => Part<Border>(info, "MoreBox");
 
     // A real click on the button, not the control's own property.
-    private static void Click(Window window, Control control)
+    private static void Click(Window window, Control control) => Click(window, control, control.Bounds.Height / 2);
+
+    // A real click at the given height inside the control.
+    private static void Click(Window window, Control control, double y)
     {
-        var center = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
-        window.MouseMove(center, RawInputModifiers.None);
-        window.MouseDown(center, MouseButton.Left, RawInputModifiers.None);
-        window.MouseUp(center, MouseButton.Left, RawInputModifiers.None);
+        var point = control.TranslatePoint(new Point(control.Bounds.Width / 2, y), window)!.Value;
+        window.MouseMove(point, RawInputModifiers.None);
+        window.MouseDown(point, MouseButton.Left, RawInputModifiers.None);
+        window.MouseUp(point, MouseButton.Left, RawInputModifiers.None);
         Dispatcher.UIThread.RunJobs();
     }
 
@@ -185,6 +188,29 @@ public sealed class MoreInfoTests
             Assert.True(top.Y < 0, $"the button starts at {top.Y} inside the slot");
             var inWindow = button.TranslatePoint(new Point(0, 0), window)!.Value;
             Assert.True(inWindow.Y >= 0, $"the button starts at {inWindow.Y} in the window");
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public void MoreInfoButton_AfterATitle_TheWhole44PxReactsNotOnlyTheRow()
+    {
+        var info = Info("Own accounts", "More text", MorePlacement.Title);
+        var window = Show(new Border { Padding = new Thickness(20), Child = new StackPanel { Children = { info } } });
+        try
+        {
+            var button = ButtonOf(info);
+            Assert.Equal(44, button.Bounds.Height);
+            // The button overflows its row, above and below the control's own bounds; the whole
+            // 44 px must react to the mouse, not only the part inside the row.
+            Click(window, button, 2);
+            Assert.True(info.IsOpen, "the top edge of the button did not react");
+            Click(window, button, 42);
+            Assert.False(info.IsOpen, "the bottom edge of the button did not react");
         }
         finally
         {
