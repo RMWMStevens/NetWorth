@@ -190,13 +190,19 @@ public sealed class RenderScreens
         Save(first, Path.Combine(folder, "Window-recovery-key.png"));
         first.Close();
 
-        foreach (var (mode, name) in new[] { (VaultMode.Unlock, "unlock"), (VaultMode.Restore, "restore"), (VaultMode.Failed, "failed") })
+        foreach (var (mode, name) in new[] { (VaultMode.Unlock, "unlock"), (VaultMode.Restore, "restore") })
         {
             var window = new VaultWindow(vault, texts, mode);
             window.Show();
             Save(window, Path.Combine(folder, $"Window-{name}.png"));
             window.Close();
         }
+
+        // The app opens the failed window only with an error (App.ChooseStart), so draw it with one.
+        var failed = new VaultWindow(vault, texts, VaultMode.Failed, initialError: texts.NotABackup);
+        failed.Show();
+        Save(failed, Path.Combine(folder, "Window-failed.png"));
+        failed.Close();
 
         var message = new MessageWindow(texts, texts.RestoreWarning);
         message.Show();
