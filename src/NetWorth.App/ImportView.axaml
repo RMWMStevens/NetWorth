@@ -269,7 +269,7 @@
                                       About="{Binding MoreAbout}"
                                       More="{Binding More}">
                         <local:MoreInfo.Header>
-                          <TextBlock Classes="muted" Text="{Binding Detail}" />
+                          <TextBlock Classes="muted" Text="{Binding Detail}" TextWrapping="Wrap" />
                         </local:MoreInfo.Header>
                       </local:MoreInfo>
                       <Button Content="{Binding ActionText}" IsVisible="{Binding HasAction}" Click="LookAtActionClick" HorizontalAlignment="Left" Margin="0,4,0,0" />

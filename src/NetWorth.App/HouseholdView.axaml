@@ -262,7 +262,7 @@
                           More="{Binding Texts.OwnIbanOldPaymentsNoteMore}"
                           IsVisible="{Binding ShowOldPaymentsNote}">
             <local:MoreInfo.Header>
-              <TextBlock x:Name="OldPaymentsNoteText" Classes="muted" Text="{Binding Texts.OwnIbanOldPaymentsNote}" />
+              <TextBlock x:Name="OldPaymentsNoteText" Classes="muted" Text="{Binding Texts.OwnIbanOldPaymentsNote}" TextWrapping="Wrap" />
             </local:MoreInfo.Header>
           </local:MoreInfo>
         </StackPanel>

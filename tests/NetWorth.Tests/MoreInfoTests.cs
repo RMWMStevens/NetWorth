@@ -243,6 +243,37 @@ public sealed class MoreInfoTests
     }
 
     [AvaloniaFact]
+    public void MoreInfo_WithALongLine_TheTextWrapsAndStaysInside()
+    {
+        var info = new MoreInfo
+        {
+            Texts = Texts.For(Language.English),
+            About = "file",
+            More = "More text",
+            Placement = MorePlacement.Line,
+            Header = new TextBlock
+            {
+                Text = "transactions-export-from-the-bank-2026-01-01-until-2026-12-25.csv: Not a Rabobank CSV export, or a row in it is unreadable.",
+                TextWrapping = TextWrapping.Wrap,
+            },
+        };
+        var window = Show(new StackPanel { Children = { info } }, width: 400);
+        try
+        {
+            var header = Part<ContentPresenter>(info, "HeaderPresenter");
+            var text = header.GetVisualDescendants().OfType<TextBlock>().First();
+            Assert.True(text.TextLayout!.TextLines.Count > 1, "the long line did not wrap");
+            var inside = new Rect(0, 0, info.Bounds.Width, info.Bounds.Height).Inflate(1);
+            Assert.True(inside.Contains(RectOf(text, info)), "the text runs outside the control");
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
     public void MoreInfoButton_TabReachesItWithFocus_SpaceAndEnterWorkIt()
     {
         var before = new Button { Content = "Before" };

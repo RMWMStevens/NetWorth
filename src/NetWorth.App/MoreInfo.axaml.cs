@@ -110,40 +110,7 @@ public partial class MoreInfo : UserControl
         UpdateShortAndTrailing();
     }
 
-    private void ApplyPlacement()
-    {
-        if (Placement == MorePlacement.Field)
-        {
-            // The field takes the width; the button stands at its right.
-            HeaderRow.ColumnDefinitions = new ColumnDefinitions("*,Auto");
-            ButtonSlot.Height = double.NaN;
-        }
-        else
-        {
-            // The button hugs the title or the line; what trails stands at the right of the row.
-            HeaderRow.ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*");
-            ButtonSlot.Height = double.NaN;
-            FitButtonToHeader();
-        }
-    }
-
-    // After a title the button overflows its row, so the panel stays as high as it was. The presenter
-    // stretches to the row, so its desired height is what the title needs; setting the slot to it asks
-    // for one more pass, which ArrangeOverride gives.
-    protected override Size ArrangeOverride(Size finalSize)
-    {
-        var arranged = base.ArrangeOverride(finalSize);
-        FitButtonToHeader();
-        return arranged;
-    }
-
-    private void FitButtonToHeader()
-    {
-        if (Placement == MorePlacement.Title && HeaderPresenter.DesiredSize.Height > 0)
-        {
-            ButtonSlot.Height = HeaderPresenter.DesiredSize.Height;
-        }
-    }
+    private void ApplyPlacement() => HeaderRow.Placement = Placement;
 
     private void UpdateButton()
     {
