@@ -554,16 +554,19 @@ public sealed class MoreInfoTests
     }
 
     [AvaloniaTheory]
-    [InlineData(1920, 1080)]
-    [InlineData(1360, 850)]
-    [InlineData(960, 540)]
-    public void Screens_WithEveryInfoOpen_CutNoNewTextAndCoverNoControl(double width, double height)
+    [InlineData(1920, 1080, Language.English)]
+    [InlineData(1920, 1080, Language.Dutch)]
+    [InlineData(1360, 850, Language.English)]
+    [InlineData(1360, 850, Language.Dutch)]
+    [InlineData(960, 540, Language.English)]
+    [InlineData(960, 540, Language.Dutch)]
+    public void Screens_WithEveryInfoOpen_CutNoNewTextAndCoverNoControl(double width, double height, Language language)
     {
         using var temp = new TempFolder();
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
         using var session = MemoryDatabase.Open();
         LookTests.Fill(session);
-        var window = new MainWindow(session, vault, Language.English, _ => { });
+        var window = new MainWindow(session, vault, language, _ => { });
         try
         {
             window.Show();
@@ -571,20 +574,25 @@ public sealed class MoreInfoTests
             window.Height = height;
             var main = (MainViewModel)window.DataContext!;
 
-            // Import shows its (i)s only after a pick: one good file and one the app cannot read.
+            // Import shows its (i)s only after a pick: one good file and two the app cannot read,
+            // both with a long name. One misses columns, so its (i) names them; one has a row of
+            // another shape, so its reason is a long line that must wrap at a narrow width.
             var import = (ImportViewModel)window.FindControl<ImportView>("ImportView")!.DataContext!;
             var good = temp.PathTo("rabobank.csv");
             File.Copy(TestFiles.PathOf("rabobank.csv"), good);
-            var refused = temp.PathTo("unknown.csv");
-            File.WriteAllText(refused, "First,Second\nVoorbeeldregel,1\n");
-            import.UseFiles([good, refused]);
+            var missing = temp.PathTo("transactions-export-from-the-bank-2026-01-01-until-2026-12-25.csv");
+            File.WriteAllText(missing, "First,Second\nVoorbeeldregel,1\n");
+            var unreadable = temp.PathTo("export-from-the-bank-2026-01-01-until-2026-12-25.csv");
+            var lines = File.ReadAllLines(TestFiles.PathOf("rabobank.csv"));
+            File.WriteAllLines(unreadable, [lines[0], lines[1] + ",extra"]);
+            import.UseFiles([good, missing, unreadable]);
             Dispatcher.UIThread.RunJobs();
 
             foreach (var screen in Enum.GetValues<Screen>())
             {
                 main.Selected = main.Screens.Single(item => item.Screen == screen);
                 Dispatcher.UIThread.RunJobs();
-                AssertScreen(window, screen);
+                AssertScreen(window, screen, language);
             }
 
             // After the import the same screen holds the report and "To look at", each with their (i).
@@ -595,12 +603,10 @@ public sealed class MoreInfoTests
                 account.ChooseOwner(AccountOwner.Me);
             }
 
-            if (import.CanImport)
-            {
-                import.Import();
-                Dispatcher.UIThread.RunJobs();
-                AssertScreen(window, Screen.Import);
-            }
+            Assert.True(import.CanImport, "the pick should be importable, or the after-import check never runs");
+            import.Import();
+            Dispatcher.UIThread.RunJobs();
+            AssertScreen(window, Screen.Import, language);
         }
         finally
         {
@@ -609,9 +615,10 @@ public sealed class MoreInfoTests
         }
     }
 
-    private static void AssertScreen(Window window, Screen screen)
+    private static void AssertScreen(Window window, Screen screen, Language language)
     {
         var view = window.FindControl<Control>($"{screen}View")!;
+        AssertTextsInsideInfoFit(view, screen, language);
         var closed = CutTexts(view);
         foreach (var info in view.GetVisualDescendants().OfType<MoreInfo>())
         {
@@ -625,6 +632,7 @@ public sealed class MoreInfoTests
         // cell texts at narrow widths with or without the (i)s; that standing behaviour is not this test's.
         var opened = CutTexts(view);
         Assert.True(closed.SetEquals(opened), $"{screen}: with every (i) open the cut texts change: only closed [{string.Join("; ", closed.Except(opened))}], only open [{string.Join("; ", opened.Except(closed))}]");
+        AssertTextsInsideInfoFit(view, screen, language);
 
         foreach (var button in view.GetVisualDescendants().OfType<MoreInfoButton>().Where(button => button.IsEffectivelyVisible))
         {
@@ -647,6 +655,30 @@ public sealed class MoreInfoTests
                     // Only the drawn icon may not cover text; the 44 px click area may hang over a line.
                     AssertCovered(screen, name, icon, RectOf(block, view), $"the text \"{block.Text}\"");
                 }
+            }
+        }
+    }
+
+    // Every visible text inside a MoreInfo ends within the control's bounds, closed and open. A
+    // line cut by its parent passes the cut-texts check above (it looks the same open and closed),
+    // so this reads the bounds directly.
+    private static void AssertTextsInsideInfoFit(Control view, Screen screen, Language language)
+    {
+        foreach (var info in view.GetVisualDescendants().OfType<MoreInfo>().Where(info => info.IsEffectivelyVisible))
+        {
+            var right = info.Bounds.Width + 1;
+            var bottom = info.Bounds.Height + 1;
+            foreach (var block in info.GetVisualDescendants().OfType<TextBlock>())
+            {
+                if (!block.IsEffectivelyVisible || string.IsNullOrEmpty(block.Text))
+                {
+                    continue;
+                }
+
+                var rect = RectOf(block, info);
+                Assert.True(
+                    rect.X >= -1 && rect.Y >= -1 && rect.Right <= right && rect.Bottom <= bottom,
+                    $"{language} {screen}: the text \"{block.Text}\" runs outside its (i) control (at {rect.X:0.#},{rect.Y:0.#} to {rect.Right:0.#},{rect.Bottom:0.#}, the control is {info.Bounds.Width:0.#} x {info.Bounds.Height:0.#})");
             }
         }
     }
