@@ -176,6 +176,11 @@
                          TextWrapping="Wrap"
                          Foreground="{StaticResource Muted}"
                          AutomationProperties.LiveSetting="Polite" />
+              <TextBlock Text="{Binding Texts.MovedPickNote}"
+                         IsVisible="{Binding ShowMovedPickNote}"
+                         TextWrapping="Wrap"
+                         Foreground="{StaticResource Muted}"
+                         AutomationProperties.LiveSetting="Polite" />
               <Label Content="{Binding Texts.KeywordLabel}"
                      Target="KeywordBox"
                      Foreground="{StaticResource Muted}"
@@ -201,7 +206,8 @@
                         Click="OnlyThisOneClick"
                         IsEnabled="{Binding CanOnlyThisOne}"
                         Margin="0,0,8,8" />
-                <Button Content="{Binding AlwaysButtonText}"
+                <Button x:Name="AlwaysButton"
+                        Content="{Binding AlwaysButtonText}"
                         Click="AlwaysClick"
                         IsEnabled="{Binding CanAlways}"
                         Margin="0,0,0,8" />

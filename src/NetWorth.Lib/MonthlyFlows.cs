@@ -2,9 +2,9 @@ namespace NetWorth.Lib;
 
 /// <summary>
 /// Income and spending per month and category. A payment in the category Income counts as income,
-/// an own transfer counts as neither, and any other category counts as spending, where money back
-/// lowers that category. A payment without a category counts by its direction: money in is income,
-/// money out is spending without a category (null). Spending is positive.
+/// an own transfer or a moved payment counts as neither, and any other category counts as spending,
+/// where money back lowers that category. A payment without a category counts by its direction:
+/// money in is income, money out is spending without a category (null). Spending is positive.
 /// </summary>
 public sealed class MonthlyFlows
 {
@@ -47,7 +47,7 @@ public sealed class MonthlyFlows
     public static FlowKind KindOf(Category? category, long amountCents) => category switch
     {
         Category.Income => FlowKind.Income,
-        Category.OwnTransfer => FlowKind.Neither,
+        Category.OwnTransfer or Category.Moved => FlowKind.Neither,
         null when amountCents > 0 => FlowKind.Income,
         _ => FlowKind.Spending,
     };

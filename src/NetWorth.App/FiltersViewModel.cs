@@ -199,7 +199,7 @@ public sealed class FiltersViewModel : INotifyPropertyChanged
     }
 
     // The tree as filter lines: a group selects its whole group, a category sits indented under it.
-    // Income and own transfer sit outside the tree, at the left edge.
+    // Income, own transfer and moved sit outside the tree, at the left edge.
     private static IReadOnlyList<CategoryFilterItem> BuildCategoryItems(Texts texts)
     {
         var items = new List<CategoryFilterItem> { new(texts.AllCategories, default, CategoryFilter.All) };
@@ -214,6 +214,7 @@ public sealed class FiltersViewModel : INotifyPropertyChanged
 
         items.Add(new CategoryFilterItem(texts.CategoryIncome, default, new CategoryFilter(null, Category.Income)));
         items.Add(new CategoryFilterItem(texts.CategoryOwnTransfer, default, new CategoryFilter(null, Category.OwnTransfer)));
+        items.Add(new CategoryFilterItem(texts.CategoryMoved, default, new CategoryFilter(null, Category.Moved)));
         return items;
     }
 

@@ -46,6 +46,39 @@ public class OverviewWindowTests
     }
 
     [AvaloniaFact]
+    public void Overview_WithAMovedPayment_At1920x1080_StillFitsWithoutScrolling()
+    {
+        using var temp = new TempFolder();
+        var (vault, session) = OpenWithData(temp);
+        var account = session.FindAccount("NL00TEST0000000001", "EUR")!;
+        var firstOfMonth = new DateOnly(DateTime.Today.Year, DateTime.Today.Month, 1);
+        session.Pay(account, firstOfMonth.AddMonths(-1).AddDays(5), -45_000, Category.Moved, "Indexfonds Voorbeeld");
+
+        var window = new MainWindow(session, vault, Language.English, _ => { });
+        try
+        {
+            window.Show();
+            window.Width = 1920;
+            window.Height = 1080;
+            Dispatcher.UIThread.RunJobs();
+
+            var overview = Find<OverviewView>(window, "OverviewView");
+            var scroll = overview.GetVisualDescendants().OfType<ScrollViewer>().Single();
+            Assert.True(
+                scroll.Extent.Height <= scroll.Viewport.Height,
+                $"the content is {scroll.Extent.Height} high in a viewport of {scroll.Viewport.Height}");
+            var drawn = overview.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text).ToList();
+            Assert.Contains(drawn, text => text is not null && text.StartsWith("Moved in ", StringComparison.Ordinal));
+            Assert.Contains(AmountText.Euros(45_000), drawn);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
     public void Overview_At1360_StillWorksWithReadableControls()
     {
         using var temp = new TempFolder();
@@ -170,8 +203,9 @@ public class OverviewWindowTests
                 Assert.True(block.Bounds.Width + 1 >= needed, $"'{block.Text}' needs {needed:0} px but its cell has {block.Bounds.Width:0} px");
             }
 
-            // The strip wraps: none of its numbers falls off the window.
-            foreach (var block in Find<WrapPanel>(overview, "Strip").GetVisualDescendants().OfType<TextBlock>())
+            // The strip wraps: none of its visible numbers falls off the window. A hidden line,
+            // such as the moved one without such a payment, has no bounds to check.
+            foreach (var block in Find<WrapPanel>(overview, "Strip").GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible))
             {
                 var end = block.TranslatePoint(new Point(block.Bounds.Width, 0), overview)!.Value.X;
                 Assert.True(end <= overview.Bounds.Width, $"'{block.Text}' ends at {end:0} px in a view of {overview.Bounds.Width:0} px");

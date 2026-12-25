@@ -410,4 +410,51 @@ public sealed class OverviewViewModelTests : IDisposable
         Assert.True(model.IsTableVisible);
         Assert.Equal(_texts.HideTable, model.TableButtonText);
     }
+
+    [Fact]
+    public void Refresh_WithMovedPayments_ShowsWhatWentOutInTheLastFullMonth()
+    {
+        var account = Session.AddAccount(1);
+        Session.Pay(account, new DateOnly(2026, 11, 25), 300_000, Category.Income);
+        Session.Pay(account, new DateOnly(2026, 11, 5), -45_000, Category.Moved, "Indexfonds Voorbeeld");
+        Session.Pay(account, new DateOnly(2026, 11, 20), 10_000, Category.Moved, "Indexfonds Voorbeeld");
+        Session.Pay(account, new DateOnly(2026, 10, 5), -30_000, Category.Moved, "Indexfonds Voorbeeld");
+
+        var (model, _) = NewModel(new DateTimeOffset(2026, 12, 24, 12, 0, 0, TimeSpan.Zero));
+
+        Assert.True(model.HasMoved);
+        Assert.Equal(string.Format(_texts.MovedIn, "November 2026"), model.MovedLabel);
+        // Only what went out in November: the money back and October stay out of the number.
+        Assert.Equal(AmountText.Euros(45_000), model.MovedText);
+        // Moved counts as neither income nor spending: all of the salary is left over.
+        Assert.Equal(AmountText.SignedEuros(300_000), model.LeftOverText);
+    }
+
+    [Fact]
+    public void Refresh_WithoutAMovedPaymentInTheLastFullMonth_HidesTheLine()
+    {
+        var account = Session.AddAccount(1);
+        Session.Pay(account, new DateOnly(2026, 11, 25), 300_000, Category.Income);
+        Session.Pay(account, new DateOnly(2026, 10, 5), -30_000, Category.Moved, "Indexfonds Voorbeeld");
+
+        var (model, _) = NewModel(new DateTimeOffset(2026, 12, 24, 12, 0, 0, TimeSpan.Zero));
+
+        Assert.False(model.HasMoved);
+    }
+
+    [Fact]
+    public void Refresh_WithAPaymentReclassifiedAsMoved_KeepsTheNetWorth()
+    {
+        ImportRabobank();
+        var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
+        var before = model.NetWorthText;
+        Assert.Equal(AmountText.Euros(82575), before);
+
+        var account = Session.FindAccount("NL00TEST0000000001", "EUR")!;
+        var payment = Session.ListTransactions(account.Id).First(transaction => transaction.AmountCents < 0);
+        Session.SetManualCategory(payment.Id, Category.Moved);
+        model.Refresh();
+
+        Assert.Equal(before, model.NetWorthText);
+    }
 }

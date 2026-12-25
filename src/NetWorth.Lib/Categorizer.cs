@@ -38,7 +38,7 @@ public static class Categorizer
             {
                 if (Matches(rule, kind, fields, processor))
                 {
-                    return new Categorization(rule.Category, WhyOf(kind));
+                    return new Categorization(rule.Category, WhyOf(kind), MatchedRuleKey: rule.Key);
                 }
             }
         }

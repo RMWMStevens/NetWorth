@@ -27,6 +27,10 @@
               <TextBlock Text="{Binding LeftOverLabel}" Foreground="{StaticResource Muted}" />
               <TextBlock Text="{Binding LeftOverText}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Bottom" />
             </StackPanel>
+            <StackPanel Spacing="2" Margin="0,0,40,0" IsVisible="{Binding HasMoved}">
+              <TextBlock Text="{Binding MovedLabel}" Foreground="{StaticResource Muted}" />
+              <TextBlock Text="{Binding MovedText}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Bottom" />
+            </StackPanel>
             <StackPanel Spacing="2" Margin="0,0,40,0">
               <TextBlock Text="{Binding Texts.SavingsRate}" Foreground="{StaticResource Muted}" />
               <TextBlock Text="{Binding SavingsRateText}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Bottom" />

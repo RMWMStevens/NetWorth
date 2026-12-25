@@ -78,6 +78,24 @@ public sealed class TransactionsViewModelTests : IDisposable
         new BankImporter().ImportFile(Session, path, choices);
     }
 
+    // The same file, but the shop rows name the shop "via" the payment service, so a rule keys on
+    // the shop words and finds the next payment with another order number.
+    private void ImportTwoAccountsWithAViaPayee()
+    {
+        var path = _temp.PathTo("rabobank-via-payee.csv");
+        var lines = File.ReadAllLines(TestFiles.PathOf("rabobank-two-accounts.csv"));
+        var transformed = lines.Select(line => line.Contains("\"NL00TEST0000000005\"", StringComparison.Ordinal)
+            ? line.Replace("\"Winkel Voorbeeld\"", "\"Winkel Voorbeeld via Mollie\"", StringComparison.Ordinal)
+            : line);
+        File.WriteAllLines(path, transformed);
+        var choices = new Dictionary<AccountKey, NewAccountChoice>
+        {
+            [new AccountKey("NL00TEST0000000001", "EUR")] = new(AccountOwner.Me, AccountLevel.Everything),
+            [new AccountKey("NL00TEST0000000002", "EUR")] = new(AccountOwner.Me, AccountLevel.Everything),
+        };
+        new BankImporter().ImportFile(Session, path, choices);
+    }
+
     private static int PickerIndex(TransactionsViewModel model, string name) => model.PickerNames.ToList().IndexOf(name);
 
     // The same file, but the shop rows name only the payment service, so a rule for them keys on
@@ -312,6 +330,33 @@ public sealed class TransactionsViewModelTests : IDisposable
         Assert.Equal(_texts.WhyRuleKeyword, corrected.Why);
         var other = model.Rows.First(row => row.Payee == "Stichting Mollie Payments" && row.Account == "NL00TEST0000000002");
         Assert.Equal("-", other.Category);
+    }
+
+    [Fact]
+    public void ApplyAlways_WithMoved_ThroughAService_LaterPaymentsFollow()
+    {
+        ImportTwoAccountsWithAViaPayee();
+        var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
+
+        // Moved sits in the picker, next to income and own transfer.
+        Assert.Contains(_texts.CategoryMoved, model.PickerNames);
+        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld via Mollie" && row.Account == "NL00TEST0000000001");
+        model.CategoryIndex = PickerIndex(model, _texts.CategoryMoved);
+
+        Assert.True(model.ShowMovedPickNote);
+        // The rule keys on the shop words and finds both payments, with their own order numbers.
+        Assert.Equal(string.Format(_texts.PaymentsChange, 2), model.PreviewText);
+        model.ApplyAlways();
+
+        var rule = Assert.Single(Session.ListRules());
+        Assert.Equal(RuleKind.Name, rule.Kind);
+        Assert.Equal("Winkel Voorbeeld", rule.Key);
+        Assert.Equal(Category.Moved, rule.Category);
+        foreach (var row in model.Rows.Where(row => row.Payee == "Winkel Voorbeeld via Mollie"))
+        {
+            Assert.Equal(_texts.CategoryMoved, row.Category);
+            Assert.Equal(_texts.WhyRuleName, row.Why);
+        }
     }
 
     [Fact]

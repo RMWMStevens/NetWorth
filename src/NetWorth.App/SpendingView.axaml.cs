@@ -26,14 +26,18 @@ public partial class SpendingView : UserControl
     private void ToggleTableClick(object? sender, RoutedEventArgs e) => Model.ToggleTable();
 
     // A ScrollViewer does nothing with the arrow keys by itself.
-    private void YearScrollKeyDown(object? sender, KeyEventArgs e)
+    private void YearScrollKeyDown(object? sender, KeyEventArgs e) => ScrollSideways(YearScroll, e);
+
+    private void MovedScrollKeyDown(object? sender, KeyEventArgs e) => ScrollSideways(MovedScroll, e);
+
+    private static void ScrollSideways(ScrollViewer scroll, KeyEventArgs e)
     {
         var step = e.Key switch { Key.Right => ScrollStep, Key.Left => -ScrollStep, _ => 0 };
         if (step == 0)
             return;
 
-        var furthest = Math.Max(0, YearScroll.Extent.Width - YearScroll.Viewport.Width);
-        YearScroll.Offset = YearScroll.Offset.WithX(Math.Clamp(YearScroll.Offset.X + step, 0, furthest));
+        var furthest = Math.Max(0, scroll.Extent.Width - scroll.Viewport.Width);
+        scroll.Offset = scroll.Offset.WithX(Math.Clamp(scroll.Offset.X + step, 0, furthest));
         e.Handled = true;
     }
 

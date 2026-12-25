@@ -33,6 +33,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
     private bool _canOnlyThisOne;
     private bool _showOwnTransferNote;
     private bool _showOwnTransferPickNote;
+    private bool _showMovedPickNote;
     private bool _showKeywordBox;
     private string _keywordText = "";
     private (int Right, int Answered) _score;
@@ -267,6 +268,16 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
     }
 
     public string AlwaysButtonText => ShowKeywordBox ? Texts.AlwaysForWords : Texts.AlwaysForPayee;
+
+    public bool ShowMovedPickNote
+    {
+        get => _showMovedPickNote;
+        private set
+        {
+            _showMovedPickNote = value;
+            Changed(nameof(ShowMovedPickNote));
+        }
+    }
 
     public string? Error
     {
@@ -566,6 +577,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         PreviewText = null;
         ShowOwnTransferNote = false;
         ShowOwnTransferPickNote = false;
+        ShowMovedPickNote = false;
         ShowKeywordBox = false;
         // A message is about the payment and the pick it came with.
         Error = null;
@@ -589,6 +601,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         }
 
         ShowOwnTransferPickNote = category == Category.OwnTransfer;
+        ShowMovedPickNote = category == Category.Moved;
 
         CanOnlyThisOne = true;
         try

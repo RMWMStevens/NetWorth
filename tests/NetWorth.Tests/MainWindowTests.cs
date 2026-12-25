@@ -369,6 +369,55 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void TransactionsScreen_WithAServicePayee_ShowsTheKeywordBox()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        vault.Create(RecoveryKey.Generate());
+        using var session = vault.OpenWithWindowsKey();
+        // The shop rows name only the payment service, so a rule for them keys on the description.
+        var csv = temp.PathTo("rabobank-service-payee.csv");
+        var lines = File.ReadAllLines(TestFiles.PathOf("rabobank-two-accounts.csv"));
+        File.WriteAllLines(csv, lines.Select(line => line.Contains("\"NL00TEST0000000005\"", StringComparison.Ordinal)
+            ? line.Replace("\"Winkel Voorbeeld\"", "\"Stichting Mollie Payments\"", StringComparison.Ordinal)
+            : line));
+        new BankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());
+        var window = new MainWindow(session, vault, Language.English, _ => { });
+        try
+        {
+            window.Show();
+            window.Width = 1920;
+            window.Height = 1080;
+            Dispatcher.UIThread.RunJobs();
+            var main = (MainViewModel)window.DataContext!;
+            main.Selected = main.Screens.Single(item => item.Screen == Screen.Transactions);
+            Dispatcher.UIThread.RunJobs();
+
+            var view = window.FindControl<TransactionsView>("TransactionsView")!;
+            var model = (TransactionsViewModel)view.DataContext!;
+            model.Selected = model.Rows.First(row => row.Payee == "Stichting Mollie Payments" && row.Account == "NL00TEST0000000001");
+            model.CategoryIndex = model.PickerNames.ToList().IndexOf(model.Texts.CategoryGroceries);
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+
+            var box = view.GetVisualDescendants().OfType<TextBox>().First(control => control.Name == "KeywordBox");
+            Assert.True(box.IsVisible);
+            Assert.True(box.Bounds.Height >= 44, $"the keyword box is {box.Bounds.Height} high");
+            Assert.Equal(model.Texts.KeywordLabel, AutomationProperties.GetName(box));
+            Assert.Equal("Eerste rekening drie", model.KeywordText);
+            var always = view.GetVisualDescendants().OfType<Button>().First(control => control.Name == "AlwaysButton");
+            Assert.Equal(model.Texts.AlwaysForWords, always.Content);
+            Assert.True(always.IsEnabled);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
     public void TransactionsScreen_InDutch_ShowsItsOwnWords()
     {
         using var temp = new TempFolder();

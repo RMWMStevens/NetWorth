@@ -176,6 +176,49 @@ public class SpendingWindowTests
         }
     }
 
+    [AvaloniaFact]
+    public void MovedPanel_ShowsPerPlatformWhatWentOutAndCameBack()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        vault.Create(RecoveryKey.Generate());
+        using var session = vault.OpenWithWindowsKey();
+        var account = session.AddAccount(1);
+        var firstOfMonth = new DateOnly(DateTime.Today.Year, DateTime.Today.Month, 1);
+        var lastFullMonth = firstOfMonth.AddMonths(-1);
+        session.Pay(account, lastFullMonth.AddDays(4), 300_000, Category.Income);
+        session.Pay(account, lastFullMonth.AddDays(5), -30_000, Category.Moved, "Indexfonds Voorbeeld");
+        session.Pay(account, lastFullMonth.AddDays(6), -15_000, Category.Moved, "Cryptobeurs Voorbeeld");
+        session.Pay(account, lastFullMonth.AddDays(7), 20_000, Category.Moved, "Cryptobeurs Voorbeeld");
+
+        var window = new MainWindow(session, vault, Language.English, _ => { });
+        try
+        {
+            window.Show();
+            window.Width = 1920;
+            window.Height = 1080;
+            var main = (MainViewModel)window.DataContext!;
+            main.Selected = main.Screens.Single(item => item.Screen == Screen.Spending);
+            Dispatcher.UIThread.RunJobs();
+
+            var view = Find<SpendingView>(window, "SpendingView");
+            var panel = Find<Border>(view, "MovedPanel");
+            Assert.True(panel.IsVisible);
+            var drawn = panel.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text).ToList();
+            Assert.Contains("Moved, still yours", drawn);
+            Assert.Contains("Indexfonds Voorbeeld", drawn);
+            Assert.Contains("Cryptobeurs Voorbeeld", drawn);
+            // Out and back stand next to each other, never subtracted.
+            Assert.Contains(AmountText.Euros(20_000), drawn);
+            Assert.Contains(AmountText.Euros(45_000), drawn);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
     private static (MainWindow Window, VaultSession Session) Open(TempFolder temp, int width, int height, Screen screen = Screen.Spending, Language language = Language.English)
     {
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());

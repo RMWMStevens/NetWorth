@@ -20,6 +20,7 @@ public static class CategoryNames
         Category.Transport => texts.CategoryTransport,
         Category.Income => texts.CategoryIncome,
         Category.OwnTransfer => texts.CategoryOwnTransfer,
+        Category.Moved => texts.CategoryMoved,
         _ => throw new ArgumentOutOfRangeException(nameof(category), category, "A category without a name."),
     };
 

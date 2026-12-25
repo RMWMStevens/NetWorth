@@ -70,11 +70,31 @@ public class MonthlyFlowsTests
     [Theory]
     [InlineData(Category.Income, -100, FlowKind.Income)]
     [InlineData(Category.OwnTransfer, -100, FlowKind.Neither)]
+    [InlineData(Category.Moved, -100, FlowKind.Neither)]
+    [InlineData(Category.Moved, 100, FlowKind.Neither)]
     [InlineData(Category.Groceries, 100, FlowKind.Spending)]
     [InlineData(null, 100, FlowKind.Income)]
     [InlineData(null, -100, FlowKind.Spending)]
     public void KindOf_GoesByTheCategory_AndByTheDirectionWithoutOne(Category? category, long cents, FlowKind expected) =>
         Assert.Equal(expected, MonthlyFlows.KindOf(category, cents));
+
+    [Fact]
+    public void Moved_CountsAsNeitherIncomeNorSpendingInBothDirections()
+    {
+        var flows = new MonthlyFlows(
+        [
+            Flow(9, 1, Category.Income, 300_000),
+            Flow(9, 5, Category.Moved, -50_000),
+            Flow(9, 20, Category.Moved, 20_000),
+            Flow(9, 10, Category.Groceries, -20_000),
+        ]);
+
+        Assert.Equal(300_000, flows.Income("2026-09"));
+        Assert.Equal(20_000, flows.TotalSpending("2026-09"));
+        Assert.Equal(0, flows.Spending("2026-09", Category.Moved));
+        // The savings rate treats the moved money as not spent.
+        Assert.Equal((300_000 - 20_000) / 300_000.0, flows.SavingsRate(["2026-09"])!.Value, 10);
+    }
 
     private static Flow Flow(int month, int day, Category? category, long cents) =>
         new(new DateOnly(2026, month, day), category, cents);

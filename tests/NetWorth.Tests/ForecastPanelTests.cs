@@ -115,4 +115,26 @@ public sealed class ForecastPanelTests : IDisposable
         Assert.Contains(string.Format(_texts.ForecastSalary, "Werkgever Voorbeeld", date), panel.Text, StringComparison.Ordinal);
         Assert.Contains(string.Format(_texts.ForecastAccounts, FakeData.Account(number)), panel.Text, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Text_WithARegularMovedPayment_CountsItAsStillToComeLikeATransfer()
+    {
+        var account = Account(1);
+        for (var month = 8; month <= 10; month++)
+        {
+            _session.Pay(account, new DateOnly(2026, month, 24), 300_000, Category.Income, "Werkgever Voorbeeld");
+            _session.Pay(account, new DateOnly(2026, month, 15), -50_000, Category.Moved, "Indexfonds Voorbeeld");
+        }
+
+        // A last payment that says how far the data goes, without spending.
+        _session.Pay(account, Today, 100, Category.Income, "Rente Voorbeeld");
+
+        var panel = Panel();
+
+        // The next move to the platform falls on the 15th, before the salary on the 24th.
+        Assert.Contains(
+            string.Format(_texts.ForecastToCome, 1, AmountText.Euros(50_000), AmountText.Euros(0)),
+            panel.Text,
+            StringComparison.Ordinal);
+    }
 }

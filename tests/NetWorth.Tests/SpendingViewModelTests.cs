@@ -328,4 +328,64 @@ public sealed class SpendingViewModelTests : IDisposable
         Assert.Empty(model.YearRows);
         Assert.Null(model.Selected);
     }
+
+    [Fact]
+    public void MovedRows_ShowPerPlatformWhatWentOutAndCameBack_AndAreHiddenWithoutOne()
+    {
+        var (empty, _) = NewModel();
+        Assert.False(empty.HasMoved);
+        Assert.Empty(empty.MovedRows);
+
+        var account = Session.AddAccount(1);
+        // November: 300 out to the index fund, 150 out to the crypto exchange, 200 back from it.
+        Session.Pay(account, new DateOnly(2026, 11, 5), -30_000, Category.Moved, "Indexfonds Voorbeeld");
+        Session.Pay(account, new DateOnly(2026, 11, 8), -15_000, Category.Moved, "Cryptobeurs Voorbeeld");
+        Session.Pay(account, new DateOnly(2026, 11, 20), 20_000, Category.Moved, "Cryptobeurs Voorbeeld");
+        // January is inside the twelve months, August 2025 only inside all payments.
+        Session.Pay(account, new DateOnly(2026, 1, 5), -36_000, Category.Moved, "Indexfonds Voorbeeld");
+        Session.Pay(account, new DateOnly(2025, 8, 5), -90_000, Category.Moved, "Indexfonds Voorbeeld");
+
+        var (model, _) = NewModel();
+
+        Assert.True(model.HasMoved);
+        Assert.Equal(3, model.MovedRows.Count);
+        var crypto = model.MovedRows[0];
+        Assert.Equal("Cryptobeurs Voorbeeld", crypto.Platform);
+        Assert.Equal(AmountText.Euros(15_000), crypto.MonthOut);
+        Assert.Equal(AmountText.Euros(15_000), crypto.YearOut);
+        Assert.Equal(AmountText.Euros(20_000), crypto.YearBack);
+        Assert.Equal(AmountText.Euros(15_000), crypto.AllOut);
+        Assert.Equal(AmountText.Euros(20_000), crypto.AllBack);
+        var fund = model.MovedRows[1];
+        Assert.Equal("Indexfonds Voorbeeld", fund.Platform);
+        Assert.Equal(AmountText.Euros(30_000), fund.MonthOut);
+        Assert.Equal(AmountText.Euros(66_000), fund.YearOut);
+        Assert.Equal(AmountText.Euros(0), fund.YearBack);
+        Assert.Equal(AmountText.Euros(156_000), fund.AllOut);
+        // Out and back never subtract: the total holds both sides next to each other.
+        var total = model.MovedRows[2];
+        Assert.Equal(_texts.Total, total.Platform);
+        Assert.True(total.IsTotal);
+        Assert.Equal(AmountText.Euros(45_000), total.MonthOut);
+        Assert.Equal(AmountText.Euros(81_000), total.YearOut);
+        Assert.Equal(AmountText.Euros(20_000), total.YearBack);
+        Assert.Equal(AmountText.Euros(171_000), total.AllOut);
+        Assert.Equal(AmountText.Euros(20_000), total.AllBack);
+    }
+
+    [Fact]
+    public void MovedRows_NameThePlatformByTheKeywordRuleElseThePayee()
+    {
+        var account = Session.AddAccount(1);
+        Session.AddOrUpdateRule(account.Id, RuleKind.Keyword, "Cryptobeurs Voorbeeld storting", Category.Moved);
+        Session.Pay(account, new DateOnly(2026, 11, 5), -30_000, null, "Stichting Betaaldienst Voorbeeld", description: "84120077 Cryptobeurs Voorbeeld storting 9F2C");
+        Session.Pay(account, new DateOnly(2026, 11, 6), -15_000, Category.Moved, "Indexfonds Voorbeeld");
+        Session.Pay(account, new DateOnly(2026, 11, 7), -10_000, Category.Moved, null);
+
+        var (model, _) = NewModel();
+
+        Assert.Equal(
+            ["Cryptobeurs Voorbeeld storting", "Indexfonds Voorbeeld", _texts.NoPayeeSaved, _texts.Total],
+            model.MovedRows.Select(row => row.Platform).ToList());
+    }
 }

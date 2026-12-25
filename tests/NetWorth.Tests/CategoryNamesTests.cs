@@ -42,7 +42,7 @@ public sealed class CategoryNamesTests
     {
         var grouped = Enum.GetValues<CategoryGroup>().SelectMany(Categories.Of).ToList();
 
-        Assert.Equal(Enum.GetValues<Category>().Length, grouped.Count + 2);
+        Assert.Equal(Enum.GetValues<Category>().Length, grouped.Count + 3);
         Assert.Equal(grouped.Count, grouped.Distinct().Count());
         foreach (var category in grouped)
         {
@@ -51,5 +51,6 @@ public sealed class CategoryNamesTests
 
         Assert.Null(Categories.GroupOf(Category.Income));
         Assert.Null(Categories.GroupOf(Category.OwnTransfer));
+        Assert.Null(Categories.GroupOf(Category.Moved));
     }
 }

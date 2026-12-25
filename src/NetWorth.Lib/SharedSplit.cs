@@ -43,8 +43,10 @@ public sealed class SharedSplit
                     {
                         costs.Add((category, -amount));
                     }
-                    else if (kind == FlowKind.Income || amount > 0)
+                    else if (kind == FlowKind.Income || (amount > 0 && category is not Category.Moved))
                     {
+                        // Money back from an investment platform is still the person's own money,
+                        // so a Moved payment never counts as from others.
                         FromOthersCents += amount;
                     }
 
