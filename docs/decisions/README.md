@@ -17,7 +17,7 @@ A later decision on the same topic goes into the same page with its own date. Wh
 
 | Page | Topic |
 |---|---|
-| [20261222-desktop-app.md](20261222-desktop-app.md) | What draws the windows, where the app runs, how it opens |
+| [20261222-desktop-app.md](20261222-desktop-app.md) | What draws the windows, where the app runs, how it opens, how it is installed, updated and removed |
 | [20261222-bank-data.md](20261222-bank-data.md) | Bank links, investment values, which accounts |
 | [20261222-household.md](20261222-household.md) | What the household sees, how a second person takes part, the joint account |
 | [20261222-categories.md](20261222-categories.md) | How costs are sorted |

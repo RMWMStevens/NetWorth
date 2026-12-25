@@ -8,14 +8,22 @@ The window with its navigation, the language switch and the filter bar is there.
 
 ## Run it
 
-You need the .NET 10 SDK, exactly 10.0.405 (`global.json` pins it), on Windows.
+You need Windows and the .NET 10 SDK, exactly 10.0.405 (`global.json` pins it). Installing also needs Git and the Visual Studio C++ build tools (the "Desktop development with C++" workload). To install the app for your own account, without administrator rights, run this in the repository folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/install.ps1
+```
+
+It builds the release version with native AOT (the app is compiled to machine code, so it runs without a .NET install), puts it in `%LOCALAPPDATA%\Programs\NetWorth`, makes a Start menu shortcut and lists NetWorth under Windows' installed apps. It installs merged code only: it stops on uncommitted changes and on a commit that is not in `origin/main`.
+
+- **Update:** close NetWorth, pull `main` and run the same command.
+- **Remove:** Settings, Apps, Installed apps, NetWorth, Uninstall. Your data stays in `%LOCALAPPDATA%\NetWorth`: delete that folder by hand only when you no longer want it.
+
+To run the code you are working on, without installing:
 
 ```powershell
 dotnet run --project src/NetWorth.App
-dotnet publish src/NetWorth.App -c Release -r win-x64
 ```
-
-The publish is native AOT: the app is compiled to machine code, so the result runs without a .NET install. Publishing also needs the Visual Studio C++ build tools for the linker: install the "Desktop development with C++" workload, and put `C:/Program Files (x86)/Microsoft Visual Studio/Installer` on `PATH`, so the build finds `vswhere.exe`.
 
 ## The database
 
