@@ -54,6 +54,7 @@ public sealed class RenderScreens
         var window = new MainWindow(session, vault, Language.English, _ => { });
         window.Show();
         var main = (MainViewModel)window.DataContext!;
+        var import = (ImportViewModel)window.FindControl<ImportView>("ImportView")!.DataContext!;
         foreach (var (width, height) in new[] { (1920, 1080), (1360, 850) })
         {
             window.Width = width;
@@ -77,20 +78,43 @@ public sealed class RenderScreens
                 filters.PersonIndex = 0;
             }
 
-            var import = (ImportViewModel)window.FindControl<ImportView>("ImportView")!.DataContext!;
             main.Selected = main.Screens.Single(item => item.Screen == Screen.Import);
-            var mixed = temp.PathTo("rabobank-two-accounts.csv");
-            var trade = temp.PathTo("trade-republic.csv");
-            File.Copy(TestFiles.PathOf("rabobank-two-accounts.csv"), mixed, true);
-            File.Copy(TestFiles.PathOf("trade-republic.csv"), trade, true);
-            import.UseFiles([temp.PathTo("joint.csv"), mixed, trade]);
-            Save(window, Path.Combine(folder!, $"Import-picked-{width}.png"));
             if (width == 1920)
             {
-                import.Import();
-                Save(window, Path.Combine(folder!, $"Import-done-{width}.png"));
+                // The pick is made once, at the first width: a known account, a new account whose
+                // balance does not add up, two new accounts, a Trade Republic file and a file the
+                // app cannot read.
+                var mixed = temp.PathTo("rabobank-two-accounts.csv");
+                var trade = temp.PathTo("trade-republic.csv");
+                var gap = temp.PathTo("rabobank-gap.csv");
+                var refused = temp.PathTo("old-2017.csv");
+                File.Copy(TestFiles.PathOf("rabobank-two-accounts.csv"), mixed, true);
+                File.Copy(TestFiles.PathOf("trade-republic.csv"), trade, true);
+                File.WriteAllText(gap, File.ReadAllText(TestFiles.PathOf("rabobank.csv"))
+                    .Replace("NL00TEST0000000001", "NL00TEST0000000077", StringComparison.Ordinal)
+                    .Replace("+832,33", "+800,00", StringComparison.Ordinal));
+                File.WriteAllText(refused, "\"Wrong\",\"Columns\"\n\"1\",\"2\"\n");
+                import.UseFiles([temp.PathTo("joint.csv"), gap, mixed, trade, refused]);
+                // The new Rabobank accounts get an owner; the Trade Republic file waits, so Import shows its reason.
+                foreach (var preview in import.Accounts.Where(preview => preview.IsNew && preview.TradeRepublicPath is null))
+                {
+                    preview.ChooseOwner(AccountOwner.Me);
+                }
             }
+
+            Save(window, Path.Combine(folder!, $"Import-ready-{width}.png"));
         }
+
+        // The report, at the wide width: the waiting owner is chosen and the import runs.
+        window.Width = 1920;
+        window.Height = 1080;
+        foreach (var preview in import.Accounts.Where(preview => preview.IsNew))
+        {
+            preview.ChooseOwner(AccountOwner.Me);
+        }
+
+        import.Import();
+        Save(window, Path.Combine(folder!, "Import-done-1920.png"));
 
         window.Close();
         RenderSetupWindows(temp, folder!);

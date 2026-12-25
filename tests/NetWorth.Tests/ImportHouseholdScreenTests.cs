@@ -1,9 +1,11 @@
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using NetWorth.App;
@@ -32,11 +34,81 @@ public sealed class ImportHouseholdScreenTests
         var view = window.FindControl<ImportView>("ImportView")!;
         Assert.True(view.IsVisible);
         Assert.False(window.FindControl<SharedAccountView>("SharedAccountView")!.IsVisible);
-        var buttons = view.GetVisualDescendants().OfType<Button>().ToList();
-        Assert.Equal(2, buttons.Count);
-        Assert.All(buttons, button => Assert.True(button.Bounds.Height >= 44, $"'{button.Content}' is {button.Bounds.Height} high"));
+        var model = (ImportViewModel)view.DataContext!;
+        // The drop area takes files, and the choose button is a 44 px target with a name.
+        var dropArea = view.FindControl<Grid>("DropArea")!;
+        Assert.True(DragDrop.GetAllowDrop(dropArea));
+        var choose = view.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, model.Texts.ChooseFiles));
+        Assert.True(choose.Bounds.Height >= 44, $"'Choose files' is {choose.Bounds.Height} high");
+        Assert.False(string.IsNullOrEmpty(ControlAutomationPeer.CreatePeerForElement(choose).GetName()));
+
+        // A picked file shows the ready table and the Import button with its count.
+        var path = temp.PathTo("rabobank.csv");
+        File.Copy(TestFiles.PathOf("rabobank.csv"), path);
+        model.UseFiles([path]);
+        model.Accounts[0].ChooseOwner(AccountOwner.Me);
+        Dispatcher.UIThread.RunJobs();
+        var import = view.FindControl<Button>("ImportButton")!;
+        Assert.True(import.IsEffectivelyVisible);
+        Assert.True(import.IsEnabled);
+        Assert.Equal(model.ImportButtonText, import.Content);
+        Assert.True(import.Bounds.Height >= 44, $"Import is {import.Bounds.Height} high");
+        Assert.Single(view.GetVisualDescendants().OfType<ListBox>(), list => list.Classes.Contains("table") && list.IsEffectivelyVisible);
         window.Close();
         Dispatcher.UIThread.RunJobs();
+    }
+
+    [AvaloniaFact]
+    public async Task Drop_OnTheDropArea_GoesThroughTheSameChecksAsAPick()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        using var session = MemoryDatabase.Open();
+        var window = new MainWindow(session, vault, Language.English, _ => { });
+        try
+        {
+            window.Show();
+            var main = (MainViewModel)window.DataContext!;
+            main.Selected = main.Screens.Single(item => item.Screen == Screen.Import);
+            Dispatcher.UIThread.RunJobs();
+            var view = window.FindControl<ImportView>("ImportView")!;
+            var model = (ImportViewModel)view.DataContext!;
+            var dropArea = view.FindControl<Grid>("DropArea")!;
+
+            // A dropped file is read like a picked one.
+            var good = temp.PathTo("rabobank.csv");
+            File.Copy(TestFiles.PathOf("rabobank.csv"), good);
+            await Drop(window, dropArea, good);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(["rabobank.csv"], model.FileNames);
+            Assert.Single(model.ReadyRows);
+
+            // A dropped file that is not a bank export shows the same refusal as a picked one.
+            var bad = temp.PathTo("unknown.csv");
+            File.WriteAllText(bad, "First,Second\nVoorbeeldregel,1\n");
+            await Drop(window, dropArea, bad);
+            Dispatcher.UIThread.RunJobs();
+            Assert.NotNull(model.Error);
+            Assert.Contains("unknown.csv", model.Error, StringComparison.Ordinal);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    private static async Task Drop(TopLevel topLevel, Control target, params string[] paths)
+    {
+        var data = new DataTransfer();
+        foreach (var path in paths)
+        {
+            var file = await topLevel.StorageProvider.TryGetFileFromPathAsync(path);
+            Assert.NotNull(file);
+            data.Add(DataTransferItem.CreateFile(file));
+        }
+
+        target.RaiseEvent(new DragEventArgs(DragDrop.DropEvent, data, target, default, KeyModifiers.None));
     }
 
     [AvaloniaFact]
@@ -123,8 +195,9 @@ public sealed class ImportHouseholdScreenTests
             Dispatcher.UIThread.RunJobs();
 
             // Nothing proves whose the account is: Import waits and says why.
-            var import = view.GetVisualDescendants().OfType<Button>().First(button => Equals(button.Content, model.Texts.ImportButton));
+            var import = view.FindControl<Button>("ImportButton")!;
             Assert.False(import.IsEnabled);
+            Assert.Equal(model.ImportButtonText, import.Content);
             var drawn = view.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text).ToList();
             Assert.Contains(string.Format(model.Texts.ChooseOwnerFirst, "NL00 TEST 0000 0000 01"), drawn);
 

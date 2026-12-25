@@ -58,8 +58,9 @@ internal sealed class BankImporter
         foreach (var group in rows.GroupBy(row => new AccountKey(row.Iban, row.Currency)))
         {
             var key = group.Key;
+            var groupRows = group.ToList();
             var account = bank == Bank.TradeRepublic
-                ? TradeRepublicAccount(session, group.ToList(), key.Currency, tradeRepublic ?? Default)
+                ? TradeRepublicAccount(session, groupRows, key.Currency, tradeRepublic ?? Default)
                 : session.FindAccount(key.Iban, key.Currency)
                     ?? Add(session, key.Iban, key.Currency, bank, newAccounts.TryGetValue(key, out var found) ? found : Default);
 
@@ -70,10 +71,12 @@ internal sealed class BankImporter
                 Owner = account.Owner,
                 SumsAllRows = bank == Bank.TradeRepublic,
                 AsksTransferIban = bank == Bank.TradeRepublic && account.TransferIban is null,
+                PeriodFrom = groupRows.Min(row => row.BookingDate),
+                PeriodTo = groupRows.Max(row => row.BookingDate),
             };
             report.Accounts.Add(accountReport);
             touched.Add((account, accountReport));
-            var keyed = ImportKey.Assign(group.ToList(), account.Level);
+            var keyed = ImportKey.Assign(groupRows, account.Level);
             if (account.Level == AccountLevel.BalancesOnly)
             {
                 accountReport.NoPaymentsSaved = true;

@@ -179,6 +179,17 @@
       <Setter Property="Foreground" Value="{StaticResource Muted}" />
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
+    <!-- The words of a check that passed, failed or needs attention. -->
+    <Style Selector="TextBlock.good">
+      <Setter Property="Foreground" Value="{StaticResource Good}" />
+    </Style>
+    <Style Selector="TextBlock.bad">
+      <Setter Property="Foreground" Value="{StaticResource Bad}" />
+    </Style>
+    <Style Selector="TextBlock.warn">
+      <Setter Property="Foreground" Value="{StaticResource Warn}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
     <Style Selector="TextBlock.cell">
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="TextTrimming" Value="CharacterEllipsis" />

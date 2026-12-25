@@ -245,7 +245,8 @@ public class MainWindowTests
         Dispatcher.UIThread.RunJobs();
         var import = (ImportViewModel)window.FindControl<ImportView>("ImportView")!.DataContext!;
         import.UseFiles([first]);
-        Assert.True(import.CanImport);
+        // The file is already imported, so nothing is new; the pick itself is what the restore must clear.
+        Assert.True(import.HasPreview);
 
         // The restore itself, as the Restore button runs it: the old session closes once the backup copy
         // is proven good, the backup replaces the database, and a new session opens on it.

@@ -25,5 +25,10 @@ public sealed class AccountImportReport
     /// <summary>The account's IBAN is not typed in, so money sent to it counts as spending.</summary>
     public bool AsksTransferIban { get; init; }
 
+    /// <summary>The first and last booking date of the file's rows for this account.</summary>
+    public required DateOnly PeriodFrom { get; init; }
+
+    public required DateOnly PeriodTo { get; init; }
+
     public IReadOnlyList<DateOnly> BalanceGaps { get; set; } = [];
 }

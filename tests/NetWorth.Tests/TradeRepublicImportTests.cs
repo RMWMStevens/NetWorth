@@ -148,8 +148,7 @@ public sealed class TradeRepublicImportTests : IDisposable
         Assert.False(preview.OwnerChosen);
         Assert.False(preview.AsksLevel);
         Assert.False(model.CanImport);
-        Assert.Equal(_texts.NewAccount, preview.NewAccountText);
-        Assert.Contains("mine.csv", preview.Summary, StringComparison.Ordinal);
+        Assert.Equal("mine.csv, Trade Republic", preview.BlockTitle);
 
         preview.ChooseOwner(AccountOwner.Me);
         Assert.True(preview.AsksLevel);
@@ -157,8 +156,8 @@ public sealed class TradeRepublicImportTests : IDisposable
 
         model.Import();
 
-        Assert.Contains(_texts.TradeRepublicBalanceNote, model.Report, StringComparison.Ordinal);
-        Assert.Contains(_texts.TradeRepublicIbanNote, model.Report, StringComparison.Ordinal);
+        Assert.Contains(model.LookAtEntries, entry => entry.Title == _texts.NoBalanceEntryTitle);
+        Assert.Contains(model.LookAtEntries, entry => entry.ActionText == _texts.FillInIban);
         model.UseFiles([path]);
         Assert.False(Assert.Single(model.Accounts).IsNew);
     }
@@ -215,7 +214,7 @@ public sealed class TradeRepublicImportTests : IDisposable
         // Without proof nothing is filled in, also not the owner there is.
         Assert.False(preview.OwnerChosen);
         Assert.False(model.CanImport);
-        Assert.Equal(_texts.TradeRepublicWhose, preview.NewAccountText);
+        Assert.Equal("other.csv, Trade Republic", preview.BlockTitle);
 
         // Choosing the person who has an account says the file joins it and asks no level.
         preview.ChooseOwner(AccountOwner.Partner);
@@ -254,8 +253,8 @@ public sealed class TradeRepublicImportTests : IDisposable
             [("Trade Republic", AccountOwner.Me), ("Trade Republic 2", AccountOwner.Partner)],
             _session.ListAccounts().Select(account => (account.Iban, account.Owner)).ToList());
         // The report names the owner of each account.
-        Assert.Contains("Trade Republic (Me)", model.Report, StringComparison.Ordinal);
-        Assert.Contains("Trade Republic 2 (Partner)", model.Report, StringComparison.Ordinal);
+        Assert.Contains(model.ReportRows, row => row.AccountName == "Trade Republic" && row.OwnerName == _texts.OwnerMe);
+        Assert.Contains(model.ReportRows, row => row.AccountName == "Trade Republic 2" && row.OwnerName == _texts.OwnerPartner);
     }
 
     [Fact]
