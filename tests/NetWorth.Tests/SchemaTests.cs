@@ -7,13 +7,6 @@ namespace NetWorth.Tests;
 /// <summary>The schema scripts and the version that records how many of them have run.</summary>
 public sealed class SchemaTests
 {
-    private static SqliteConnection OpenNew()
-    {
-        var connection = new SqliteConnection("Data Source=:memory:;Pooling=False");
-        connection.Open();
-        return connection;
-    }
-
     private static int ReadVersion(SqliteConnection connection)
     {
         using var command = connection.CreateCommand();
@@ -32,7 +25,7 @@ public sealed class SchemaTests
     [Fact]
     public void Apply_OnANewDatabase_CreatesTheTablesAndRecordsTheVersion()
     {
-        using var connection = OpenNew();
+        using var connection = MemoryDatabase.Connect();
 
         Schema.Apply(connection);
 
@@ -53,7 +46,7 @@ public sealed class SchemaTests
     [Fact]
     public void Apply_CreatesTheColumnsEfCoreMapped()
     {
-        using var connection = OpenNew();
+        using var connection = MemoryDatabase.Connect();
 
         Schema.Apply(connection);
 
@@ -74,7 +67,7 @@ public sealed class SchemaTests
     [Fact]
     public void Apply_WhenTheVersionIsCurrent_LeavesTheDataAlone()
     {
-        using var connection = OpenNew();
+        using var connection = MemoryDatabase.Connect();
         Schema.Apply(connection);
         using (var insert = connection.CreateCommand())
         {
@@ -94,7 +87,7 @@ public sealed class SchemaTests
     [Fact]
     public void Apply_WhenTheTableExistsWithoutAVersion_FailsAndRecordsNothing()
     {
-        using var connection = OpenNew();
+        using var connection = MemoryDatabase.Connect();
         // The table without a version: what a database built by EF Core looked like. The script
         // fails rather than silently adopting the table, and the failed run records nothing.
         using (var create = connection.CreateCommand())
@@ -111,7 +104,7 @@ public sealed class SchemaTests
     [Fact]
     public void Apply_WhenAScriptFailsAfterAnotherRan_RollsBackAndRecordsNothing()
     {
-        using var connection = OpenNew();
+        using var connection = MemoryDatabase.Connect();
 
         Assert.Throws<SqliteException>(() => Schema.Apply(connection,
             ["CREATE TABLE Good (Id INTEGER NOT NULL PRIMARY KEY)", "THIS IS NOT SQL"]));
@@ -124,7 +117,7 @@ public sealed class SchemaTests
     [Fact]
     public void Apply_WhenTheDatabaseIsOlder_RunsOnlyTheOpenScripts()
     {
-        using var connection = OpenNew();
+        using var connection = MemoryDatabase.Connect();
         using (var set = connection.CreateCommand())
         {
             set.CommandText = "PRAGMA user_version = 1";
@@ -142,7 +135,7 @@ public sealed class SchemaTests
     [Fact]
     public void Apply_WhenTheDatabaseIsNewer_Throws()
     {
-        using var connection = OpenNew();
+        using var connection = MemoryDatabase.Connect();
         using (var set = connection.CreateCommand())
         {
             set.CommandText = "PRAGMA user_version = 14";
@@ -159,7 +152,7 @@ public sealed class SchemaTests
     [Fact]
     public void Apply_OnADatabaseFromBeforeTheCategories_AddsTheRuleTableAndTheManualCategory()
     {
-        using var connection = OpenNew();
+        using var connection = MemoryDatabase.Connect();
         // The four scripts of the app before the categories, as a database of that version holds them.
         string[] oldScripts =
         [
@@ -183,7 +176,7 @@ public sealed class SchemaTests
     [Fact]
     public void Apply_OnADatabaseFromBeforeThePayeeName_OpensWithAllDataAndRules()
     {
-        using var connection = OpenNew();
+        using var connection = MemoryDatabase.Connect();
         // The twelve scripts of the app before the payee name, as a database of that version holds
         // them, with a rule and a payment already saved.
         string[] oldScripts =

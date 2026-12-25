@@ -9,7 +9,6 @@ namespace NetWorth.Tests;
 public sealed class HouseholdViewModelTests : IDisposable
 {
     private readonly TempFolder _temp = new();
-    private readonly FakeKeyProtector _protector = new();
     private readonly Texts _texts = Texts.For(Language.English);
     private VaultSession? _session;
 
@@ -19,20 +18,7 @@ public sealed class HouseholdViewModelTests : IDisposable
         _temp.Dispose();
     }
 
-    private VaultSession Session
-    {
-        get
-        {
-            if (_session is null)
-            {
-                var vault = new Vault(_temp.PathTo("data"), _protector);
-                vault.Create(RecoveryKey.Generate());
-                _session = vault.OpenWithWindowsKey();
-            }
-
-            return _session;
-        }
-    }
+    private VaultSession Session => _session ??= MemoryDatabase.Open();
 
     private HouseholdViewModel NewModel() => new(() => Session, () => _texts);
 

@@ -6,15 +6,9 @@ namespace NetWorth.Tests;
 /// <summary>The learned rules and the manual category of a payment, as the session saves them.</summary>
 public sealed class CategoryRulesTests : IDisposable
 {
-    private readonly TempFolder _temp = new();
-    private readonly FakeKeyProtector _protector = new();
     private VaultSession? _session;
 
-    public void Dispose()
-    {
-        _session?.Dispose();
-        _temp.Dispose();
-    }
+    public void Dispose() => _session?.Dispose();
 
     private VaultSession Session
     {
@@ -22,9 +16,7 @@ public sealed class CategoryRulesTests : IDisposable
         {
             if (_session is null)
             {
-                var vault = new Vault(_temp.PathTo("data"), _protector);
-                vault.Create(RecoveryKey.Generate());
-                _session = vault.OpenWithWindowsKey();
+                _session = MemoryDatabase.Open();
                 _session.AddAccount(new Account { Iban = "NL00TEST0000000001", Currency = "EUR", Owner = AccountOwner.Me, Level = AccountLevel.Everything });
                 _session.AddAccount(new Account { Iban = "NL00TEST0000000002", Currency = "EUR", Owner = AccountOwner.Me, Level = AccountLevel.Everything });
             }

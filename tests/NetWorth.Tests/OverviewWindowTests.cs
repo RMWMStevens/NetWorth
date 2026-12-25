@@ -309,8 +309,7 @@ public class OverviewWindowTests
     private static (Vault Vault, VaultSession Session) OpenWithData(TempFolder temp)
     {
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
-        vault.Create(RecoveryKey.Generate());
-        var session = vault.OpenWithWindowsKey();
+        var session = MemoryDatabase.Open();
         var csv = temp.PathTo("rabobank.csv");
         File.Copy(TestFiles.PathOf("rabobank.csv"), csv);
         new BankImporter().ImportFile(session, csv, new Dictionary<AccountKey, NewAccountChoice>());

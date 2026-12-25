@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Data.Sqlite;
@@ -20,7 +22,7 @@ public sealed class VaultTests : IDisposable
 
     public void Dispose() => _temp.Dispose();
 
-    private Vault NewVault(string folder) => new(_temp.PathTo(folder), _protector);
+    private Vault NewVault(string folder) => FileVault.At(_temp.PathTo(folder), _protector);
 
     [Fact]
     public void Create_ThenOpenWithWindowsKey_ReadsBackWhatWasWritten()
@@ -66,7 +68,7 @@ public sealed class VaultTests : IDisposable
         // scan for the raw bytes still passes. Search the data folder and the backup for the raw
         // bytes of both keys and for their text forms.
         var protector = new DpapiKeyProtector();
-        var vault = new Vault(_temp.PathTo("data"), protector);
+        var vault = FileVault.At(_temp.PathTo("data"), protector);
         var recoveryKey = RecoveryKey.Generate();
         vault.Create(recoveryKey);
         var databaseKey = KeyFile.ReadDpapi(_temp.PathTo("data"), protector);
@@ -130,7 +132,7 @@ public sealed class VaultTests : IDisposable
     public void OpenWithRecoveryKey_WhenTheKeyWriteFails_LeavesNoOpenFile()
     {
         var protector = new FakeKeyProtector();
-        var vault = new Vault(_temp.PathTo("data"), protector);
+        var vault = FileVault.At(_temp.PathTo("data"), protector);
         var recoveryKey = RecoveryKey.Generate();
         vault.Create(recoveryKey);
         protector.ThrowOnProtect = true;
@@ -352,7 +354,7 @@ public sealed class VaultTests : IDisposable
     public void Restore_WhenTheKeyWriteFails_PutsTheOldSetBack()
     {
         var protector = new FakeKeyProtector();
-        var vault = new Vault(_temp.PathTo("data"), protector);
+        var vault = FileVault.At(_temp.PathTo("data"), protector);
         var recoveryKey = RecoveryKey.Generate();
         vault.Create(recoveryKey);
         using (var session = vault.OpenWithWindowsKey())
@@ -374,13 +376,13 @@ public sealed class VaultTests : IDisposable
     public void Restore_WhenTheKeyWriteFails_OnAnEmptyFolder_LeavesNothing()
     {
         var protector = new FakeKeyProtector();
-        var vault = new Vault(_temp.PathTo("data"), protector);
+        var vault = FileVault.At(_temp.PathTo("data"), protector);
         var recoveryKey = RecoveryKey.Generate();
         vault.Create(recoveryKey);
         var backup = vault.Backup(_temp.PathTo("backups"));
 
         // A new PC: an empty data folder, and the first key write fails after the database moved in.
-        var newPc = new Vault(_temp.PathTo("newpc"), protector);
+        var newPc = FileVault.At(_temp.PathTo("newpc"), protector);
         protector.ThrowOnProtect = true;
 
         Assert.ThrowsAny<Exception>(() => newPc.Restore(backup, recoveryKey));
@@ -448,6 +450,40 @@ public sealed class VaultTests : IDisposable
         var data = RandomNumberGenerator.GetBytes(32);
 
         Assert.Equal(data, protector.Unprotect(protector.Protect(data)));
+    }
+
+    [Fact]
+    public void Open_TheAppsVault_WaitsForTheDiskAndKeepsAJournalFile()
+    {
+        var vault = new Vault(_temp.PathTo("data"), _protector);
+        vault.Create(RecoveryKey.Generate());
+
+        using var session = vault.OpenWithWindowsKey();
+
+        // SQLite's own defaults: a crash or power cut must not damage the real data.
+        Assert.Equal("2", Pragma(session, "synchronous"));
+        Assert.Equal("delete", Pragma(session, "journal_mode"));
+    }
+
+    [Fact]
+    public void Open_ATestVault_DoesNotWaitForTheDiskAndKeepsTheJournalInMemory()
+    {
+        var vault = NewVault("data");
+        var recoveryKey = RecoveryKey.Generate();
+        vault.Create(recoveryKey);
+
+        using var session = vault.OpenWithRecoveryKey(recoveryKey);
+
+        Assert.Equal("0", Pragma(session, "synchronous"));
+        Assert.Equal("memory", Pragma(session, "journal_mode"));
+    }
+
+    [SuppressMessage("Security", "CA2100:Review SQL queries for security vulnerabilities", Justification = "The name is a constant in these tests, never user input.")]
+    private static string? Pragma(VaultSession session, string name)
+    {
+        using var command = session.Connection.CreateCommand();
+        command.CommandText = $"PRAGMA {name}";
+        return Convert.ToString(command.ExecuteScalar(), CultureInfo.InvariantCulture);
     }
 
     // Scans every file in the folder for the texts, as UTF-8 and as UTF-16, also while a

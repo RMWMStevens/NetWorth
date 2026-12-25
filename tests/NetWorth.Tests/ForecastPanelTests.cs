@@ -9,22 +9,10 @@ public sealed class ForecastPanelTests : IDisposable
 {
     private static readonly DateOnly Today = new(2026, 11, 10);
 
-    private readonly TempFolder _temp = new();
     private readonly Texts _texts = Texts.For(Language.English);
-    private readonly VaultSession _session;
+    private readonly VaultSession _session = MemoryDatabase.Open();
 
-    public ForecastPanelTests()
-    {
-        var vault = new Vault(_temp.PathTo("data"), new FakeKeyProtector());
-        vault.Create(RecoveryKey.Generate());
-        _session = vault.OpenWithWindowsKey();
-    }
-
-    public void Dispose()
-    {
-        _session.Dispose();
-        _temp.Dispose();
-    }
+    public void Dispose() => _session.Dispose();
 
     private Account Account(int number, AccountOwner owner = AccountOwner.Me, AccountLevel level = AccountLevel.Everything, DateOnly? upTo = null)
     {

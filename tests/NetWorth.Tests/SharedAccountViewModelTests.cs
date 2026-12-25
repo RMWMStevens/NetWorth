@@ -10,25 +10,13 @@ public sealed class SharedAccountViewModelTests : IDisposable
     private const string PartnerSavings = "NL00TEST0000000009";
     private const string NoOneSaid = "NL00TEST0000000008";
 
-    private readonly TempFolder _temp = new();
-    private readonly Vault _vault;
     private readonly FixedClock _clock = new(2026, 12, 25);
     private readonly Texts _texts = Texts.For(Language.English);
     private VaultSession? _session;
 
-    public SharedAccountViewModelTests()
-    {
-        _vault = new Vault(_temp.PathTo("data"), new FakeKeyProtector());
-        _vault.Create(RecoveryKey.Generate());
-    }
+    private VaultSession Session => _session ??= MemoryDatabase.Open();
 
-    private VaultSession Session => _session ??= _vault.OpenWithWindowsKey();
-
-    public void Dispose()
-    {
-        _session?.Dispose();
-        _temp.Dispose();
-    }
+    public void Dispose() => _session?.Dispose();
 
     // October and November 2026. Income: me 3.000 and partner 2.000 a month, so 60% and 40%.
     // Paid in: me 1.000 + 1.000 - 200 back = 1.800; partner 800 + 400 = 1.200.
@@ -233,7 +221,7 @@ public sealed class SharedAccountViewModelTests : IDisposable
     public void Refresh_WithADamagedDataPage_ShowsTheErrorAndNoNumbers()
     {
         AddHousehold();
-        _session = DamagedDatabase.ReopenWithTableDamaged(_vault, Session, _temp.PathTo("data/networth.db"), "Transactions");
+        _session = MemoryDatabase.DamageTable(Session, "Transactions");
 
         var (model, _) = NewModel();
 
