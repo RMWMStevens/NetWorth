@@ -16,6 +16,9 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
     // Income against spending covers this many full months; so does the savings rate.
     private const int FlowMonthCount = 12;
 
+    // The panel of things to look at lists at most this many price rises, and as many categories.
+    private const int ListedNotices = 2;
+
     private readonly Func<VaultSession?> _session;
     private readonly Func<Texts> _texts;
     private readonly FiltersViewModel _filters;
@@ -23,6 +26,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
     private bool _isTableVisible;
     private bool _isFlowTableVisible;
     private MonthlyFlows? _flows;
+    private IReadOnlyList<(FixedCost Cost, CategorizedPayment Latest)> _fixedCosts = [];
 
     public OverviewViewModel(Func<VaultSession?> session, Func<Texts> texts, FiltersViewModel filters, TimeProvider? clock = null)
     {
@@ -81,6 +85,18 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
     public void ToggleTable() => IsTableVisible = !IsTableVisible;
 
     public bool HasPayments { get; private set; }
+
+    public string FixedCostsText { get; private set; } = "-";
+
+    /// <summary>What to look at: price rises in fixed costs, then categories far above their average.</summary>
+    public IReadOnlyList<NoticeRow> Notices { get; private set; } = [];
+
+    public bool HasNotices => Notices.Count > 0;
+
+    /// <summary>How many more there are than the panel lists, or null when it lists them all.</summary>
+    public string? MoreNoticesText { get; private set; }
+
+    public bool HasMoreNotices => MoreNoticesText is not null;
 
     public string LeftOverLabel { get; private set; } = "";
 
@@ -144,6 +160,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
             Months = [];
             Accounts = [];
             _flows = null;
+            _fixedCosts = [];
             HasPayments = false;
             BalancesOnlyNote = null;
             BuildFlows();
@@ -256,8 +273,9 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         Months = chart.Select(row => new MonthRow(SpendingPanels.MonthName(row.Month), AmountText.Euros(row.BalanceCents))).ToList();
         Accounts = rows;
 
-        var (flows, _, balancesOnly) = session is null ? (null, [], 0) : SpendingPanels.Read(session, _filters);
+        var (flows, payments, balancesOnly) = session is null ? (null, [], 0) : SpendingPanels.Read(session, _filters);
         _flows = flows;
+        _fixedCosts = FixedCostPanels.Find(payments);
         HasPayments = flows?.FirstMonth is not null;
         BalancesOnlyNote = SpendingPanels.BalancesOnlyNote(Texts, balancesOnly);
         BuildFlows();
@@ -278,6 +296,9 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
             FlowRows = [];
             SpendingTitle = string.Format(Texts.SpendingIn, SpendingPanels.MonthName(month));
             SpendingRows = [];
+            FixedCostsText = "-";
+            Notices = [];
+            MoreNoticesText = null;
             return;
         }
 
@@ -293,6 +314,45 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
             .Select(shown => new FlowMonthRow(SpendingPanels.MonthName(shown), AmountText.Euros(flows.Income(shown)), AmountText.Euros(flows.TotalSpending(shown))))
             .ToList();
         BuildSpending(flows, month);
+        BuildNotices(flows, month);
+    }
+
+    // The fixed costs per month and what to look at. The category filter changes neither.
+    private void BuildNotices(MonthlyFlows flows, string month)
+    {
+        FixedCostsText = AmountText.Euros(_fixedCosts.Sum(found => found.Cost.PerMonthCents));
+        var rises = _fixedCosts
+            .Where(found => found.Cost.RiseCents is not null)
+            .OrderByDescending(found => found.Cost.RiseCents)
+            .ToList();
+        var spikes = SpendingPanels.Spikes(flows, month);
+
+        Notices =
+        [
+            .. rises.Take(ListedNotices).Select(found => new NoticeRow(
+                string.Format(Texts.WentUp, FixedCostPanels.PayeeOf(found.Latest)),
+                string.Format(
+                    Texts.WentUpDetail,
+                    AmountText.Euros(found.Cost.YearAgoCents!.Value, withCents: true),
+                    AmountText.Euros(found.Cost.AmountCents, withCents: true),
+                    SpendingPanels.MonthName(BalanceSeries.MonthOf(found.Cost.AmountSince))))),
+            .. spikes.Take(ListedNotices).Select(spike => new NoticeRow(
+                string.Format(Texts.HigherThanUsual, CategoryNames.Of(Texts, spike.Category)),
+                string.Format(Texts.HigherThanUsualDetail, AmountText.Euros(spike.MoreCents), SpendingPanels.MonthName(month)))),
+        ];
+
+        List<string> more = [];
+        if (rises.Count > ListedNotices)
+        {
+            more.Add(string.Format(Texts.MorePriceRises, rises.Count - ListedNotices));
+        }
+
+        if (spikes.Count > ListedNotices)
+        {
+            more.Add(string.Format(Texts.MoreHigherCategories, spikes.Count - ListedNotices));
+        }
+
+        MoreNoticesText = more.Count > 0 ? string.Join('\n', more) : null;
     }
 
     private void BuildSpending(MonthlyFlows flows, string month)
@@ -320,6 +380,11 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         Changed(nameof(LeftOverLabel));
         Changed(nameof(LeftOverText));
         Changed(nameof(SavingsRateText));
+        Changed(nameof(FixedCostsText));
+        Changed(nameof(Notices));
+        Changed(nameof(HasNotices));
+        Changed(nameof(MoreNoticesText));
+        Changed(nameof(HasMoreNotices));
         Changed(nameof(FlowBars));
         Changed(nameof(FlowRows));
         Changed(nameof(SpendingTitle));

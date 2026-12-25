@@ -1,0 +1,34 @@
+using NetWorth.Lib;
+
+namespace NetWorth.App;
+
+/// <summary>What the Fixed costs screen and the overview both show about fixed costs.</summary>
+internal static class FixedCostPanels
+{
+    /// <summary>
+    /// The fixed costs in the money that leaves as spending, each with its newest payment, the
+    /// largest per month first.
+    /// </summary>
+    public static IReadOnlyList<(FixedCost Cost, CategorizedPayment Latest)> Find(IReadOnlyList<CategorizedPayment> payments)
+    {
+        var dataUpTo = payments
+            .GroupBy(payment => payment.Account.Id)
+            .ToDictionary(account => account.Key, account => account.Max(payment => payment.Transaction.BookingDate));
+        var costs = payments
+            .Where(payment => payment.AmountCents < 0
+                && MonthlyFlows.KindOf(payment.Categorization.Category, payment.AmountCents) == FlowKind.Spending)
+            .ToList();
+        var byId = costs.ToDictionary(payment => payment.Transaction.Id);
+        return FixedCosts.Find(
+                costs.Select(payment => new CostPayment(
+                    payment.Transaction.Id, payment.Account.Id, payment.Fields, payment.Transaction.BookingDate, -payment.AmountCents)),
+                dataUpTo)
+            .Select(cost => (Cost: cost, Latest: byId[cost.LatestPaymentId]))
+            .OrderByDescending(found => found.Cost.PerMonthCents)
+            .ThenBy(found => PayeeOf(found.Latest), StringComparer.CurrentCulture)
+            .ToList();
+    }
+
+    public static string PayeeOf(CategorizedPayment payment) =>
+        payment.Transaction.CounterpartyName ?? payment.Transaction.Description ?? "-";
+}

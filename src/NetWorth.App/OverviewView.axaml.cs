@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 
@@ -12,10 +13,15 @@ public partial class OverviewView : UserControl
     // columns at their text width, plus the panel's padding.
     private const double StackBelowWidth = 1040;
 
+    // Below this width of their column, what to look at goes under income against spending: next
+    // to the 300 px panel the chart of twelve months would get too narrow.
+    private const double NoticesBelowWidth = 600;
+
     public OverviewView()
     {
         InitializeComponent();
         ChartsAndAccounts.SizeChanged += (_, args) => LayoutPanels(args.NewSize.Width);
+        FlowsAndNotices.SizeChanged += (_, args) => LayoutNotices(args.NewSize.Width);
     }
 
     private OverviewViewModel Model => (OverviewViewModel)DataContext!;
@@ -31,5 +37,14 @@ public partial class OverviewView : UserControl
         ChartsAndAccounts.RowDefinitions = new RowDefinitions(stacked ? "Auto,Auto" : "*");
         Grid.SetRow(ListsColumn, stacked ? 1 : 0);
         Grid.SetColumn(ListsColumn, stacked ? 0 : 1);
+    }
+
+    private void LayoutNotices(double width)
+    {
+        var below = width < NoticesBelowWidth;
+        Grid.SetRow(NoticesPanel, below ? 1 : 0);
+        Grid.SetColumn(NoticesPanel, below ? 0 : 1);
+        NoticesPanel.Width = below ? double.NaN : 300;
+        NoticesPanel.Margin = below ? new Thickness(0, 12, 0, 0) : new Thickness(12, 0, 0, 0);
     }
 }

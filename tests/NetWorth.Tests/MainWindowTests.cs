@@ -49,7 +49,7 @@ public class MainWindowTests
 
         // A screen that is not built yet still shows its placeholder, now in Dutch.
         var main = (MainViewModel)window.DataContext!;
-        main.Selected = main.Screens.Single(item => item.Screen == Screen.FixedCosts);
+        main.Selected = main.Screens.Single(item => item.Screen == Screen.SharedAccount);
         Dispatcher.UIThread.RunJobs();
         Assert.Contains("Dit scherm komt in een latere versie.", TextsOf(window));
     }

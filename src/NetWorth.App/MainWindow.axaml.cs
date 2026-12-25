@@ -12,6 +12,7 @@ public partial class MainWindow : Window
     private FiltersViewModel? _filters;
     private OverviewViewModel? _overview;
     private SpendingViewModel? _spending;
+    private FixedCostsViewModel? _fixedCosts;
     private ImportViewModel? _import;
     private HouseholdViewModel? _household;
     private TransactionsViewModel? _transactions;
@@ -71,6 +72,8 @@ public partial class MainWindow : Window
         _filters = new FiltersViewModel(() => _session, () => main.Texts);
         _overview = new OverviewViewModel(() => _session, () => main.Texts, _filters);
         _spending = new SpendingViewModel(() => _session, () => main.Texts, _filters);
+        _fixedCosts = new FixedCostsViewModel(() => _session, () => main.Texts, _filters);
+        FixedCostsView.DataContext = _fixedCosts;
         _import = new ImportViewModel(() => _session, () => main.Texts);
         _household = new HouseholdViewModel(() => _session, () => main.Texts);
         _transactions = new TransactionsViewModel(() => _session, () => main.Texts, _filters);
@@ -93,6 +96,7 @@ public partial class MainWindow : Window
                 _filters.RefreshTexts();
                 _overview.RefreshTexts();
                 _spending.RefreshTexts();
+                _fixedCosts.RefreshTexts();
                 _import.RefreshTexts();
                 _household.RefreshTexts();
                 _transactions.RefreshTexts();
@@ -106,9 +110,11 @@ public partial class MainWindow : Window
     {
         var overview = screen == Screen.Overview;
         var spending = screen == Screen.Spending;
+        var fixedCosts = screen == Screen.FixedCosts;
         var transactions = screen == Screen.Transactions;
         var values = screen == Screen.Values;
-        PlaceholderView.IsVisible = screen is not Screen.Overview and not Screen.Spending and not Screen.Import and not Screen.Household and not Screen.Transactions and not Screen.Values;
+        PlaceholderView.IsVisible = screen == Screen.SharedAccount;
+        FixedCostsView.IsVisible = fixedCosts;
         ValuesView.IsVisible = values;
         OverviewView.IsVisible = overview;
         SpendingView.IsVisible = spending;
@@ -116,7 +122,7 @@ public partial class MainWindow : Window
         HouseholdView.IsVisible = screen == Screen.Household;
         TransactionsView.IsVisible = transactions;
         // The filter bar shows only on a screen that uses the filters.
-        var filtered = overview || spending || transactions || values;
+        var filtered = overview || spending || fixedCosts || transactions || values;
         FiltersView.IsVisible = filtered;
 
         // A filter pick refreshes only the visible screen; this method refreshes a screen when it
@@ -129,6 +135,11 @@ public partial class MainWindow : Window
         if (_spending is not null)
         {
             _spending.IsShown = spending;
+        }
+
+        if (_fixedCosts is not null)
+        {
+            _fixedCosts.IsShown = fixedCosts;
         }
 
         if (_transactions is not null)
@@ -154,6 +165,11 @@ public partial class MainWindow : Window
         if (spending)
         {
             _spending?.Refresh();
+        }
+
+        if (fixedCosts)
+        {
+            _fixedCosts?.Refresh();
         }
 
         if (transactions)
@@ -203,6 +219,7 @@ public partial class MainWindow : Window
         _filters?.Refresh();
         _overview?.Refresh();
         _spending?.Refresh();
+        _fixedCosts?.Refresh();
         _household?.Refresh();
         _import?.Clear();
         if (_values is not null)
