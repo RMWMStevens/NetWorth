@@ -581,8 +581,8 @@ public sealed class ImportViewModel : INotifyPropertyChanged
     }
 
     // The ready table: one row per file and account. The counts and the balance check read the
-    // stored data plus what the earlier files of the same pick add, so they equal what the import
-    // does over the whole pick.
+    // stored data, what the earlier files of the same pick add and the file's own earlier adds, so
+    // they equal what the import does over the whole pick.
     private void BuildReadyRows()
     {
         var rows = new List<ImportTableRow>();
@@ -641,9 +641,9 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         ChangedImportState();
     }
 
-    // What one account of one file gives, read against the stored data and the earlier files of the
-    // pick. The additions stay out of the account's state until the whole file is known to stop
-    // nowhere, because a stopped file saves nothing.
+    // What one account of one file gives, read against the stored data, the earlier files of the
+    // pick and this file's own earlier adds. The additions stay out of the account's state until
+    // the whole file is known to stop nowhere, because a stopped file saves nothing.
     private RowPart PartOf(VaultSession session, BankFile file, AccountPreview preview, AccountKey key, List<ImportRow> groupRows, Dictionary<object, AccountState> states)
     {
         var period = string.Create(CultureInfo.InvariantCulture,
