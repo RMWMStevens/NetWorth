@@ -56,16 +56,14 @@ public partial class ImportView : UserControl
     // A dropped file goes through the same checks as a picked one: both end in UseFiles.
     private void DropAreaDrop(object? sender, DragEventArgs e)
     {
-        var paths = e.DataTransfer.Items
-            .Select(item => item.TryGetRaw(DataFormat.File) as IStorageItem)
-            .Where(item => item is not null)
-            .Select(item => item!.Path)
-            .Where(uri => uri.IsFile)
-            .Select(uri => uri.LocalPath)
-            .ToList();
+        var paths = e.DataTransfer.TryGetFiles()?.Select(file => file.TryGetLocalPath()).OfType<string>().ToList() ?? [];
         if (paths.Count > 0)
         {
             Model.UseFiles(paths);
+        }
+        else
+        {
+            Model.DropWithoutFiles();
         }
 
         e.Handled = true;

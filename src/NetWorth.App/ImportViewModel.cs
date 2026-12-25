@@ -247,6 +247,14 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         }
     }
 
+    /// <summary>A drop that holds no local file says so, where a cancelled pick says nothing.</summary>
+    public void DropWithoutFiles()
+    {
+        _lastError = null;
+        _lastErrorFile = null;
+        Error = Texts.NoFilesDropped;
+    }
+
     /// <summary>Imports every readable file, each all or nothing, and shows the report.</summary>
     public void Import()
     {
