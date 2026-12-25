@@ -219,7 +219,7 @@
 
         <!-- Three lists under the charts; on a narrow window the code-behind stacks them. -->
         <Grid x:Name="ListsRow" ColumnDefinitions="*,*,*" RowDefinitions="Auto" ColumnSpacing="12" RowSpacing="12">
-          <!-- The accounts with their balances. A date more than 14 days behind the newest is amber. -->
+          <!-- The accounts with their balances. A euro account whose date is more than 14 days behind the newest euro account is amber. -->
           <Border x:Name="AccountsPanel" Classes="panel" Grid.Column="0" VerticalAlignment="Top">
             <StackPanel Spacing="8">
               <TextBlock Classes="title" Text="{Binding Texts.Accounts}" AutomationProperties.HeadingLevel="2" />

@@ -17,7 +17,7 @@ public sealed record SalaryForecast(ForecastStatus Status)
 {
     /// <summary>
     /// An account whose data stops more than this many days before the newest one is left out of the
-    /// forecast, and shows its date amber on the Overview with a line to look at.
+    /// forecast. Whether a date shows amber on the Overview follows that screen's own rule.
     /// </summary>
     public const int StaleDays = 14;
 
