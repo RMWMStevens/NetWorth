@@ -326,6 +326,73 @@ public sealed class SalaryForecastTests
         Assert.Equal(60_000, Forecast().ExpectedCents);
     }
 
+    private void Salaries(params (int Month, int Day, long Cents)[] paid)
+    {
+        foreach (var (month, day, cents) in paid)
+        {
+            // Months past December are in the next year.
+            Pay(Current, new DateOnly(2026, 1, day).AddMonths(month - 1), cents, "Werkgever Voorbeeld BV");
+        }
+    }
+
+    private DateOnly NextSalary(DateOnly upTo)
+    {
+        Account(Current, 100_000, upTo: upTo);
+        var forecast = Forecast(upTo);
+        Assert.Equal(ForecastStatus.Ready, forecast.Status);
+        return forecast.SalaryDate;
+    }
+
+    [Fact]
+    public void Of_MoneyOnTopEarlierInTheMonthOfTheHolidayPay_KeepsTheSalary()
+    {
+        Salaries((1, 24, 300_000), (2, 24, 300_000), (3, 24, 300_000), (4, 24, 300_000), (5, 5, 220_000), (5, 24, 480_000));
+
+        Assert.Equal(new DateOnly(2026, 6, 24), NextSalary(new DateOnly(2026, 6, 5)));
+    }
+
+    // December pay on the 18th, less than 24 days after that of November.
+    [Theory]
+    [InlineData(2026, 12, 30, 2027, 1, 28)]
+    [InlineData(2027, 1, 10, 2027, 1, 28)]
+    public void Of_AnEarlyDecemberSalary_KeepsTheSalaryAndItsDay(int year, int month, int day, int nextYear, int nextMonth, int nextDay)
+    {
+        Salaries((9, 28, 300_000), (10, 28, 300_000), (11, 27, 300_000), (12, 18, 300_000));
+
+        Assert.Equal(new DateOnly(nextYear, nextMonth, nextDay), NextSalary(new DateOnly(year, month, day)));
+    }
+
+    [Fact]
+    public void Of_ABonusDaysBeforeTheSalary_IsNotThatMonthsSalary()
+    {
+        Salaries((9, 24, 300_000), (10, 24, 300_000), (11, 24, 300_000), (12, 24, 300_000), (13, 19, 600_000));
+
+        Assert.Equal(new DateOnly(2027, 1, 24), NextSalary(new DateOnly(2027, 1, 22)));
+    }
+
+    // A 13th month on its own, after the salary.
+    [Theory]
+    [InlineData(288_000)]
+    [InlineData(450_000)]
+    public void Of_AThirteenthMonthOnItsOwn_DoesNotMoveTheSalaryDay(long extra)
+    {
+        Salaries((9, 24, 300_000), (10, 24, 300_000), (11, 24, 300_000), (12, 24, 300_000), (12, 28, extra));
+
+        Assert.Equal(new DateOnly(2027, 1, 24), NextSalary(new DateOnly(2027, 1, 10)));
+    }
+
+    // The older file ends on the day the salary is expected: it may be exported before the salary came.
+    [Fact]
+    public void Of_AnOlderFileThatEndsOnSalaryDay_TakesTheSalaryAsPaid()
+    {
+        Account(Current, 100_000, upTo: November(24));
+        Account(Savings, 900_000, upTo: November(30));
+        Monthly(Current, 24, 300_000, "Werkgever Voorbeeld BV");
+        Pay(Savings, November(30), 100, "Rente");
+
+        Assert.Equal(new DateOnly(2026, 12, 24), Forecast(November(30)).SalaryDate);
+    }
+
     [Fact]
     public void Of_ACostAFewDaysLate_IsStillToCome()
     {

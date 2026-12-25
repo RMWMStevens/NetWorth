@@ -5,7 +5,7 @@ namespace NetWorth.Lib;
 /// salary, over the accounts with a salary or a fixed cost.
 /// <list type="bullet">
 /// <item>A salary is money in that counts as income, comes every month or 4 weeks and is at least
-/// half as large as the largest such money in.</item>
+/// half as large as the largest such money in paid in the last two months.</item>
 /// <item>The next salary is the first one that is expected, of all the salaries.</item>
 /// <item>Still to come: the fixed costs and the regular transfers to accounts that do not count, up
 /// to the day before the salary. A transfer between two counted accounts changes only what a person
@@ -31,9 +31,6 @@ public sealed record SalaryForecast(ForecastStatus Status)
     private const int EndedDays = 62;
 
     private const int UsualDays = 91;
-
-    // Two payments of one monthly series are at least this far apart.
-    private const int ShortestMonthDays = 24;
 
     public DateOnly SalaryDate { get; init; }
 
@@ -74,7 +71,9 @@ public sealed record SalaryForecast(ForecastStatus Status)
         var byId = known.ToDictionary(payment => payment.Id);
         long AccountOf(FixedCost series) => byId[series.LatestPaymentId].AccountId;
 
-        var allIncome = RegularIncome(known, dataUpTo);
+        var allIncome = Find(RegularPay.Of(known), dataUpTo)
+            .Where(found => found.Interval is FixedCostInterval.Monthly or FixedCostInterval.FourWeekly)
+            .ToList();
         var allCosts = Find(known.Where(payment => payment.Kind == FlowKind.Spending && payment.AmountCents < 0), dataUpTo);
         // Only an account that would count is worth naming.
         var leftOut = allIncome.Concat(allCosts)
@@ -85,7 +84,7 @@ public sealed record SalaryForecast(ForecastStatus Status)
             .ToList();
 
         // Of all accounts, so a small benefit does not take the place of a salary on an account that
-        // is left out. A salary that has ended, on an account out of use, does not count.
+        // is left out. Only for two months: after that the salary has ended, on an account out of use.
         var largest = allIncome.Where(found => found.LastDate >= newest.AddDays(-EndedDays))
             .Select(found => found.AmountCents)
             .DefaultIfEmpty()
@@ -193,50 +192,12 @@ public sealed record SalaryForecast(ForecastStatus Status)
         };
     }
 
-    // The money in that comes every month or 4 weeks. Holiday pay or a 13th month in the same payment
-    // would end such a series, so a payment far above the usual pay of its payer counts as that pay.
-    // One paid on its own, next to the usual pay, is left out: it would move the salary day.
-    private static List<FixedCost> RegularIncome(IEnumerable<ForecastPayment> payments, IReadOnlyDictionary<long, DateOnly> dataUpTo)
-    {
-        var income = payments
-            .Where(payment => payment.Kind == FlowKind.Income && payment.AmountCents > 0)
-            .GroupBy(payment => (payment.AccountId, Payer: FixedCosts.PayeeOf(payment.Fields)))
-            .SelectMany(payer =>
-            {
-                var usual = UsualPay(payer);
-                bool IsHigh(ForecastPayment payment) => payment.AmountCents * 2 > usual * 3;
-                bool IsBesidePay(ForecastPayment high) => payer.Any(other => !IsHigh(other)
-                    && other.AmountCents * 3 >= usual * 2
-                    && Math.Abs(other.Date.DayNumber - high.Date.DayNumber) < ShortestMonthDays);
-                return payer
-                    .Where(payment => !IsHigh(payment) || !IsBesidePay(payment))
-                    .Select(payment => IsHigh(payment) ? payment with { AmountCents = usual } : payment);
-            });
-        return Find(income, dataUpTo)
-            .Where(found => found.Interval is FixedCostInterval.Monthly or FixedCostInterval.FourWeekly)
-            .ToList();
-    }
-
-    // The median of the largest payment per month, over the last 12 months the payer paid in, so
-    // small payments next to a salary, such as expenses paid back, do not count.
-    private static long UsualPay(IEnumerable<ForecastPayment> payments)
-    {
-        var largest = payments
-            .GroupBy(payment => (payment.Date.Year, payment.Date.Month))
-            .OrderByDescending(month => month.Key)
-            .Take(12)
-            .Select(month => month.Max(payment => payment.AmountCents))
-            .Order()
-            .ToList();
-        return largest[largest.Count / 2];
-    }
-
     private static DateOnly NextSalaryDate(FixedCost salary, ForecastAccount account, DateOnly newest)
     {
-        // A date the file of the account reaches, without the salary in it, is late. A date after an
-        // older file stops has more likely been paid since than not.
+        // A date the file of the account goes past, without the salary in it, is late. A date from
+        // the last day of an older file on has more likely been paid since than not.
         var due = salary.NextDateFrom(account.DataUpTo.AddDays(-SalaryLateDays));
-        return due <= account.DataUpTo || account.DataUpTo >= newest.AddDays(-LateDays)
+        return due < account.DataUpTo || account.DataUpTo >= newest.AddDays(-LateDays)
             ? due
             : salary.NextDateFrom(newest.AddDays(-LateDays));
     }
