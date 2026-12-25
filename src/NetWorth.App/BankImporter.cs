@@ -92,28 +92,28 @@ internal sealed class BankImporter
             foreach (var item in keyed)
             {
                 var existing = session.FindTransaction(account.Id, item.DedupKey);
-                if (existing is null)
+                var match = Match(existing?.ContentHash, item, account.Level);
+                if (match == RowMatch.New)
                 {
                     var added = ToTransaction(account.Id, item, account.Level);
                     session.AddTransaction(added);
                     ComputeCategoryLater(savedCategoryRows, account, added, item.Row);
                     accountReport.Imported++;
                 }
-                else if (existing.ContentHash == item.ContentHash)
+                else if (match == RowMatch.Known)
                 {
                     // The file holds the texts the stored row lacks, so its category can change now,
                     // for example after an IBAN was typed under Household.
-                    ComputeCategoryLater(savedCategoryRows, account, existing, item.Row);
+                    ComputeCategoryLater(savedCategoryRows, account, existing!, item.Row);
                     accountReport.AlreadyThere++;
                 }
-                else if (account.Level == AccountLevel.Everything
-                    && existing.ContentHash == ImportKey.ContentHashOf(item.Row, AccountLevel.AmountsAndCategories))
+                else if (match == RowMatch.FillIn)
                 {
                     // The row was saved at the stricter level Amounts and categories, and the wider
                     // level fills in what it saves again. The level that saves no payments leaves no
                     // stored row, so Amounts and categories is the only lower level this can come from.
                     var filled = ToTransaction(account.Id, item, account.Level);
-                    filled.Id = existing.Id;
+                    filled.Id = existing!.Id;
                     session.FillInDetails(filled);
                     accountReport.Imported++;
                 }
@@ -148,6 +148,41 @@ internal sealed class BankImporter
 
     private static NewAccountChoice Default => new(AccountOwner.Me, AccountLevel.Everything);
 
+    /// <summary>What the import does with one row, read against the stored content hash.</summary>
+    internal enum RowMatch
+    {
+        New,
+        Known,
+        FillIn,
+        Conflict,
+    }
+
+    /// <summary>
+    /// What the import does with one row: new, already there with the same content, filled in from
+    /// the stricter level, or a conflict that stops the file. The preview reads the same choice, so
+    /// the two cannot drift apart.
+    /// </summary>
+    internal static RowMatch Match(string? storedHash, KeyedRow item, AccountLevel level)
+    {
+        if (storedHash is null)
+        {
+            return RowMatch.New;
+        }
+
+        if (storedHash == item.ContentHash)
+        {
+            return RowMatch.Known;
+        }
+
+        if (level == AccountLevel.Everything
+            && storedHash == ImportKey.ContentHashOf(item.Row, AccountLevel.AmountsAndCategories))
+        {
+            return RowMatch.FillIn;
+        }
+
+        return RowMatch.Conflict;
+    }
+
     // The account that holds the file's rows, else the one of the picked person, else a new one.
     private static Account TradeRepublicAccount(VaultSession session, IReadOnlyList<ImportRow> rows, string currency, NewAccountChoice choice)
     {
@@ -179,7 +214,7 @@ internal sealed class BankImporter
         return account;
     }
 
-    private static BalanceRow BalanceRowOf(ImportRow row, long id) =>
+    internal static BalanceRow BalanceRowOf(ImportRow row, long id) =>
         new(row.BookingDate, row.AmountCents, row.BalanceAfterCents, BalanceRow.SequenceOf(row.Volgnr), id);
 
     // A row type that settles the category keeps it.
