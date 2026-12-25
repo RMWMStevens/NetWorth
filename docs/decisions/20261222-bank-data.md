@@ -44,3 +44,13 @@ Source: the first design of the app, and own transfers by IBAN and by hand. Only
 - Only say on the screen that it is not counted: least work, but net worth stays too low.
 
 **Why:** moving € 1,000 to such an account counts as neither income nor spending, but net worth would drop by € 1,000. **Undo:** easy, one kind of typed value; typed balances would go.
+
+## 5. Does moved money count in net worth?
+
+**Decision:** only the value you type: the app shows what was moved and says today's value is not known (the owner, 2026-12-25).
+
+**Alternatives**
+- **Only the value you type (chosen).**
+- Count what you put in, minus what came back: acts as if it is still worth the same, and counts double next to a typed value.
+
+**Why:** no promise that the amount comes back or that there is profit. **Undo:** easy.

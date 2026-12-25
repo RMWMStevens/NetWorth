@@ -7,8 +7,10 @@ namespace NetWorth.App;
 
 /// <summary>
 /// The Import screen: pick one or more bank CSV files, see what they hold per account, choose
-/// the owner and the level for accounts that are new, and import. The report says what each file
-/// gave and where the balance does not add up.
+/// the owner and the level for accounts that are new, and import. The app works out whose file it
+/// is from its content and says why; without proof nothing is filled in and Import waits until
+/// every new account has an owner. The report says what each file gave and where the balance does
+/// not add up.
 /// </summary>
 public sealed class ImportViewModel : INotifyPropertyChanged
 {
@@ -21,6 +23,8 @@ public sealed class ImportViewModel : INotifyPropertyChanged
     private string? _lastErrorFile;
     private string? _report;
     private List<FileImportReport>? _lastReports;
+    // Trade Republic previews that share a payment ask the owner once; the groups hold them.
+    private List<HashSet<AccountPreview>> _linked = [];
 
     public ImportViewModel(Func<VaultSession?> session, Func<Texts> texts)
     {
@@ -36,7 +40,25 @@ public sealed class ImportViewModel : INotifyPropertyChanged
 
     public IReadOnlyList<AccountPreview> Accounts { get; private set; } = [];
 
-    public bool CanImport => _paths.Count > 0;
+    /// <summary>Import runs only when every new account has an owner; never a silent Me.</summary>
+    public bool CanImport => _paths.Count > 0 && Accounts.All(preview => !preview.IsNew || preview.OwnerChosen);
+
+    /// <summary>Why Import waits, naming the file or account that still needs an owner.</summary>
+    public string? ImportHint
+    {
+        get
+        {
+            if (_paths.Count == 0 || CanImport)
+            {
+                return null;
+            }
+
+            var waiting = Accounts.First(preview => preview.IsNew && !preview.OwnerChosen);
+            return string.Format(Texts.ChooseOwnerFirst, waiting.PreviewName);
+        }
+    }
+
+    public bool HasImportHint => ImportHint is not null;
 
     public string? Error
     {
@@ -72,6 +94,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         _lastError = null;
         _lastErrorFile = null;
         _lastReports = null;
+        _linked = [];
         // A refused pick replaces the earlier one: clear it first, so a failure cannot leave the
         // earlier files active.
         _paths = [];
@@ -79,7 +102,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         Accounts = [];
         Changed(nameof(FileNames));
         Changed(nameof(Accounts));
-        Changed(nameof(CanImport));
+        ChangedImportState();
         var session = _session();
         if (session is null || paths.Count == 0)
         {
@@ -88,8 +111,8 @@ public sealed class ImportViewModel : INotifyPropertyChanged
 
         try
         {
-            var previews = new Dictionary<(AccountKey Account, string? TradeRepublicPath), AccountPreview>();
-            var names = new List<string>();
+            // Read every file first, so a proof can see the whole pick.
+            var files = new List<(string Path, BankFile File)>();
             foreach (var path in paths)
             {
                 BankFile file;
@@ -106,15 +129,30 @@ public sealed class ImportViewModel : INotifyPropertyChanged
                     return;
                 }
 
+                files.Add((path, file));
+            }
+
+            var ownerByIban = ImportOwners.OwnerByIbanKey(session);
+            var knownNames = ImportOwners.OwnersByNameKey(session);
+            var previews = new Dictionary<(AccountKey Account, string? TradeRepublicPath), AccountPreview>();
+            var names = new List<string>();
+            var rowsByPath = new Dictionary<string, List<ImportRow>>();
+            foreach (var (path, file) in files)
+            {
                 names.Add(Path.GetFileName(path));
                 var tradeRepublicPath = file.Bank == Bank.TradeRepublic ? path : null;
+                if (tradeRepublicPath is not null)
+                {
+                    rowsByPath[path] = file.Rows.ToList();
+                }
+
                 foreach (var group in file.Rows.GroupBy(row => new AccountKey(row.Iban, row.Currency)))
                 {
                     if (!previews.TryGetValue((group.Key, tradeRepublicPath), out var preview))
                     {
                         preview = tradeRepublicPath is null
-                            ? new AccountPreview(group.Key, () => Texts) { IsNew = session.FindAccount(group.Key.Iban, group.Key.Currency) is null }
-                            : TradeRepublicPreview(session, group.Key, tradeRepublicPath, group.ToList());
+                            ? RabobankPreview(session, group.Key, files, knownNames)
+                            : TradeRepublicPreview(session, group.Key, tradeRepublicPath, group.ToList(), ownerByIban, knownNames);
                         previews.Add((group.Key, tradeRepublicPath), preview);
                     }
 
@@ -125,21 +163,23 @@ public sealed class ImportViewModel : INotifyPropertyChanged
             _paths = paths;
             FileNames = names;
             Accounts = previews.Values.ToList();
+            LinkSharedPayments(rowsByPath);
             foreach (var preview in Accounts)
             {
                 preview.PropertyChanged += (_, changed) =>
                 {
                     if (changed.PropertyName == nameof(AccountPreview.OwnerIndex))
                     {
-                        AskEachLevelOnce();
+                        OnOwnerChosen(preview);
                     }
                 };
+                UpdateNote(preview);
             }
 
             AskEachLevelOnce();
             Changed(nameof(FileNames));
             Changed(nameof(Accounts));
-            Changed(nameof(CanImport));
+            ChangedImportState();
         }
         catch (Exception error)
         {
@@ -156,7 +196,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         _lastError = null;
         _lastErrorFile = null;
         var session = _session();
-        if (session is null || _paths.Count == 0)
+        if (session is null || !CanImport)
         {
             return;
         }
@@ -183,9 +223,10 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         _paths = [];
         FileNames = [];
         Accounts = [];
+        _linked = [];
         Changed(nameof(FileNames));
         Changed(nameof(Accounts));
-        Changed(nameof(CanImport));
+        ChangedImportState();
     }
 
     /// <summary>Clears the picked files, the preview and the last report.</summary>
@@ -199,9 +240,10 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         _paths = [];
         FileNames = [];
         Accounts = [];
+        _linked = [];
         Changed(nameof(FileNames));
         Changed(nameof(Accounts));
-        Changed(nameof(CanImport));
+        ChangedImportState();
     }
 
     /// <summary>Re-builds every text after a language switch.</summary>
@@ -211,8 +253,10 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         foreach (var preview in Accounts)
         {
             preview.RefreshTexts();
+            UpdateNote(preview);
         }
 
+        ChangedImportState();
         if (_lastReports is not null)
         {
             Report = ReportText(_lastReports);
@@ -229,20 +273,100 @@ public sealed class ImportViewModel : INotifyPropertyChanged
     // Files without shared rows go to one account per owner, so its level is the one its first file
     // asked. That file may fail, and then a later one makes the account.
     private NewAccountChoice TradeRepublicChoiceOf(AccountPreview preview) =>
-        ChoiceOf(Accounts.FirstOrDefault(other => other.TradeRepublicPath is not null && other.IsNew && other.Owner == preview.Owner) ?? preview);
+        ChoiceOf(Accounts.FirstOrDefault(other => other.TradeRepublicPath is not null && other.IsNew && other.OwnerChosen && other.Owner == preview.Owner) ?? preview);
 
     private void AskEachLevelOnce()
     {
         var asked = new HashSet<AccountOwner>();
         foreach (var preview in Accounts.Where(preview => preview.IsNew && preview.TradeRepublicPath is not null))
         {
-            preview.LevelAskedAbove = !asked.Add(preview.Owner);
+            preview.LevelAskedAbove = preview.OwnerChosen && !asked.Add(preview.Owner);
         }
     }
 
-    // A file that holds rows of an account asks nothing. Otherwise the owner is asked, starting at
-    // the person who has a Trade Republic account already.
-    private AccountPreview TradeRepublicPreview(VaultSession session, AccountKey key, string path, IReadOnlyList<ImportRow> rows)
+    // An owner pick can fill the linked files of the same payment, asks the level once, and moves
+    // the Import button and its reason.
+    private void OnOwnerChosen(AccountPreview preview)
+    {
+        foreach (var group in _linked.Where(group => group.Contains(preview)))
+        {
+            foreach (var other in group)
+            {
+                if (!ReferenceEquals(other, preview) && other.OwnerIndex != preview.OwnerIndex)
+                {
+                    other.OwnerIndex = preview.OwnerIndex;
+                }
+            }
+
+            foreach (var other in group)
+            {
+                UpdateNote(other);
+            }
+        }
+
+        UpdateNote(preview);
+        AskEachLevelOnce();
+        ChangedImportState();
+    }
+
+    // Two Trade Republic files that share a payment are one person's account: the owner is asked
+    // once, and a proof in one file fills the others.
+    private void LinkSharedPayments(Dictionary<string, List<ImportRow>> rowsByPath)
+    {
+        var tradeRepublic = Accounts.Where(preview => preview.TradeRepublicPath is not null && preview.IsNew).ToList();
+        var keysByPreview = tradeRepublic.ToDictionary(
+            preview => preview,
+            preview => rowsByPath[preview.TradeRepublicPath!].Select(row => row.TransactionId).OfType<string>().ToHashSet());
+        var seen = new HashSet<AccountPreview>();
+        foreach (var preview in tradeRepublic)
+        {
+            if (!seen.Add(preview))
+            {
+                continue;
+            }
+
+            var group = new HashSet<AccountPreview> { preview };
+            var grew = true;
+            while (grew)
+            {
+                grew = false;
+                foreach (var other in tradeRepublic.Where(other => !group.Contains(other)))
+                {
+                    if (group.Any(member => keysByPreview[member].Intersect(keysByPreview[other]).Any()))
+                    {
+                        group.Add(other);
+                        seen.Add(other);
+                        grew = true;
+                    }
+                }
+            }
+
+            if (group.Count < 2)
+            {
+                continue;
+            }
+
+            _linked.Add(group);
+            var proven = group.Select(member => member.Proof).FirstOrDefault(proof => proof?.Owner is not null);
+            if (proven?.Owner is { } owner)
+            {
+                foreach (var member in group)
+                {
+                    member.ChooseOwner(owner);
+                }
+            }
+        }
+    }
+
+    // A file that holds rows of an account asks nothing. Otherwise the owner is asked, filled in
+    // with the reason when the file's content proves one.
+    private AccountPreview TradeRepublicPreview(
+        VaultSession session,
+        AccountKey key,
+        string path,
+        IReadOnlyList<ImportRow> rows,
+        Dictionary<string, AccountOwner> ownerByIban,
+        Dictionary<string, HashSet<AccountOwner>> knownNames)
     {
         var held = BankImporter.HolderOf(session, rows, key.Currency) is not null;
         var owners = session.ListAccounts()
@@ -254,13 +378,85 @@ public sealed class ImportViewModel : INotifyPropertyChanged
             IsNew = !held,
             TradeRepublicPath = path,
             OwnersWithAccount = owners.ToHashSet(),
+            HeldByAccount = held,
         };
-        if (owners.Count > 0)
+        if (!held)
         {
-            preview.OwnerIndex = (int)owners[0];
+            preview.Proof = OwnerProofs.OfRows(rows, ownerByIban, knownNames);
+            if (preview.Proof.Owner is { } owner)
+            {
+                preview.ChooseOwner(owner);
+            }
         }
 
         return preview;
+    }
+
+    // A new Rabobank account is proven by the names on payments to its IBAN, stored already or in
+    // another file of the same pick.
+    private AccountPreview RabobankPreview(
+        VaultSession session,
+        AccountKey key,
+        List<(string Path, BankFile File)> files,
+        Dictionary<string, HashSet<AccountOwner>> knownNames)
+    {
+        var preview = new AccountPreview(key, () => Texts) { IsNew = session.FindAccount(key.Iban, key.Currency) is null };
+        if (preview.IsNew)
+        {
+            var ibanKey = Ibans.KeyOf(key.Iban);
+            var stored = session.ListAccounts()
+                .SelectMany(account => session.ListTransactions(account.Id))
+                .Where(transaction => transaction.CounterpartyIban is { } iban && Ibans.KeyOf(iban) == ibanKey)
+                .Select(transaction => transaction.CounterpartyName);
+            var inPick = files.SelectMany(file => file.File.Rows)
+                .Where(row => row.CounterpartyIban is { } iban && Ibans.KeyOf(iban) == ibanKey)
+                .Select(row => row.CounterpartyName);
+            preview.Proof = OwnerProofs.OfPaymentsTo(stored.Concat(inPick), knownNames);
+            if (preview.Proof.Owner is { } owner)
+            {
+                preview.ChooseOwner(owner);
+            }
+        }
+
+        return preview;
+    }
+
+    // The reason on the screen: why the owner is filled in, what the app found, or that the file
+    // joins the chosen person's Trade Republic account.
+    private void UpdateNote(AccountPreview preview)
+    {
+        if (!preview.IsNew)
+        {
+            preview.Note = null;
+            return;
+        }
+
+        if (preview.TradeRepublicPath is not null && preview.OwnerChosen && !preview.HeldByAccount
+            && preview.OwnersWithAccount.Contains(preview.Owner))
+        {
+            preview.Note = string.Format(Texts.OwnerAddedToAccount, preview.Owner.NameIn(Texts));
+            return;
+        }
+
+        var proof = preview.Proof;
+        preview.Note = proof is null
+            ? null
+            : proof.Owner is { } proven
+                ? preview.OwnerChosen && preview.Owner == proven
+                    ? proof.Iban is not null
+                        ? string.Format(Texts.OwnerProvenByIban, proof.Iban, proven.NameIn(Texts))
+                        : string.Format(Texts.OwnerProvenByName, proof.Name, proven.NameIn(Texts))
+                    : null
+                : proof.Name is not null
+                    ? string.Format(Texts.OwnerUnknownNameFound, proof.Name)
+                    : null;
+    }
+
+    private void ChangedImportState()
+    {
+        Changed(nameof(CanImport));
+        Changed(nameof(ImportHint));
+        Changed(nameof(HasImportHint));
     }
 
     // The error in the current language, with the file name in front when a file caused it.
@@ -286,9 +482,10 @@ public sealed class ImportViewModel : INotifyPropertyChanged
             lines.Add(report.FileName);
             foreach (var account in report.Accounts)
             {
+                var named = string.Create(CultureInfo.InvariantCulture, $"{account.Account.Iban} ({account.Owner.NameIn(Texts)})");
                 lines.Add(account.NoPaymentsSaved
-                    ? string.Create(CultureInfo.InvariantCulture, $"{account.Account.Iban}: {Texts.NoPaymentsSaved}")
-                    : string.Create(CultureInfo.InvariantCulture, $"{account.Account.Iban}: {string.Format(Texts.ImportedReport, account.Imported, account.AlreadyThere)}"));
+                    ? string.Create(CultureInfo.InvariantCulture, $"{named}: {Texts.NoPaymentsSaved}")
+                    : string.Create(CultureInfo.InvariantCulture, $"{named}: {string.Format(Texts.ImportedReport, account.Imported, account.AlreadyThere)}"));
                 foreach (var gap in account.BalanceGaps)
                 {
                     lines.Add(string.Format(Texts.BalanceGap, DateText(gap)));

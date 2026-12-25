@@ -6,10 +6,32 @@ namespace NetWorth.Tests;
 /// </summary>
 internal static class TradeRepublicFile
 {
-    public const string Columns = "datetime,date,category,type,amount,fee,tax,currency,transaction_id,name";
+    public const string Columns = "datetime,date,category,type,amount,fee,tax,currency,transaction_id,name,counterparty_iban,counterparty_name,description";
 
-    public static string Row(int id, DateOnly date, string type, string amount, string category = "CASH", string name = "") =>
-        Line($"{date:yyyy-MM-dd}T12:00:00Z", $"{date:yyyy-MM-dd}", category, type, amount, "", "", "EUR", $"made-up-{id}", name);
+    public static string Row(
+        int id,
+        DateOnly date,
+        string type,
+        string amount,
+        string category = "CASH",
+        string name = "",
+        string counterpartyIban = "",
+        string counterpartyName = "",
+        string description = "") =>
+        Line(
+            $"{date:yyyy-MM-dd}T12:00:00Z",
+            $"{date:yyyy-MM-dd}",
+            category,
+            type,
+            amount,
+            "",
+            "",
+            "EUR",
+            $"made-up-{id}",
+            name,
+            counterpartyIban,
+            counterpartyName,
+            description);
 
     public static string Write(TempFolder temp, string name, params string[] rows)
     {

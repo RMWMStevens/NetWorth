@@ -1,9 +1,14 @@
+using NetWorth.Lib;
+
 namespace NetWorth.App;
 
 /// <summary>What one account gave in one file.</summary>
 public sealed class AccountImportReport
 {
     public required AccountKey Account { get; init; }
+
+    /// <summary>Whose the account is, so the report can name the owner.</summary>
+    public required AccountOwner Owner { get; init; }
 
     public int Imported { get; set; }
 
