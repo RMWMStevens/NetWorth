@@ -11,7 +11,7 @@
        the overflowing button draws and reacts in full. -->
   <StackPanel x:Name="RootPanel" Spacing="8">
     <Grid x:Name="HeaderRow" ColumnDefinitions="Auto,Auto,*">
-      <ContentPresenter x:Name="HeaderPresenter" />
+      <ContentPresenter x:Name="HeaderPresenter" VerticalAlignment="Center" />
       <Border x:Name="ButtonSlot" Grid.Column="1" Width="44" ClipToBounds="False" VerticalAlignment="Center">
         <local:MoreInfoButton x:Name="InfoButton"
                               Width="44" Height="44" MinHeight="0" Padding="0"

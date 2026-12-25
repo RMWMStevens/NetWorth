@@ -220,6 +220,29 @@ public sealed class MoreInfoTests
     }
 
     [AvaloniaFact]
+    public void MoreInfo_OnALine_TheTextAndTheButtonAreLevel()
+    {
+        var info = Info("Save deletes the details", "More text", MorePlacement.Line);
+        var window = Show(new StackPanel { Children = { info } });
+        try
+        {
+            var header = Part<ContentPresenter>(info, "HeaderPresenter");
+            var button = ButtonOf(info);
+            // The presenter hugs the text and centers it in the row, so the text stands level with
+            // the icon; stretched, the text would sit at the top of the 44 px row.
+            Assert.True(header.Bounds.Height < button.Bounds.Height, $"the header presenter is {header.Bounds.Height} high in a {button.Bounds.Height} px row");
+            var headerCenter = header.TranslatePoint(new Point(0, header.Bounds.Height / 2), window)!.Value.Y;
+            var buttonCenter = button.TranslatePoint(new Point(0, button.Bounds.Height / 2), window)!.Value.Y;
+            Assert.Equal(buttonCenter, headerCenter, 0);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
     public void MoreInfoButton_TabReachesItWithFocus_SpaceAndEnterWorkIt()
     {
         var before = new Button { Content = "Before" };
