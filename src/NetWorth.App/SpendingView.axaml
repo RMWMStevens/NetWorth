@@ -17,7 +17,7 @@
                    Foreground="{StaticResource Muted}" />
 
         <Grid x:Name="Layout" ColumnDefinitions="7*,5*" ColumnSpacing="12" RowSpacing="12">
-          <!-- The categories of the last full month; the box under the rows picks the one the detail panel shows. -->
+          <!-- The categories of the last full month. -->
           <Border x:Name="CategoriesPanel" Grid.Column="0" Classes="panel">
             <StackPanel Spacing="8">
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
