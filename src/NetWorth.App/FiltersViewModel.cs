@@ -166,7 +166,7 @@ public sealed class FiltersViewModel : INotifyPropertyChanged
         }
         catch (Exception error)
         {
-            // A damaged data page must not stop the app: the bar shows the error and the Data menu
+            // A damaged data page must not stop the app: the bar shows the error and Restore on Household
             // with Restore stays reachable.
             Error = ErrorText.For(Texts, error);
             _accountIds = [];

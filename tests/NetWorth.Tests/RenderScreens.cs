@@ -1,0 +1,173 @@
+using System.Globalization;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using NetWorth.App;
+using NetWorth.DAL;
+using NetWorth.Lib;
+
+namespace NetWorth.Tests;
+
+/// <summary>
+/// Draws every screen of the real window, with made-up data, to PNG files in the folder RENDER_TO.
+/// Skipped when that is not set: it is for comparing the screens with their mockups.
+/// </summary>
+public sealed class RenderScreens
+{
+    private static readonly (string Payee, long Cents, int Day, Category? Category)[] Joint =
+    [
+        ("Hypotheek Voorbeeld", -146500, 1, Category.Housing),
+        ("Energie Voorbeeld", -16800, 3, Category.Energy),
+        ("Autoverzekering Voorbeeld", -6120, 2, Category.Insurance),
+        ("Glasvezel Voorbeeld", -4750, 8, Category.Phone),
+        ("Supermarkt Voorbeeld", -21340, 6, Category.Groceries),
+        ("Versmarkt Voorbeeld", -18260, 14, Category.Groceries),
+        ("Supermarkt Voorbeeld", -19730, 21, Category.Groceries),
+        ("Benzine Voorbeeld", -7410, 11, Category.Transport),
+    ];
+
+    private static readonly (string Payee, long Cents, int Day, Category? Category)[] Own =
+    [
+        ("Werkgever Voorbeeld", 324000, 24, Category.Income),
+        ("Zorgverzekering Voorbeeld", -16000, 2, Category.Insurance),
+        ("Mobiel Voorbeeld", -1750, 12, Category.Phone),
+        ("Sportschool Voorbeeld", -3250, 15, Category.Leisure),
+        ("Pizzeria Voorbeeld", -5453, 7, Category.Leisure),
+        ("Warenhuis Voorbeeld", -6100, 18, Category.Personal),
+        ("Pizzeria Nieuw", -2350, 19, null),
+    ];
+
+    [AvaloniaFact]
+    public void Render()
+    {
+        var folder = Environment.GetEnvironmentVariable("RENDER_TO");
+        Assert.SkipWhen(folder is null, "RENDER_TO is not set");
+
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        var session = MemoryDatabase.Open();
+        Fill(session, temp, DateOnly.FromDateTime(DateTime.Now));
+
+        var window = new MainWindow(session, vault, Language.English, _ => { });
+        window.Show();
+        var main = (MainViewModel)window.DataContext!;
+        foreach (var (width, height) in new[] { (1920, 1080), (1360, 850) })
+        {
+            window.Width = width;
+            window.Height = height;
+            foreach (var screen in Enum.GetValues<Screen>())
+            {
+                main.Selected = main.Screens.Single(item => item.Screen == screen);
+                Save(window, Path.Combine(folder!, $"{screen}-{width}.png"));
+            }
+
+            var import = (ImportViewModel)window.FindControl<ImportView>("ImportView")!.DataContext!;
+            main.Selected = main.Screens.Single(item => item.Screen == Screen.Import);
+            var mixed = temp.PathTo("rabobank-two-accounts.csv");
+            var trade = temp.PathTo("trade-republic.csv");
+            File.Copy(TestFiles.PathOf("rabobank-two-accounts.csv"), mixed, true);
+            File.Copy(TestFiles.PathOf("trade-republic.csv"), trade, true);
+            import.UseFiles([temp.PathTo("joint.csv"), mixed, trade]);
+            Save(window, Path.Combine(folder!, $"Import-picked-{width}.png"));
+            if (width == 1920)
+            {
+                import.Import();
+                Save(window, Path.Combine(folder!, $"Import-done-{width}.png"));
+            }
+        }
+
+        window.Close();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static void Save(MainWindow window, string path)
+    {
+        for (var turn = 0; turn < 3; turn++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        }
+
+        using var frame = window.CaptureRenderedFrame()!;
+        frame.Save(path, PngBitmapEncoderOptions.Default);
+    }
+
+    private static void Fill(VaultSession session, TempFolder temp, DateOnly today)
+    {
+        ImportAccount(session, temp, "joint.csv", FakeData.Account(11), AccountOwner.Both, 400000, Joint, 330000, today, 60);
+        ImportAccount(session, temp, "me.csv", FakeData.Account(12), AccountOwner.Me, 900000, Own, -120000, today, 60);
+        ImportAccount(session, temp, "partner.csv", FakeData.Account(13), AccountOwner.Partner, 700000, Own, -110000, today, 30);
+        session.SetMetaValue(SettingKeys.MyName, "Alex");
+        session.SetMetaValue(SettingKeys.PartnerName, "Sam");
+        session.SetMetaValue(SettingKeys.LastBackup, today.AddDays(-19).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        session.SetHandValue(new HandValue(HandValueKind.House, AccountOwner.Both, today.AddMonths(-20), 41200000));
+        session.SetHandValue(new HandValue(HandValueKind.Mortgage, AccountOwner.Both, today.AddMonths(-20), 27300500));
+        session.SetHandValue(new HandValue(HandValueKind.Investments, AccountOwner.Me, today.AddMonths(-14), 986200));
+        session.SetHandValue(new HandValue(HandValueKind.Pension, AccountOwner.Me, today.AddMonths(-3), 1430000));
+        session.AddOwnIban(new OwnIban(FakeData.Account(21), "Savings elsewhere", AccountOwner.Me));
+    }
+
+    // One CSV per account, so the balances add up as in a real export; then categories by hand.
+    private static void ImportAccount(VaultSession session, TempFolder temp, string file, string iban, AccountOwner owner, long start, (string Payee, long Cents, int Day, Category? Category)[] costs, long transfer, DateOnly today, int months)
+    {
+        // The column names of the made-up Rabobank export the import tests use.
+        var header = File.ReadLines(TestFiles.PathOf("rabobank.csv")).First();
+        var columns = header.Trim('"').Split("\",\"");
+        var lines = new List<string> { header };
+        var balance = start;
+        var number = 0;
+        void Row(DateOnly date, long cents, string payee, string other)
+        {
+            balance += cents;
+            number++;
+            var fields = new string[columns.Length];
+            Array.Fill(fields, "");
+            void Set(string column, string value) => fields[Array.IndexOf(columns, column)] = value;
+            Set("IBAN/BBAN", iban);
+            Set("Munt", "EUR");
+            Set("Volgnr", $"{number}");
+            Set("Datum", date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            Set("Bedrag", Amount(cents));
+            Set("Saldo na trn", Amount(balance));
+            Set("Tegenrekening IBAN/BBAN", other);
+            Set("Naam tegenpartij", payee);
+            Set("Omschrijving-1", "Voorbeeld " + payee);
+            lines.Add(string.Join(',', fields.Select(field => $"\"{field}\"")));
+        }
+
+        var first = new DateOnly(today.Year, today.Month, 1).AddMonths(1 - months);
+        for (var month = 0; month < months; month++)
+        {
+            var from = first.AddMonths(month);
+            var payments = costs.Select(cost => (Date: from.AddDays(cost.Day - 1 + (IsFixed(cost.Cents, cost.Day) ? 0 : ((month * 5) + cost.Day) % 7)), Cents: Vary(cost.Cents, month, cost.Day), cost.Payee, Other: ""))
+                .Append((Date: from.AddDays(24), Cents: transfer, Payee: "Eigen rekening Voorbeeld", Other: owner == AccountOwner.Both ? FakeData.Account(12) : FakeData.Account(11)));
+            foreach (var payment in payments.Where(payment => payment.Date <= today).OrderBy(payment => payment.Date))
+            {
+                Row(payment.Date, payment.Cents, payment.Payee, payment.Other);
+            }
+        }
+
+        var path = temp.PathTo(file);
+        File.WriteAllLines(path, lines);
+        new BankImporter().ImportFile(session, path, new Dictionary<AccountKey, NewAccountChoice> { [new AccountKey(iban, "EUR")] = new(owner, AccountLevel.Everything) });
+        var account = session.FindAccount(iban, "EUR")!;
+        foreach (var transaction in session.ListTransactions(account.Id))
+        {
+            if (costs.FirstOrDefault(cost => cost.Payee == transaction.CounterpartyName).Category is { } category)
+            {
+                session.SetManualCategory(transaction.Id, category);
+            }
+        }
+    }
+
+    // Shop payments differ per month, fixed ones do not.
+    private static long Vary(long cents, int month, int day) =>
+        IsFixed(cents, day) ? cents : cents * (60 + (((month * 37) + (day * 13)) % 83)) / 100;
+
+    private static bool IsFixed(long cents, int day) => cents is > 0 or < -100000 || day is 1 or 2 or 3 or 8 or 12 or 15;
+
+    private static string Amount(long cents) =>
+        (cents < 0 ? "-" : "+") + $"{Math.Abs(cents) / 100},{Math.Abs(cents) % 100:D2}";
+}

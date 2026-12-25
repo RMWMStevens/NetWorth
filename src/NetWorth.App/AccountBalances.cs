@@ -6,6 +6,15 @@ namespace NetWorth.App;
 /// <summary>The month balances of an account, the same for every screen that shows a balance.</summary>
 internal static class AccountBalances
 {
+    /// <summary>The first and last date an account has data for, from its payments and its saved monthly balances.</summary>
+    public static (DateOnly? From, DateOnly? UpTo) DatesOf(VaultSession session, Account account)
+    {
+        var dates = session.ListBalanceRows(account).Select(row => (DateOnly?)row.Date)
+            .Concat(session.ListMonthlyBalances(account.Id).Select(balance => (DateOnly?)balance.BalanceDate))
+            .ToList();
+        return (dates.Min(), dates.Max());
+    }
+
     /// <summary>
     /// From both sources: the payments of the account and its saved monthly balances. Per month the
     /// row with the later date wins, so a re-import at a wider level cannot move a balance back.

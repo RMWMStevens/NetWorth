@@ -10,96 +10,87 @@
         Background="{StaticResource Bg}"
         Foreground="{StaticResource Ink}">
 
-  <DockPanel>
-    <Menu DockPanel.Dock="Top">
-      <MenuItem Header="{Binding Texts.DataMenu}">
-        <MenuItem x:Name="MakeBackupItem" Header="{Binding Texts.MakeBackup}" Click="MakeBackupClick" />
-        <MenuItem x:Name="RestoreBackupItem" Header="{Binding Texts.RestoreBackup}" Click="RestoreBackupClick" />
-      </MenuItem>
-    </Menu>
+  <Grid ColumnDefinitions="184,*">
+    <Border Background="{StaticResource Surface}"
+            BorderBrush="{StaticResource Line}"
+            BorderThickness="0,0,1,0"
+            Padding="8,12">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Margin="12,4,12,12" FontSize="18" FontWeight="Bold" Text="NetWorth" />
+        <ListBox x:Name="Navigation"
+                 Background="Transparent"
+                 ItemsSource="{Binding Screens}"
+                 SelectedItem="{Binding Selected}"
+                 AutomationProperties.Name="{Binding Texts.Screens}">
+          <ListBox.Styles>
+            <Style Selector="ListBoxItem" x:DataType="local:NavigationItem">
+              <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}" />
+            </Style>
+          </ListBox.Styles>
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="local:NavigationItem">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Right"
+                           Classes="count"
+                           Text="{Binding Badge}"
+                           IsVisible="{Binding HasBadge}"
+                           Margin="6,0,0,0"
+                           VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+              </DockPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+    </Border>
 
-    <Grid ColumnDefinitions="200,*">
-      <Border Background="{StaticResource Surface}"
+    <DockPanel Grid.Column="1">
+      <!-- One bar for every screen: the filters, then what works everywhere. It keeps its height
+           where the filters are away. -->
+      <Border x:Name="TopBar"
+              DockPanel.Dock="Top"
+              MinHeight="87"
+              Background="{StaticResource Surface}"
               BorderBrush="{StaticResource Line}"
-              BorderThickness="0,0,1,0"
-              Padding="8,12">
+              BorderThickness="0,0,0,1"
+              Padding="12,8">
         <DockPanel>
-          <TextBlock DockPanel.Dock="Top" Margin="12,4,12,12" FontSize="18" FontWeight="Bold" Text="NetWorth" />
-          <ListBox x:Name="Navigation"
-                   Background="Transparent"
-                   ItemsSource="{Binding Screens}"
-                   SelectedItem="{Binding Selected}"
-                   AutomationProperties.Name="{Binding Texts.Screens}">
-            <ListBox.Styles>
-              <Style Selector="ListBoxItem" x:DataType="local:NavigationItem">
-                <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}" />
-              </Style>
-            </ListBox.Styles>
-            <ListBox.ItemTemplate>
-              <DataTemplate x:DataType="local:NavigationItem">
-                <DockPanel>
-                  <TextBlock DockPanel.Dock="Right"
-                             Classes="count"
-                             Text="{Binding Badge}"
-                             IsVisible="{Binding HasBadge}"
-                             Margin="6,0,0,0"
-                             VerticalAlignment="Center" />
-                  <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                </DockPanel>
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom">
+            <Button x:Name="HideAmountsButton"
+                    Content="{Binding HideAmountsText}"
+                    Click="HideAmountsClick"
+                    VerticalAlignment="Bottom" />
+            <StackPanel Spacing="4">
+              <Label Foreground="{StaticResource Muted}"
+                     Content="{Binding Texts.Language}"
+                     Target="LanguageBox" />
+              <ComboBox x:Name="LanguageBox"
+                        MinHeight="44" MinWidth="144"
+                        ItemsSource="{Binding LanguageNames}"
+                        SelectedIndex="{Binding LanguageIndex}"
+                        AutomationProperties.Name="{Binding Texts.Language}" />
+            </StackPanel>
+          </StackPanel>
+          <local:FiltersView x:Name="FiltersView" VerticalAlignment="Bottom" IsVisible="False" />
         </DockPanel>
       </Border>
 
-      <DockPanel Grid.Column="1">
-        <Border DockPanel.Dock="Top"
-                Background="{StaticResource Surface}"
-                BorderBrush="{StaticResource Line}"
-                BorderThickness="0,0,0,1"
-                Padding="12,8">
-          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-            <Label VerticalAlignment="Center"
-                   Foreground="{StaticResource Muted}"
-                   Content="{Binding Texts.Language}"
-                   Target="LanguageBox" />
-            <ComboBox x:Name="LanguageBox"
-                      MinHeight="44" MinWidth="144"
-                      ItemsSource="{Binding LanguageNames}"
-                      SelectedIndex="{Binding LanguageIndex}"
-                      AutomationProperties.Name="{Binding Texts.Language}" />
-          </StackPanel>
-        </Border>
-
-        <!-- The page fills the window. The code-behind makes it taller, so it scrolls as a whole,
-             when the open screen needs more height than the filters and the heading leave. -->
-        <ScrollViewer x:Name="PageScroll" HorizontalScrollBarVisibility="Disabled">
-          <DockPanel x:Name="Page">
-            <local:FiltersView x:Name="FiltersView"
-                               DockPanel.Dock="Top"
-                               Margin="16,8,16,0"
-                               IsVisible="False" />
-
-            <TextBlock x:Name="Heading"
-                       DockPanel.Dock="Top"
-                       Margin="16,12,16,0"
-                       FontSize="16" FontWeight="SemiBold"
-                       AutomationProperties.HeadingLevel="1"
-                       Text="{Binding Selected.Title}" />
-
-            <Panel x:Name="ScreenHost" Margin="16,8,16,16">
-              <local:SharedAccountView x:Name="SharedAccountView" IsVisible="False" />
-              <local:OverviewView x:Name="OverviewView" IsVisible="False" />
-              <local:SpendingView x:Name="SpendingView" IsVisible="False" />
-              <local:FixedCostsView x:Name="FixedCostsView" IsVisible="False" />
-              <local:ImportView x:Name="ImportView" IsVisible="False" />
-              <local:HouseholdView x:Name="HouseholdView" IsVisible="False" />
-              <local:TransactionsView x:Name="TransactionsView" IsVisible="False" />
-              <local:ValuesView x:Name="ValuesView" IsVisible="False" />
-            </Panel>
-          </DockPanel>
-        </ScrollViewer>
-      </DockPanel>
-    </Grid>
-  </DockPanel>
+      <!-- The page fills the window. The code-behind makes it taller, so it scrolls as a whole,
+           when the open screen needs more height than the bar leaves. -->
+      <ScrollViewer x:Name="PageScroll" HorizontalScrollBarVisibility="Disabled">
+        <Panel x:Name="Page">
+          <Panel x:Name="ScreenHost" Margin="12">
+            <local:SharedAccountView x:Name="SharedAccountView" IsVisible="False" />
+            <local:OverviewView x:Name="OverviewView" IsVisible="False" />
+            <local:SpendingView x:Name="SpendingView" IsVisible="False" />
+            <local:FixedCostsView x:Name="FixedCostsView" IsVisible="False" />
+            <local:ImportView x:Name="ImportView" IsVisible="False" />
+            <local:HouseholdView x:Name="HouseholdView" IsVisible="False" />
+            <local:TransactionsView x:Name="TransactionsView" IsVisible="False" />
+            <local:ValuesView x:Name="ValuesView" IsVisible="False" />
+          </Panel>
+        </Panel>
+      </ScrollViewer>
+    </DockPanel>
+  </Grid>
 </Window>

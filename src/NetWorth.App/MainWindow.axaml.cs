@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using NetWorth.DAL;
@@ -20,24 +21,25 @@ public partial class MainWindow : Window
     private SharedAccountViewModel? _shared;
     private bool _wired;
 
-    // Without a vault, as the tests build the window: the data menu stays disabled.
+    // Without a vault, as the tests build the window: backup and restore stay disabled.
     public MainWindow()
     {
         InitializeComponent();
-        MakeBackupItem.IsEnabled = false;
-        RestoreBackupItem.IsEnabled = false;
+        HouseholdView.MakeBackupButton.IsEnabled = false;
+        HouseholdView.RestoreBackupButton.IsEnabled = false;
+        HouseholdView.MakeBackupButton.Click += MakeBackupClick;
+        HouseholdView.RestoreBackupButton.Click += RestoreBackupClick;
         DataContextChanged += (_, _) => WireScreens();
         PageScroll.LayoutUpdated += (_, _) => FitPage();
     }
 
     // A ScrollViewer measures its content with unbounded height, and the screens' lists need a
     // bounded one. So the page gets an explicit height: the window's, or what the open screen needs
-    // under the filters and the heading when that is more. Only a screen with a MinHeight needs more.
+    // when that is more. Only a screen with a MinHeight needs more.
     private void FitPage()
     {
         var needed = TransactionsView.IsVisible
-            ? FiltersView.DesiredSize.Height + Heading.DesiredSize.Height
-                + ScreenHost.Margin.Top + ScreenHost.Margin.Bottom + TransactionsView.MinHeight
+            ? ScreenHost.Margin.Top + ScreenHost.Margin.Bottom + TransactionsView.MinHeight
             : 0;
         var height = Math.Max(PageScroll.Bounds.Height, needed);
         if (Page.Height != height)
@@ -51,14 +53,55 @@ public partial class MainWindow : Window
     {
         _session = session;
         _vault = vault;
-        DataContext = new MainViewModel(language, save);
-        MakeBackupItem.IsEnabled = true;
-        RestoreBackupItem.IsEnabled = true;
+        var main = new MainViewModel(language, save);
+        ReadSettings(main);
+        DataContext = main;
+        HouseholdView.MakeBackupButton.IsEnabled = true;
+        HouseholdView.RestoreBackupButton.IsEnabled = true;
         // Dispose releases the lock on the database file.
         Closed += (_, _) => _session?.Dispose();
     }
 
     private Texts Texts => ((MainViewModel)DataContext!).Texts;
+
+    // The names and Hide amounts live in the database, so they are read for each session before a
+    // screen draws. On a damaged data page the window keeps the usual words; the Household screen
+    // reads the same values and shows the error.
+    private void ReadSettings(MainViewModel main)
+    {
+        string? me = null;
+        string? partner = null;
+        var hidden = false;
+        try
+        {
+            me = _session?.FindMetaValue(SettingKeys.MyName)?.Value;
+            partner = _session?.FindMetaValue(SettingKeys.PartnerName)?.Value;
+            hidden = _session?.FindMetaValue(SettingKeys.HideAmounts) is not null;
+        }
+        catch (Exception)
+        {
+        }
+
+        main.UseNames(me, partner);
+        main.UseHiddenAmounts(hidden);
+    }
+
+    private void HideAmountsClick(object? sender, RoutedEventArgs e)
+    {
+        var main = (MainViewModel)DataContext!;
+        var hidden = !AmountText.Hidden;
+        main.UseHiddenAmounts(hidden);
+        // Only the open screen is read again; the others are read when they open.
+        ShowScreen(main.Selected.Screen);
+        try
+        {
+            _session?.SetMetaValue(SettingKeys.HideAmounts, hidden ? "true" : null);
+        }
+        catch (Exception error)
+        {
+            _ = new MessageWindow(Texts, ErrorText.For(Texts, error)).ShowDialog(this);
+        }
+    }
 
     // The screens get the session through a provider, so a restore that replaces the session
     // reaches them too. The language switch reaches them through RefreshTexts.
@@ -76,6 +119,7 @@ public partial class MainWindow : Window
         _fixedCosts = new FixedCostsViewModel(() => _session, () => main.Texts, _filters);
         _import = new ImportViewModel(() => _session, () => main.Texts);
         _household = new HouseholdViewModel(() => _session, () => main.Texts);
+        _household.NamesChanged += (me, partner) => main.UseNames(me, partner);
         _transactions = new TransactionsViewModel(() => _session, () => main.Texts, _filters);
         _values = new ValuesViewModel(() => _session, () => main.Texts, _filters);
         _shared = new SharedAccountViewModel(() => _session, () => main.Texts, _filters);
@@ -235,6 +279,8 @@ public partial class MainWindow : Window
         try
         {
             var path = _vault.Backup(folder);
+            _session?.SetMetaValue(SettingKeys.LastBackup, DateOnly.FromDateTime(DateTime.Now).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            _household?.ReadLastBackup();
             await new MessageWindow(Texts, $"{Texts.BackupDone}\n{path}").ShowDialog(this);
         }
         catch (Exception error)
@@ -251,6 +297,11 @@ public partial class MainWindow : Window
     internal void UseRestoredSession(VaultSession opened)
     {
         _session = opened;
+        if (DataContext is MainViewModel main)
+        {
+            ReadSettings(main);
+        }
+
         _filters?.Refresh();
         _overview?.Refresh();
         _spending?.Refresh();

@@ -50,6 +50,24 @@ public sealed class VaultSession : IDisposable
         return reader.Read() ? new MetaValue { Key = reader.GetString(0), Value = reader.GetString(1) } : null;
     }
 
+    /// <summary>Saves one setting under its key; null or blank removes it.</summary>
+    public void SetMetaValue(string key, string? value)
+    {
+        using var command = _connection.CreateCommand();
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            command.CommandText = "DELETE FROM MetaValues WHERE Key = $key";
+        }
+        else
+        {
+            command.CommandText = "INSERT INTO MetaValues (Key, Value) VALUES ($key, $value) ON CONFLICT (Key) DO UPDATE SET Value = $value";
+        }
+
+        command.Parameters.AddWithValue("$key", key);
+        command.Parameters.AddWithValue("$value", value ?? "");
+        command.ExecuteNonQuery();
+    }
+
     /// <summary>How many suggested categories were answered, and how many of those were right.</summary>
     public (int Right, int Answered) SuggestionScore() => (ReadCount(SuggestionsRightKey), ReadCount(SuggestionsAnsweredKey));
 
@@ -87,12 +105,14 @@ public sealed class VaultSession : IDisposable
     public void AddAccount(Account account)
     {
         using var command = _connection.CreateCommand();
-        command.CommandText = "INSERT INTO Accounts (Iban, Currency, Owner, Level, Bank) VALUES ($iban, $currency, $owner, $level, $bank)";
+        command.CommandText = "INSERT INTO Accounts (Iban, Currency, Owner, Level, Bank, Name, Kind) VALUES ($iban, $currency, $owner, $level, $bank, $name, $kind)";
         command.Parameters.AddWithValue("$iban", account.Iban);
         command.Parameters.AddWithValue("$currency", account.Currency);
         command.Parameters.AddWithValue("$owner", (long)account.Owner);
         command.Parameters.AddWithValue("$level", (long)account.Level);
         command.Parameters.AddWithValue("$bank", (long)account.Bank);
+        command.Parameters.AddWithValue("$name", account.Name is { } name ? name : DBNull.Value);
+        command.Parameters.AddWithValue("$kind", (long)account.Kind);
         command.ExecuteNonQuery();
         account.Id = ReadLastId();
     }
@@ -112,11 +132,13 @@ public sealed class VaultSession : IDisposable
         return accounts;
     }
 
-    /// <summary>Saves the owner, the level and the transfer IBAN of an account. Deleting what a stricter level hides is separate.</summary>
+    /// <summary>Saves the name, kind, owner, level and transfer IBAN of an account. Deleting what a stricter level hides is separate.</summary>
     public void UpdateAccount(Account account)
     {
         using var command = _connection.CreateCommand();
-        command.CommandText = "UPDATE Accounts SET Owner = $owner, Level = $level, TransferIban = $transferIban WHERE Id = $id";
+        command.CommandText = "UPDATE Accounts SET Name = $name, Kind = $kind, Owner = $owner, Level = $level, TransferIban = $transferIban WHERE Id = $id";
+        command.Parameters.AddWithValue("$name", account.Name is { } name ? name : DBNull.Value);
+        command.Parameters.AddWithValue("$kind", (long)account.Kind);
         command.Parameters.AddWithValue("$owner", (long)account.Owner);
         command.Parameters.AddWithValue("$level", (long)account.Level);
         command.Parameters.AddWithValue("$transferIban", account.TransferIban is { } iban ? iban : DBNull.Value);
@@ -476,7 +498,7 @@ public sealed class VaultSession : IDisposable
     /// <summary>Closes the connection and releases the lock on the database file.</summary>
     public void Dispose() => _connection.Dispose();
 
-    private const string AccountColumns = "Id, Iban, Currency, Owner, Level, Bank, TransferIban";
+    private const string AccountColumns = "Id, Iban, Currency, Owner, Level, Bank, TransferIban, Name, Kind";
 
     private const string TransactionColumns = "Id, AccountId, DedupKey, ContentHash, BookingDate, ValueDate, AmountCents, BalanceAfterCents, Volgnr, CounterpartyIban, CounterpartyName, CreditorId, Description, ManualCategory, SavedCategory";
 
@@ -496,6 +518,8 @@ public sealed class VaultSession : IDisposable
         Level = (AccountLevel)reader.GetInt64(4),
         Bank = (Bank)reader.GetInt64(5),
         TransferIban = reader.IsDBNull(6) ? null : reader.GetString(6),
+        Name = reader.IsDBNull(7) ? null : reader.GetString(7),
+        Kind = (AccountKind)reader.GetInt64(8),
     };
 
     private static Transaction ReadTransaction(SqliteDataReader reader) => new()

@@ -29,6 +29,8 @@ internal static class Schema
         "CREATE TABLE OwnIbans (Iban TEXT NOT NULL CONSTRAINT PK_OwnIbans PRIMARY KEY, Name TEXT NOT NULL)",
         "ALTER TABLE OwnIbans ADD COLUMN Owner INTEGER NULL",
         "ALTER TABLE CategoryRules ADD COLUMN PayeeName TEXT NULL",
+        "ALTER TABLE Accounts ADD COLUMN Name TEXT NULL",
+        "ALTER TABLE Accounts ADD COLUMN Kind INTEGER NOT NULL DEFAULT 0",
     ];
 
     /// <summary>Runs the scripts that <c>PRAGMA user_version</c> says have not run yet, in one transaction.</summary>

@@ -30,7 +30,7 @@ public sealed class SchemaTests
         Schema.Apply(connection);
 
         // The count is pinned so a new script updates this test on purpose.
-        Assert.Equal(13, ReadVersion(connection));
+        Assert.Equal(15, ReadVersion(connection));
         Assert.True(TableExists(connection, "OwnIbans"));
         Assert.True(TableExists(connection, "HandValues"));
         Assert.True(TableExists(connection, "MetaValues"));
@@ -78,7 +78,7 @@ public sealed class SchemaTests
         // A reopen runs this again; the script must not run a second time.
         Schema.Apply(connection);
 
-        Assert.Equal(13, ReadVersion(connection));
+        Assert.Equal(15, ReadVersion(connection));
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT Value FROM MetaValues WHERE Key = 'mark'";
         Assert.Equal("Jane Example", command.ExecuteScalar());
@@ -138,7 +138,7 @@ public sealed class SchemaTests
         using var connection = MemoryDatabase.Connect();
         using (var set = connection.CreateCommand())
         {
-            set.CommandText = "PRAGMA user_version = 14";
+            set.CommandText = "PRAGMA user_version = 16";
             set.ExecuteNonQuery();
         }
 
@@ -146,7 +146,7 @@ public sealed class SchemaTests
 
         Assert.Equal(ErrorKind.DatabaseNewerThanApp, error.Kind);
         Assert.Equal("This database was made by a newer version of NetWorth. Update the app.", error.Message);
-        Assert.Equal(14, ReadVersion(connection));
+        Assert.Equal(16, ReadVersion(connection));
     }
 
     [Fact]
@@ -166,7 +166,7 @@ public sealed class SchemaTests
 
         Schema.Apply(connection);
 
-        Assert.Equal(13, ReadVersion(connection));
+        Assert.Equal(15, ReadVersion(connection));
         Assert.True(TableExists(connection, "CategoryRules"));
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT count(*) FROM pragma_table_info('Transactions') WHERE name IN ('ManualCategory', 'SavedCategory')";
@@ -208,7 +208,14 @@ public sealed class SchemaTests
 
         Schema.Apply(connection);
 
-        Assert.Equal(13, ReadVersion(connection));
+        Assert.Equal(15, ReadVersion(connection));
+        using (var account = connection.CreateCommand())
+        {
+            // The account from before has no name of its own and is a current account.
+            account.CommandText = "SELECT count(*) FROM Accounts WHERE Iban = 'NL00TEST0000000001' AND Name IS NULL AND Kind = 0";
+            Assert.Equal(1L, account.ExecuteScalar());
+        }
+
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT Key, Category, PayeeName FROM CategoryRules";
         using var reader = command.ExecuteReader();

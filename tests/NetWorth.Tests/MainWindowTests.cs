@@ -71,7 +71,7 @@ public class MainWindowTests
         window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal("Spending", window.FindControl<TextBlock>("Heading")!.Text);
+        Assert.Equal(Screen.Spending, ((MainViewModel)window.DataContext!).Selected.Screen);
     }
 
     [AvaloniaFact]
@@ -133,41 +133,35 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
-    public void DataMenu_AndItsItems_AreAtLeast44PixelsHighAndReadable()
+    public void BackupAndRestore_OnHousehold_AreAtLeast44PixelsHighAndReadable()
     {
-        // A vault-backed window: without one the menu items are disabled, and disabled text is
-        // drawn in the theme's disabled colour, which WCAG exempts.
+        // A vault-backed window: without one the buttons are disabled, and disabled text is drawn in
+        // the muted colour, which WCAG exempts.
         using var temp = new TempFolder();
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
         using var session = MemoryDatabase.Open();
         var window = new MainWindow(session, vault, Language.English, _ => { });
         window.Show();
+        var main = (MainViewModel)window.DataContext!;
+        main.Selected = main.Screens.Single(item => item.Screen == Screen.Household);
         Dispatcher.UIThread.RunJobs();
 
-        var data = window.GetVisualDescendants().OfType<MenuItem>().Single(item => Equals(item.Header, "Data"));
-        Assert.True(data.Bounds.Height >= 44, $"Data is {data.Bounds.Height} high");
-        var header = TextOf(data);
-        AssertReadable(header, DrawnBehind(header));
-
-        data.IsSubMenuOpen = true;
-        Dispatcher.UIThread.RunJobs();
-
-        var items = Enumerable.Range(0, data.ItemCount).Select(data.ContainerFromIndex).OfType<MenuItem>().ToList();
-        Assert.Equal(2, items.Count);
-        foreach (var item in items)
+        var view = window.FindControl<HouseholdView>("HouseholdView")!;
+        foreach (var name in new[] { "MakeBackupButton", "RestoreBackupButton" })
         {
-            Assert.True(item.Bounds.Height >= 44, $"'{item.Header}' is {item.Bounds.Height} high");
-            var text = TextOf(item);
+            var button = view.FindControl<Button>(name)!;
+            Assert.True(button.IsEnabled);
+            Assert.True(button.Bounds.Height >= 44, $"{name} is {button.Bounds.Height} high");
+            var text = button.GetVisualDescendants().OfType<TextBlock>().Single();
             AssertReadable(text, DrawnBehind(text));
         }
 
-        data.IsSubMenuOpen = false;
         window.Close();
         Dispatcher.UIThread.RunJobs();
     }
 
     [AvaloniaFact]
-    public void Start_WithADamagedDataPage_OpensTheWindowWithTheErrorAndTheDataMenu()
+    public void Start_WithADamagedDataPage_OpensTheWindowWithTheErrorAndRestore()
     {
         using var temp = new TempFolder();
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
@@ -185,7 +179,7 @@ public class MainWindowTests
             Dispatcher.UIThread.RunJobs();
 
             Assert.True(window.IsVisible);
-            Assert.True(window.FindControl<MenuItem>("RestoreBackupItem")!.IsEnabled);
+            Assert.True(window.FindControl<HouseholdView>("HouseholdView")!.FindControl<Button>("RestoreBackupButton")!.IsEnabled);
             var drawn = window.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text).ToList();
             Assert.Contains(drawn, text => text is not null && text.StartsWith("NetWorth cannot do that.", StringComparison.Ordinal));
         }
@@ -253,7 +247,7 @@ public class MainWindowTests
         import.UseFiles([first]);
         Assert.True(import.CanImport);
 
-        // The restore itself, as the Data menu runs it: the old session closes once the backup copy
+        // The restore itself, as the Restore button runs it: the old session closes once the backup copy
         // is proven good, the backup replaces the database, and a new session opens on it.
         vault.Restore(backup, recoveryKey, () => session.Dispose());
         window.UseRestoredSession(vault.OpenWithWindowsKey());
@@ -269,8 +263,8 @@ public class MainWindowTests
         main.Selected = main.Screens.Single(item => item.Screen == Screen.Household);
         Dispatcher.UIThread.RunJobs();
         var drawn = window.FindControl<HouseholdView>("HouseholdView")!.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text).ToList();
-        Assert.Contains(drawn, text => text is not null && text.Contains("NL00TEST0000000001", StringComparison.Ordinal));
-        Assert.DoesNotContain(drawn, text => text is not null && text.Contains("NL00TEST0000000002", StringComparison.Ordinal));
+        Assert.Contains(drawn, text => text is not null && text.Contains("NL00 TEST 0000 0000 01", StringComparison.Ordinal));
+        Assert.DoesNotContain(drawn, text => text is not null && text.Contains("NL00 TEST 0000 0000 02", StringComparison.Ordinal));
 
         window.Close();
         Dispatcher.UIThread.RunJobs();
@@ -281,10 +275,6 @@ public class MainWindowTests
         var ratio = ColorTests.Ratio(Over(text.Foreground, background), background);
         Assert.True(ratio >= 4.5, $"'{text.Text}' on {background} is {ratio:0.00}:1");
     }
-
-    // The header text, not the input-gesture text the theme's template also holds.
-    private static TextBlock TextOf(MenuItem item) =>
-        item.GetVisualDescendants().OfType<TextBlock>().Single(text => Equals(text.Text, item.Header as string));
 
     // The colour drawn behind a text: the backgrounds of its ancestors, composited from the top of
     // its tree down. A popup hangs outside the window tree, so black is the base there; an opaque
@@ -742,7 +732,7 @@ public class MainWindowTests
     [InlineData(640)]
     [InlineData(900)]
     [InlineData(1360)]
-    public void TransactionsScreen_AtTheSmallestHeight_KeepsTheListUsableUnderTheHeading(double width)
+    public void TransactionsScreen_AtTheSmallestHeight_KeepsTheListUsableUnderTheBar(double width)
     {
         using var temp = new TempFolder();
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
@@ -762,20 +752,20 @@ public class MainWindowTests
             Dispatcher.UIThread.RunJobs();
 
             var view = window.FindControl<TransactionsView>("TransactionsView")!;
-            var heading = window.FindControl<TextBlock>("Heading")!;
+            var bar = window.FindControl<Border>("TopBar")!;
             var search = view.GetVisualDescendants().OfType<TextBox>().First();
             var list = view.FindControl<ListBox>("PaymentList")!;
 
             var searchTop = search.TranslatePoint(new Point(0, 0), window)!.Value.Y;
-            var headingBottom = heading.TranslatePoint(new Point(0, heading.Bounds.Height), window)!.Value.Y;
-            Assert.True(searchTop >= headingBottom, $"the search box starts at {searchTop}, the heading ends at {headingBottom}");
+            var barBottom = bar.TranslatePoint(new Point(0, bar.Bounds.Height), window)!.Value.Y;
+            Assert.True(searchTop >= barBottom, $"the search box starts at {searchTop}, the bar ends at {barBottom}");
 
             // Room for two payments of 44 px.
             Assert.True(list.Bounds.Height >= 88, $"the list is {list.Bounds.Height} high");
 
             // Another screen gets the window's height back, without the page's own scroll.
             var page = window.FindControl<ScrollViewer>("PageScroll")!;
-            Assert.True(page.Extent.Height > page.Viewport.Height, "the page does not scroll to the rest of the screen");
+            Assert.True(page.Extent.Height >= view.MinHeight, $"the page is {page.Extent.Height} high, the screen needs {view.MinHeight}");
             main.Selected = main.Screens.Single(item => item.Screen == Screen.Overview);
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(page.Viewport.Height, page.Extent.Height);
