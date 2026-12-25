@@ -109,6 +109,18 @@ public sealed class CategorizerTests
     }
 
     [Fact]
+    public void Of_WithAnOldNameRuleOnAService_ANewerKeywordRuleWins()
+    {
+        // The name rule is older than PayPal's place on the list; a correction now makes a keyword rule.
+        var old = new CategoryRule(1, 1, RuleKind.Name, "PayPal *Winkel Voorbeeld", Category.Leisure);
+        var newer = new CategoryRule(2, 1, RuleKind.Keyword, "Abonnement Voorbeeld", Category.Groceries);
+        var fields = Fields(name: "PayPal *Winkel Voorbeeld", description: "Abonnement Voorbeeld");
+
+        Assert.Equal(Category.Leisure, Categorizer.Of(fields, Household, [old], null, null).Category);
+        Assert.Equal(Category.Groceries, Categorizer.Of(fields, Household, [old, newer], null, null).Category);
+    }
+
+    [Fact]
     public void Of_WithAnIbanRule_AProcessorPaymentSkipsIt()
     {
         // The IBAN rule was made from a payment whose texts do not name the processor; it may not

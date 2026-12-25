@@ -333,6 +333,21 @@ public sealed class TransactionsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void KeywordText_WithAnOlderRuleThatMatchesToo_CountsThePaymentTheNewRuleTakesOver()
+    {
+        ImportTwoAccountsWithAServicePayee();
+        var account = Session.ListAccounts()[0];
+        Session.AddOrUpdateRule(account.Id, RuleKind.Keyword, "Eerste rekening drie", Category.Transport);
+        var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
+        model.Selected = model.Rows.First(row => row.Payee == "Stichting Mollie Payments" && row.Account == "NL00TEST0000000001");
+        model.CategoryIndex = PickerIndex(model, _texts.CategoryGroceries);
+
+        model.KeywordText = "rekening drie";
+
+        Assert.Equal(string.Format(_texts.PaymentsChange, 1), model.PreviewText);
+    }
+
+    [Fact]
     public void ApplyAlways_WithMoved_ThroughAService_LaterPaymentsFollow()
     {
         ImportTwoAccountsWithAViaPayee();

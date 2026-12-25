@@ -3,7 +3,8 @@ namespace NetWorth.Lib;
 /// <summary>
 /// Finds the fixed costs in a list of payments: the same payee on the same account, about the same
 /// amount, at a regular interval. A payee is what a rule would key on (<see cref="RuleKey"/>),
-/// except that a payment a rule would key on words is grouped by its creditor ID or IBAN.
+/// except that a payment a rule would key on words is grouped by its creditor ID or IBAN, when it
+/// has one.
 /// </summary>
 public static class FixedCosts
 {

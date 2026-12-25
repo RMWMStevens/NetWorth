@@ -31,38 +31,40 @@ public static class Categorizer
             return new Categorization(kept, CategoryWhy.Saved);
         }
 
+        // The most specific kind wins. Within one, a rule that holds a payee name, also an empty one,
+        // wins over a rule without one; then the rule saved last, so a correction wins over an older
+        // rule that matches too.
         var processor = RuleKey.IsProcessorPayment(fields);
-        foreach (var kind in Enum.GetValues<RuleKind>())
-        {
-            foreach (var rule in InMatchOrder(rules, kind))
-            {
-                if (Matches(rule, kind, fields, processor))
-                {
-                    return new Categorization(rule.Category, WhyOf(kind), MatchedRuleKey: rule.Key);
-                }
-            }
-        }
+        var match = rules.Where(rule => Matches(rule, fields, processor))
+            .OrderBy(RankOf)
+            .ThenBy(rule => rule.PayeeName is null)
+            .ThenByDescending(rule => rule.Id)
+            .FirstOrDefault();
 
-        return new Categorization(null, null);
+        return match is null
+            ? new Categorization(null, null)
+            : new Categorization(match.Category, WhyOf(match.Kind), MatchedRuleKey: match.Key);
     }
 
-    // Within one kind a rule that holds a payee name, also an empty one, wins over a rule without
-    // one; then the rule saved last, so a correction wins over an older rule that matches too.
-    private static IEnumerable<CategoryRule> InMatchOrder(IReadOnlyList<CategoryRule> rules, RuleKind kind) =>
-        rules.Where(rule => rule.Kind == kind).OrderBy(rule => rule.PayeeName is null).ThenByDescending(rule => rule.Id);
+    // A name key that holds a service and no shop can only be older than that service's place on
+    // the list. A correction makes a keyword rule there, so the two rank alike and the last one wins.
+    private static RuleKind RankOf(CategoryRule rule) =>
+        rule.Kind == RuleKind.Name && RuleKey.ContainsProcessor(rule.Key) && RuleKey.ShopNameOf(rule.Key) is not { Length: > 0 }
+            ? RuleKind.Keyword
+            : rule.Kind;
 
     // A processor payment never matches an IBAN or creditor ID rule: one processor IBAN serves many
     // shops and one creditor ID collects for all of them, so such a rule would catch every shop.
-    private static bool Matches(CategoryRule rule, RuleKind kind, PaymentFields fields, bool processor) => kind switch
+    private static bool Matches(CategoryRule rule, PaymentFields fields, bool processor) => rule.Kind switch
     {
         RuleKind.CreditorId => !processor && fields.CreditorId is not null
-            && RuleKey.IsSame(kind, rule.Key, fields.CreditorId) && PayeeMatches(rule.PayeeName, fields.CounterpartyName),
+            && RuleKey.IsSame(rule.Kind, rule.Key, fields.CreditorId) && PayeeMatches(rule.PayeeName, fields.CounterpartyName),
         RuleKind.Iban => !processor && fields.CounterpartyIban is not null
-            && RuleKey.IsSame(kind, rule.Key, fields.CounterpartyIban) && PayeeMatches(rule.PayeeName, fields.CounterpartyName),
+            && RuleKey.IsSame(rule.Kind, rule.Key, fields.CounterpartyIban) && PayeeMatches(rule.PayeeName, fields.CounterpartyName),
         // A name key can be the whole payee name or the shop part of "{shop} via {service}".
         RuleKind.Name => fields.CounterpartyName is not null
-            && (RuleKey.IsSame(kind, rule.Key, fields.CounterpartyName)
-                || RuleKey.IsSame(kind, rule.Key, RuleKey.NameToMatch(fields.CounterpartyName))),
+            && (RuleKey.IsSame(rule.Kind, rule.Key, fields.CounterpartyName)
+                || RuleKey.IsSame(rule.Kind, rule.Key, RuleKey.NameToMatch(fields.CounterpartyName))),
         RuleKind.Keyword => fields.Description is not null && RuleKey.KeywordMatches(rule.Key, fields.Description),
         _ => false,
     };
