@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -76,6 +77,67 @@ public class OverviewWindowTests
             window.Close();
             Dispatcher.UIThread.RunJobs();
         }
+    }
+
+    [AvaloniaFact]
+    public void Overview_WithMovedAppearingWhileOpen_LaysTheStripOutAgain()
+    {
+        using var temp = new TempFolder();
+        var (vault, session) = OpenWithData(temp);
+        var window = new MainWindow(session, vault, Language.English, _ => { });
+        try
+        {
+            window.Show();
+            window.Width = 1920;
+            window.Height = 1080;
+            Dispatcher.UIThread.RunJobs();
+
+            var overview = Find<OverviewView>(window, "OverviewView");
+            var model = (OverviewViewModel)overview.DataContext!;
+            var strip = Find<UniformGrid>(overview, "Strip");
+            var moved = Find<Border>(overview, "StripMoved");
+            Assert.False(model.HasMoved);
+            Assert.False(moved.IsVisible);
+
+            // A Moved payment appears while the window is open.
+            var account = session.FindAccount("NL00TEST0000000001", "EUR")!;
+            var firstOfMonth = new DateOnly(DateTime.Today.Year, DateTime.Today.Month, 1);
+            session.Pay(account, firstOfMonth.AddMonths(-1).AddDays(5), -45_000, Category.Moved, "Indexfonds Voorbeeld");
+            model.Refresh();
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(model.HasMoved);
+            Assert.True(moved.IsVisible);
+            AssertStripCellsSitSideBySide(strip);
+
+            // The payment loses its Moved category: the cell goes and no empty column stays.
+            var payment = session.ListTransactions(account.Id).Single(transaction => transaction.CounterpartyName == "Indexfonds Voorbeeld");
+            session.SetManualCategory(payment.Id, Category.Groceries);
+            model.Refresh();
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.False(model.HasMoved);
+            Assert.False(moved.IsVisible);
+            AssertStripCellsSitSideBySide(strip);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    // No two visible cells of the strip share a column: a cell that appears sits beside the others,
+    // not on top of them, and no empty column is left behind.
+    private static void AssertStripCellsSitSideBySide(UniformGrid strip)
+    {
+        var cells = strip.Children.OfType<Border>().Where(cell => cell.IsVisible).ToList();
+        Assert.Equal(cells.Count, cells.Select(cell => cell.Bounds.X).Distinct().Count());
+        Assert.All(cells, cell => Assert.True(cell.Bounds.Width > 0, "a strip cell has no width"));
     }
 
     [AvaloniaFact]
@@ -205,7 +267,7 @@ public class OverviewWindowTests
 
             // The strip lays its cells out for the width: none of its visible numbers falls off
             // the window, and no unwrapped text is clipped.
-            foreach (var block in Find<Grid>(overview, "Strip").GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible))
+            foreach (var block in Find<UniformGrid>(overview, "Strip").GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible))
             {
                 var end = block.TranslatePoint(new Point(block.Bounds.Width, 0), overview)!.Value.X;
                 Assert.True(end <= overview.Bounds.Width, $"'{block.Text}' ends at {end:0} px in a view of {overview.Bounds.Width:0} px");

@@ -5,20 +5,25 @@
              x:DataType="local:OverviewViewModel">
 
   <UserControl.Styles>
-    <!-- A cell of the strip: a line on its left, set by the code-behind, and room for the text. -->
+    <!-- A cell of the strip: a line on its left, so the cells stay apart, and room for the text.
+         The first cell, the net worth, has no line. -->
     <Style Selector="Border.stripcell">
       <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+      <Setter Property="BorderThickness" Value="1,0,0,0" />
       <Setter Property="Padding" Value="12,0,0,0" />
+    </Style>
+    <Style Selector="Border#StripNetWorth">
+      <Setter Property="BorderThickness" Value="0" />
     </Style>
   </UserControl.Styles>
 
   <Panel>
     <ScrollViewer IsVisible="{Binding HasAccounts}">
       <StackPanel Spacing="12">
-        <!-- The strip: the main numbers. The code-behind lays the cells out in one row of equal
-             columns with a line between, or in two columns on a narrow window. -->
+        <!-- The strip: the main numbers. A UniformGrid lays the cells out itself and skips the
+             hidden ones; the code-behind only switches it between one row and two columns. -->
         <Border Classes="panel">
-          <Grid x:Name="Strip">
+          <UniformGrid x:Name="Strip" Rows="1">
             <Border x:Name="StripNetWorth" Classes="stripcell">
               <Grid RowDefinitions="Auto,*">
                 <TextBlock Text="{Binding Texts.NetWorth}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" />
@@ -61,7 +66,7 @@
                 <TextBlock Grid.Row="1" Text="{Binding Forecast.ExpectedText}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Bottom" />
               </Grid>
             </Border>
-          </Grid>
+          </UniformGrid>
         </Border>
 
         <!-- Three charts in a row; on a narrow window the code-behind stacks them. -->
