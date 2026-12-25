@@ -173,7 +173,30 @@ public sealed class OwnTransfersTests : IDisposable
         Add(model, "NL00TEST0000000099");
 
         Assert.Equal(["0, check the IBAN", "2"], model.OwnIbans.Select(row => row.Payments));
-        Assert.Equal("Spaarrekening, NL00TEST0000000005, Payments: 2", model.OwnIbans[1].AutomationName);
+        Assert.Equal("Spaarrekening, NL00TEST0000000005, Whose: Not said, Payments: 2", model.OwnIbans[1].AutomationName);
+    }
+
+    [Fact]
+    public void OwnIban_Whose_IsSavedWhenAddedAndWhenPickedLater()
+    {
+        var model = Household();
+        model.NewOwnerIndex = 2;
+        Add(model, Listed, "Spaarrekening");
+
+        var row = Assert.Single(model.OwnIbans);
+        Assert.Equal("Partner", row.Owner);
+        Assert.Equal(AccountOwner.Partner, Assert.Single(Session.ListOwnIbans()).Owner);
+        Assert.Equal(0, model.NewOwnerIndex);
+
+        model.SelectedOwnIban = row;
+        model.SelectedOwnOwnerIndex = 1;
+
+        Assert.Equal(AccountOwner.Me, Assert.Single(Session.ListOwnIbans()).Owner);
+        Assert.Equal("Me", model.SelectedOwnIban?.Owner);
+
+        model.SelectedOwnOwnerIndex = 0;
+
+        Assert.Null(Assert.Single(Session.ListOwnIbans()).Owner);
     }
 
     [Fact]

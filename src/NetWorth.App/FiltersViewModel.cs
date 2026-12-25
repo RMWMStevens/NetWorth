@@ -134,7 +134,18 @@ public sealed class FiltersViewModel : INotifyPropertyChanged
     public CategoryFilter SelectedCategoryFilter =>
         _categoryIndex >= 0 && _categoryIndex < CategoryItems.Count ? CategoryItems[_categoryIndex].Filter : CategoryFilter.All;
 
-    public bool HasJointNote => Person != PersonFilter.Household;
+    /// <summary>Set on a screen that does not count joint accounts for half, so the note is left out there.</summary>
+    public bool HidesJointNote
+    {
+        get;
+        set
+        {
+            field = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasJointNote)));
+        }
+    }
+
+    public bool HasJointNote => Person != PersonFilter.Household && !HidesJointNote;
 
     public string? Error { get; private set; }
 

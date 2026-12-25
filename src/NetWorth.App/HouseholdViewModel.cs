@@ -25,6 +25,7 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
     private OwnIbanRow? _selectedOwnIban;
     private string _newIban = "";
     private string _newIbanName = "";
+    private int _newOwnerIndex;
     // How to say the message, so it follows a language switch.
     private Func<Texts, string>? _ownError;
 
@@ -154,6 +155,51 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
             _selectedOwnIban = value;
             Changed(nameof(SelectedOwnIban));
             Changed(nameof(HasSelectedOwnIban));
+            Changed(nameof(SelectedOwnOwnerIndex));
+        }
+    }
+
+    /// <summary>Whose an own account without a bank file can be: not said, or an owner.</summary>
+    public IReadOnlyList<string> OwnOwnerNames => [Texts.OwnerNotSaidOption, .. OwnerNames];
+
+    /// <summary>Whose the IBAN to add is, as an index in <see cref="OwnOwnerNames"/>.</summary>
+    public int NewOwnerIndex
+    {
+        get => _newOwnerIndex;
+        set
+        {
+            // The combo box reports -1 while its list is replaced (a language switch); keep the value.
+            if (value < 0)
+                return;
+
+            _newOwnerIndex = value;
+            Changed(nameof(NewOwnerIndex));
+        }
+    }
+
+    /// <summary>Whose the selected IBAN is, as an index in <see cref="OwnOwnerNames"/>; a pick is saved at once.</summary>
+    public int SelectedOwnOwnerIndex
+    {
+        get => SelectedOwnIban is { } row ? IndexOf(_ownRead.FirstOrDefault(item => item.Own.Iban == row.Iban).Own?.Owner) : -1;
+        set
+        {
+            if (value < 0 || value == SelectedOwnOwnerIndex || SelectedOwnIban is not { } row || _session() is not { } session)
+                return;
+
+            SayOwn(null);
+            try
+            {
+                session.SetOwnIbanOwner(row.Iban, OwnerAt(value));
+            }
+            catch (Exception error)
+            {
+                SayOwn(texts => ErrorText.For(texts, error));
+                // The box shows the pick that was not saved; put it back.
+                Changed(nameof(SelectedOwnOwnerIndex));
+                return;
+            }
+
+            ReadOwnIbans();
         }
     }
 
@@ -240,7 +286,7 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
                 return;
             }
 
-            session.AddOwnIban(new OwnIban(key, _newIbanName.Trim()));
+            session.AddOwnIban(new OwnIban(key, _newIbanName.Trim(), OwnerAt(_newOwnerIndex)));
         }
         catch (Exception error)
         {
@@ -250,6 +296,7 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
 
         NewIban = "";
         NewIbanName = "";
+        NewOwnerIndex = 0;
         // Only this list: reading the accounts again would drop a level picked but not saved yet.
         ReadOwnIbans();
     }
@@ -325,8 +372,13 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
         var (own, count) = item;
         var payments = count == 0 ? Texts.OwnIbanNoPayments : count.ToString(CultureInfo.InvariantCulture);
         var name = own.Name.Length == 0 ? "" : $"{own.Name}, ";
-        return new OwnIbanRow(own.Iban, own.Name, payments, $"{name}{own.Iban}, {Texts.OwnIbanPayments}: {payments}");
+        var owner = OwnOwnerNames[IndexOf(own.Owner)];
+        return new OwnIbanRow(own.Iban, own.Name, owner, payments, $"{name}{own.Iban}, {Texts.OwnIbanOwner}: {owner}, {Texts.OwnIbanPayments}: {payments}");
     }
+
+    private static int IndexOf(AccountOwner? owner) => owner is { } said ? (int)said + 1 : 0;
+
+    private static AccountOwner? OwnerAt(int index) => index == 0 ? null : (AccountOwner)(index - 1);
 
     /// <summary>Saves the owner and the level of the selected account, deleting what a stricter level hides.</summary>
     public void Save()
@@ -414,6 +466,8 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
         // The new name lists clear the combo boxes; push the kept indices back into them.
         Changed(nameof(OwnerIndex));
         Changed(nameof(LevelIndex));
+        Changed(nameof(OwnOwnerNames));
+        Changed(nameof(NewOwnerIndex));
         // New rows carry the new language; the same list instance would leave the old words drawn.
         var previousId = Selected?.Id;
         Accounts = Accounts.Select(row => new AccountRow(row.Account, () => Texts)).ToList();

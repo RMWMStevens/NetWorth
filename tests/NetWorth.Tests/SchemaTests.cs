@@ -36,8 +36,8 @@ public sealed class SchemaTests
 
         Schema.Apply(connection);
 
-        // Eleven scripts today; the count is pinned so a new script updates this test on purpose.
-        Assert.Equal(11, ReadVersion(connection));
+        // The count is pinned so a new script updates this test on purpose.
+        Assert.Equal(12, ReadVersion(connection));
         Assert.True(TableExists(connection, "OwnIbans"));
         Assert.True(TableExists(connection, "HandValues"));
         Assert.True(TableExists(connection, "MetaValues"));
@@ -85,7 +85,7 @@ public sealed class SchemaTests
         // A reopen runs this again; the script must not run a second time.
         Schema.Apply(connection);
 
-        Assert.Equal(11, ReadVersion(connection));
+        Assert.Equal(12, ReadVersion(connection));
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT Value FROM MetaValues WHERE Key = 'mark'";
         Assert.Equal("Jane Example", command.ExecuteScalar());
@@ -145,7 +145,7 @@ public sealed class SchemaTests
         using var connection = OpenNew();
         using (var set = connection.CreateCommand())
         {
-            set.CommandText = "PRAGMA user_version = 12";
+            set.CommandText = "PRAGMA user_version = 13";
             set.ExecuteNonQuery();
         }
 
@@ -153,7 +153,7 @@ public sealed class SchemaTests
 
         Assert.Equal(ErrorKind.DatabaseNewerThanApp, error.Kind);
         Assert.Equal("This database was made by a newer version of NetWorth. Update the app.", error.Message);
-        Assert.Equal(12, ReadVersion(connection));
+        Assert.Equal(13, ReadVersion(connection));
     }
 
     [Fact]
@@ -173,7 +173,7 @@ public sealed class SchemaTests
 
         Schema.Apply(connection);
 
-        Assert.Equal(11, ReadVersion(connection));
+        Assert.Equal(12, ReadVersion(connection));
         Assert.True(TableExists(connection, "CategoryRules"));
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT count(*) FROM pragma_table_info('Transactions') WHERE name IN ('ManualCategory', 'SavedCategory')";

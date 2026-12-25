@@ -86,16 +86,19 @@
         <StackPanel Spacing="8" Grid.IsSharedSizeScope="True">
           <TextBlock Text="{Binding Texts.OwnIbansTitle}" FontSize="16" FontWeight="SemiBold" AutomationProperties.HeadingLevel="2" TextWrapping="Wrap" />
           <TextBlock Text="{Binding Texts.OwnIbansNote}" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding Texts.OwnIbanOwnerNote}" TextWrapping="Wrap" Foreground="{StaticResource Muted}" />
           <!-- The margin matches the padding and bar of a list row, so the headings line up. -->
           <Grid ColumnSpacing="8" Margin="15,0,12,0" MinHeight="30" IsVisible="{Binding HasOwnIbans}">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*" />
               <ColumnDefinition Width="Auto" SharedSizeGroup="OwnIban" />
+              <ColumnDefinition Width="Auto" SharedSizeGroup="OwnOwner" />
               <ColumnDefinition Width="Auto" SharedSizeGroup="OwnPayments" />
             </Grid.ColumnDefinitions>
             <TextBlock Text="{Binding Texts.OwnIbanName}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
             <TextBlock Grid.Column="1" Text="{Binding Texts.OwnIbanLabel}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
-            <TextBlock Grid.Column="2" Text="{Binding Texts.OwnIbanPayments}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource Muted}" />
+            <TextBlock Grid.Column="2" Text="{Binding Texts.OwnIbanOwner}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="3" Text="{Binding Texts.OwnIbanPayments}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource Muted}" />
           </Grid>
           <ListBox x:Name="OwnIbanList"
                    Background="Transparent"
@@ -115,21 +118,34 @@
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" SharedSizeGroup="OwnIban" />
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="OwnOwner" />
                     <ColumnDefinition Width="Auto" SharedSizeGroup="OwnPayments" />
                   </Grid.ColumnDefinitions>
                   <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                   <TextBlock Grid.Column="1" Text="{Binding Iban}" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="2" Text="{Binding Payments}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="2" Text="{Binding Owner}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="3" Text="{Binding Payments}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                 </Grid>
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
-          <Button x:Name="RemoveOwnIbanButton"
-                  Content="{Binding Texts.RemoveOwnIban}"
-                  Click="RemoveOwnIbanClick"
-                  IsEnabled="{Binding HasSelectedOwnIban}"
-                  IsVisible="{Binding HasOwnIbans}"
-                  HorizontalAlignment="Left" />
+          <WrapPanel IsVisible="{Binding HasOwnIbans}">
+            <StackPanel Spacing="2" Margin="0,0,8,8">
+              <Label Content="{Binding Texts.SelectedIbanOwner}" Target="OwnOwnerBox" Foreground="{StaticResource Muted}" />
+              <ComboBox x:Name="OwnOwnerBox"
+                        MinHeight="44" MinWidth="160"
+                        ItemsSource="{Binding OwnOwnerNames}"
+                        SelectedIndex="{Binding SelectedOwnOwnerIndex}"
+                        IsEnabled="{Binding HasSelectedOwnIban}"
+                        AutomationProperties.Name="{Binding Texts.SelectedIbanOwner}" />
+            </StackPanel>
+            <Button x:Name="RemoveOwnIbanButton"
+                    Content="{Binding Texts.RemoveOwnIban}"
+                    Click="RemoveOwnIbanClick"
+                    IsEnabled="{Binding HasSelectedOwnIban}"
+                    VerticalAlignment="Bottom"
+                    Margin="0,0,0,8" />
+          </WrapPanel>
           <WrapPanel>
             <StackPanel Spacing="2" Margin="0,0,8,8">
               <Label Content="{Binding Texts.OwnIbanLabel}" Target="NewIbanBox" Foreground="{StaticResource Muted}" />
@@ -144,6 +160,14 @@
                        MinHeight="44" MinWidth="240"
                        Text="{Binding NewIbanName}"
                        AutomationProperties.Name="{Binding Texts.OwnIbanNameOptional}" />
+            </StackPanel>
+            <StackPanel Spacing="2" Margin="0,0,8,8">
+              <Label Content="{Binding Texts.OwnIbanOwner}" Target="NewOwnerBox" Foreground="{StaticResource Muted}" />
+              <ComboBox x:Name="NewOwnerBox"
+                        MinHeight="44" MinWidth="160"
+                        ItemsSource="{Binding OwnOwnerNames}"
+                        SelectedIndex="{Binding NewOwnerIndex}"
+                        AutomationProperties.Name="{Binding Texts.OwnIbanOwner}" />
             </StackPanel>
             <Button x:Name="AddOwnIbanButton"
                     Content="{Binding Texts.AddOwnIban}"

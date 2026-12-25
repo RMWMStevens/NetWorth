@@ -46,12 +46,6 @@ public class MainWindowTests
         Assert.Equal([Language.Dutch], saved);
         Assert.Equal("nl-NL", CultureInfo.CurrentCulture.Name);
         Assert.Equal("nl-NL", CultureInfo.CurrentUICulture.Name);
-
-        // A screen that is not built yet still shows its placeholder, now in Dutch.
-        var main = (MainViewModel)window.DataContext!;
-        main.Selected = main.Screens.Single(item => item.Screen == Screen.SharedAccount);
-        Dispatcher.UIThread.RunJobs();
-        Assert.Contains("Dit scherm komt in een latere versie.", TextsOf(window));
     }
 
     [AvaloniaFact]

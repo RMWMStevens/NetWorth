@@ -11,12 +11,16 @@ internal static class CategorizedPayments
     /// <paramref name="firstMonth"/> (yyyy-MM) on, or all of them without it. With one person
     /// picked, a joint account counts for that person's share, rounded per payment.
     /// </summary>
-    public static IEnumerable<CategorizedPayment> Of(VaultSession session, FiltersViewModel filters, string? firstMonth = null)
+    public static IEnumerable<CategorizedPayment> Of(VaultSession session, FiltersViewModel filters, string? firstMonth = null) =>
+        Of(session, filters.ShareOf, firstMonth);
+
+    /// <summary>The same, for the part of each account that <paramref name="shareOf"/> gives; 0 leaves it out.</summary>
+    public static IEnumerable<CategorizedPayment> Of(VaultSession session, Func<Account, double> shareOf, string? firstMonth = null)
     {
         var (accounts, ibanKeys, rules) = CategorizationInputs.Of(session);
         foreach (var account in accounts)
         {
-            var share = filters.ShareOf(account);
+            var share = shareOf(account);
             if (share == 0)
             {
                 continue;

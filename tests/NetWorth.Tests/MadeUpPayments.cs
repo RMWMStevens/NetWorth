@@ -13,7 +13,7 @@ internal static class MadeUpPayments
         return account;
     }
 
-    public static void Pay(this VaultSession session, Account account, DateOnly date, long cents, Category? category = null, string payee = "Winkel Voorbeeld")
+    public static void Pay(this VaultSession session, Account account, DateOnly date, long cents, Category? category = null, string payee = "Winkel Voorbeeld", string? otherIban = null)
     {
         var transaction = new Transaction
         {
@@ -23,6 +23,7 @@ internal static class MadeUpPayments
             BookingDate = date,
             AmountCents = cents,
             CounterpartyName = payee,
+            CounterpartyIban = otherIban,
         };
         session.AddTransaction(transaction);
         if (category is { } picked)

@@ -1,0 +1,107 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:NetWorth.App"
+             x:Class="NetWorth.App.SharedAccountView"
+             x:DataType="local:SharedAccountViewModel">
+
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Spacing="12">
+      <TextBlock Text="{Binding Error}"
+                 IsVisible="{Binding HasError}"
+                 TextWrapping="Wrap"
+                 Foreground="{StaticResource Muted}"
+                 AutomationProperties.LiveSetting="Polite" />
+      <TextBlock Text="{Binding EmptyText}"
+                 IsVisible="{Binding HasEmptyText}"
+                 TextWrapping="Wrap"
+                 Foreground="{StaticResource Muted}" />
+      <ItemsControl ItemsSource="{Binding Notes}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="x:String">
+            <TextBlock Text="{Binding}" TextWrapping="Wrap" Foreground="{StaticResource Muted}" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <Grid x:Name="Layout" ColumnDefinitions="*,*" ColumnSpacing="12" RowSpacing="12" IsVisible="{Binding HasSplit}">
+        <Border x:Name="SplitPanel" Grid.Column="0" VerticalAlignment="Top"
+                Background="{StaticResource Surface}"
+                BorderBrush="{StaticResource Line}"
+                BorderThickness="1"
+                CornerRadius="5"
+                Padding="16,12">
+          <StackPanel Spacing="8">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" AutomationProperties.HeadingLevel="2" TextWrapping="Wrap" />
+              <TextBlock Grid.Column="1" Text="{Binding CostsText}" FontSize="16" FontWeight="Bold" />
+            </Grid>
+            <TextBlock Text="{Binding Texts.WhoPaidIn}" FontWeight="SemiBold" AutomationProperties.HeadingLevel="3" />
+            <local:SplitBar x:Name="PaidBar"
+                            IsVisible="{Binding HasBar}"
+                            MinePart="{Binding MinePart}"
+                            MineLabel="{Binding MineBarLabel}"
+                            PartnerLabel="{Binding PartnerBarLabel}"
+                            AutomationProperties.Name="{Binding BarName}" />
+            <Grid ColumnDefinitions="2*,*,*" MinHeight="30">
+              <TextBlock Grid.Column="1" Text="{Binding Texts.OwnerMe}" Foreground="{StaticResource Muted}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="2" Text="{Binding Texts.OwnerPartner}" Foreground="{StaticResource Muted}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+            </Grid>
+            <ItemsControl x:Name="SplitRows" ItemsSource="{Binding Rows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="local:SharedRow">
+                  <Grid ColumnDefinitions="2*,*,*" MinHeight="30" Classes.heading="{Binding IsHeading}">
+                    <Grid.Styles>
+                      <Style Selector="TextBlock">
+                        <Setter Property="VerticalAlignment" Value="Center" />
+                      </Style>
+                      <Style Selector="Grid.heading TextBlock">
+                        <Setter Property="FontWeight" Value="Bold" />
+                      </Style>
+                    </Grid.Styles>
+                    <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="1" Text="{Binding Mine}" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="2" Text="{Binding Partner}" HorizontalAlignment="Right" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="{Binding FromOthersText}"
+                       IsVisible="{Binding HasFromOthers}"
+                       TextWrapping="Wrap"
+                       Foreground="{StaticResource Muted}" />
+          </StackPanel>
+        </Border>
+
+        <Border x:Name="CostsPanel" Grid.Column="1" VerticalAlignment="Top"
+                Background="{StaticResource Surface}"
+                BorderBrush="{StaticResource Line}"
+                BorderThickness="1"
+                CornerRadius="5"
+                Padding="16,12">
+          <StackPanel Spacing="8">
+            <TextBlock Text="{Binding Texts.WhatItPaidFor}" FontSize="16" FontWeight="SemiBold" AutomationProperties.HeadingLevel="2" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding Texts.NoSpending}"
+                       IsVisible="{Binding HasNoCosts}"
+                       TextWrapping="Wrap"
+                       Foreground="{StaticResource Muted}" />
+            <Grid ColumnDefinitions="3*,2*,100" MinHeight="30">
+              <TextBlock Text="{Binding Texts.Category}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="2" Text="{Binding Texts.Amount}" Foreground="{StaticResource Muted}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+            </Grid>
+            <ItemsControl ItemsSource="{Binding Costs}" AutomationProperties.Name="{Binding Texts.WhatItPaidFor}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="local:SharedCostRow">
+                  <Grid ColumnDefinitions="3*,2*,100" MinHeight="30">
+                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                    <local:ShareBar Grid.Column="1" Value="{Binding Part}" Margin="0,0,8,0" />
+                    <TextBlock Grid.Column="2" Text="{Binding Amount}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+      </Grid>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>
