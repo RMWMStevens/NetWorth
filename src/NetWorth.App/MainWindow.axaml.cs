@@ -90,7 +90,7 @@ public partial class MainWindow : Window
         main.UseHiddenAmounts(hidden);
     }
 
-    private void HideAmountsClick(object? sender, RoutedEventArgs e)
+    private async void HideAmountsClick(object? sender, RoutedEventArgs e)
     {
         var main = (MainViewModel)DataContext!;
         var hidden = !AmountText.Hidden;
@@ -112,7 +112,7 @@ public partial class MainWindow : Window
         }
         catch (Exception error)
         {
-            _ = new MessageWindow(Texts, ErrorText.For(Texts, error)).ShowDialog(this);
+            await new MessageWindow(Texts, ErrorText.For(Texts, error)).ShowDialog(this);
         }
     }
 
