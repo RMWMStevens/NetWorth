@@ -692,7 +692,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
                 part.Known++;
                 // At the level that hides the texts the import computes the saved category again,
                 // unless the row's type settles it.
-                part.Recategorizes |= state.Level == AccountLevel.AmountsAndCategories && item.Row.FixedCategory is null;
+                part.Recategorizes |= BankImporter.RecomputesSavedCategory(state.Level, item.Row);
             }
             else
             {

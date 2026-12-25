@@ -221,10 +221,17 @@ internal sealed class BankImporter
     internal static BalanceRow BalanceRowOf(ImportRow row, long id) =>
         new(row.BookingDate, row.AmountCents, row.BalanceAfterCents, BalanceRow.SequenceOf(row.Volgnr), id);
 
-    // A row type that settles the category keeps it.
+    /// <summary>
+    /// Whether a re-import of this row recomputes its saved category: at the level that hides the
+    /// texts, unless the row's type settles it. The preview reads the same gate, so the two cannot
+    /// drift apart.
+    /// </summary>
+    internal static bool RecomputesSavedCategory(AccountLevel level, ImportRow row) =>
+        level == AccountLevel.AmountsAndCategories && row.FixedCategory is null;
+
     private static void ComputeCategoryLater(List<(Transaction Transaction, ImportRow Row)> rows, Account account, Transaction transaction, ImportRow row)
     {
-        if (account.Level == AccountLevel.AmountsAndCategories && row.FixedCategory is null)
+        if (RecomputesSavedCategory(account.Level, row))
         {
             rows.Add((transaction, row));
         }
