@@ -16,6 +16,8 @@
     <SolidColorBrush x:Key="Soft" Color="#1c3540" />
     <SolidColorBrush x:Key="Good" Color="#86d6ab" />
     <SolidColorBrush x:Key="Bad" Color="#f59aa8" />
+    <!-- The partner's part, where both people show side by side. -->
+    <SolidColorBrush x:Key="Violet" Color="#b69be6" />
 
     <StaticResource x:Key="ComboBoxBackground" ResourceKey="Raised" />
     <StaticResource x:Key="ComboBoxBorderBrush" ResourceKey="Edge" />

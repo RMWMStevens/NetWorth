@@ -32,7 +32,7 @@ public sealed class ImportHouseholdScreenTests
 
         var view = window.FindControl<ImportView>("ImportView")!;
         Assert.True(view.IsVisible);
-        Assert.False(window.FindControl<ScrollViewer>("PlaceholderView")!.IsVisible);
+        Assert.False(window.FindControl<SharedAccountView>("SharedAccountView")!.IsVisible);
         var buttons = view.GetVisualDescendants().OfType<Button>().ToList();
         Assert.Equal(2, buttons.Count);
         Assert.All(buttons, button => Assert.True(button.Bounds.Height >= 44, $"'{button.Content}' is {button.Bounds.Height} high"));
@@ -180,8 +180,9 @@ public sealed class ImportHouseholdScreenTests
         Assert.True(view.IsVisible);
         var texts = view.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text).ToList();
         Assert.Contains(texts, text => text is not null && text.Contains("NL00TEST0000000001", StringComparison.Ordinal));
-        var comboBoxes = view.GetVisualDescendants().OfType<ComboBox>().ToList();
-        Assert.Equal(2, comboBoxes.Count);
+        // Owner and level of the account, and whose an IBAN to add is.
+        var comboBoxes = view.GetVisualDescendants().OfType<ComboBox>().Where(box => box.IsEffectivelyVisible).ToList();
+        Assert.Equal(3, comboBoxes.Count);
         Assert.All(comboBoxes, box => Assert.True(box.Bounds.Height >= 44, $"a box is {box.Bounds.Height} high"));
         var save = view.FindControl<Button>("SaveButton")!;
         Assert.True(save.Bounds.Height >= 44, $"Save is {save.Bounds.Height} high");
@@ -204,7 +205,7 @@ public sealed class ImportHouseholdScreenTests
         Assert.Equal(row.AutomationName, AutomationProperties.GetName(item));
         var remove = view.FindControl<Button>("RemoveOwnIbanButton")!;
         Assert.All(
-            new Control[] { item, remove, add, view.FindControl<TextBox>("NewIbanBox")!, view.FindControl<TextBox>("NewIbanNameBox")! },
+            new Control[] { item, remove, add, view.FindControl<TextBox>("NewIbanBox")!, view.FindControl<TextBox>("NewIbanNameBox")!, view.FindControl<ComboBox>("NewOwnerBox")!, view.FindControl<ComboBox>("OwnOwnerBox")! },
             control => Assert.True(control.Bounds.Height >= 44, $"{control.Name} is {control.Bounds.Height} high"));
         Assert.Equal(model.Texts.OwnIbanLabel, AutomationProperties.GetName(view.FindControl<TextBox>("NewIbanBox")!));
         Assert.Equal(model.Texts.OwnIbanNameOptional, AutomationProperties.GetName(view.FindControl<TextBox>("NewIbanNameBox")!));

@@ -34,8 +34,8 @@ internal static class ChartParts
         }
     }
 
-    public static FormattedText Label(string text, IBrush brush) =>
-        new(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Typeface.Default, 11, brush);
+    public static FormattedText Label(string text, IBrush brush, double size = 11) =>
+        new(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Typeface.Default, size, brush);
 
     // How many months sit between two month labels, so the labels stay at least 64 px apart:
     // rounded up, because rounding down lets them slip under that.

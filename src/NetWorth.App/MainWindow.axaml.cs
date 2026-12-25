@@ -17,6 +17,7 @@ public partial class MainWindow : Window
     private HouseholdViewModel? _household;
     private TransactionsViewModel? _transactions;
     private ValuesViewModel? _values;
+    private SharedAccountViewModel? _shared;
     private bool _wired;
 
     // Without a vault, as the tests build the window: the data menu stays disabled.
@@ -77,7 +78,9 @@ public partial class MainWindow : Window
         _household = new HouseholdViewModel(() => _session, () => main.Texts);
         _transactions = new TransactionsViewModel(() => _session, () => main.Texts, _filters);
         _values = new ValuesViewModel(() => _session, () => main.Texts, _filters);
+        _shared = new SharedAccountViewModel(() => _session, () => main.Texts, _filters);
         FiltersView.DataContext = _filters;
+        SharedAccountView.DataContext = _shared;
         ValuesView.DataContext = _values;
         OverviewView.DataContext = _overview;
         SpendingView.DataContext = _spending;
@@ -101,6 +104,7 @@ public partial class MainWindow : Window
                 _household.RefreshTexts();
                 _transactions.RefreshTexts();
                 _values.RefreshTexts();
+                _shared.RefreshTexts();
             }
         };
         ShowScreen(main.Selected.Screen);
@@ -113,7 +117,8 @@ public partial class MainWindow : Window
         var fixedCosts = screen == Screen.FixedCosts;
         var transactions = screen == Screen.Transactions;
         var values = screen == Screen.Values;
-        PlaceholderView.IsVisible = screen == Screen.SharedAccount;
+        var shared = screen == Screen.SharedAccount;
+        SharedAccountView.IsVisible = shared;
         FixedCostsView.IsVisible = fixedCosts;
         ValuesView.IsVisible = values;
         OverviewView.IsVisible = overview;
@@ -122,8 +127,13 @@ public partial class MainWindow : Window
         HouseholdView.IsVisible = screen == Screen.Household;
         TransactionsView.IsVisible = transactions;
         // The filter bar shows only on a screen that uses the filters.
-        var filtered = overview || spending || fixedCosts || transactions || values;
+        var filtered = overview || spending || fixedCosts || transactions || values || shared;
         FiltersView.IsVisible = filtered;
+        // The split shows both people's parts in full, so "joint accounts count for half" would be wrong there.
+        if (_filters is not null)
+        {
+            _filters.HidesJointNote = shared;
+        }
 
         // A filter pick refreshes only the visible screen; this method refreshes a screen when it
         // opens, so a hidden screen reads nothing.
@@ -150,6 +160,11 @@ public partial class MainWindow : Window
         if (_values is not null)
         {
             _values.IsShown = values;
+        }
+
+        if (_shared is not null)
+        {
+            _shared.IsShown = shared;
         }
 
         if (filtered)
@@ -180,6 +195,11 @@ public partial class MainWindow : Window
         if (values)
         {
             _values?.Refresh();
+        }
+
+        if (shared)
+        {
+            _shared?.Refresh();
         }
 
         if (screen == Screen.Household)
@@ -221,6 +241,7 @@ public partial class MainWindow : Window
         _spending?.Refresh();
         _fixedCosts?.Refresh();
         _household?.Refresh();
+        _shared?.Refresh();
         _import?.Clear();
         if (_values is not null)
         {

@@ -75,12 +75,7 @@
                        Text="{Binding Selected.Title}" />
 
             <Panel x:Name="ScreenHost" Margin="16,8,16,16">
-              <ScrollViewer x:Name="PlaceholderView">
-                <TextBlock x:Name="Placeholder"
-                           Foreground="{StaticResource Muted}"
-                           TextWrapping="Wrap"
-                           Text="{Binding Texts.NotBuiltYet}" />
-              </ScrollViewer>
+              <local:SharedAccountView x:Name="SharedAccountView" IsVisible="False" />
               <local:OverviewView x:Name="OverviewView" IsVisible="False" />
               <local:SpendingView x:Name="SpendingView" IsVisible="False" />
               <local:FixedCostsView x:Name="FixedCostsView" IsVisible="False" />

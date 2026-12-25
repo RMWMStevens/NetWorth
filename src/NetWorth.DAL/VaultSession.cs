@@ -346,9 +346,20 @@ public sealed class VaultSession : IDisposable
     public void AddOwnIban(OwnIban own)
     {
         using var command = _connection.CreateCommand();
-        command.CommandText = "INSERT INTO OwnIbans (Iban, Name) VALUES ($iban, $name)";
+        command.CommandText = "INSERT INTO OwnIbans (Iban, Name, Owner) VALUES ($iban, $name, $owner)";
         command.Parameters.AddWithValue("$iban", own.Iban);
         command.Parameters.AddWithValue("$name", own.Name);
+        command.Parameters.AddWithValue("$owner", own.Owner is { } owner ? (int)owner : DBNull.Value);
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>Says whose an own account without a bank file is; null when that is not said.</summary>
+    public void SetOwnIbanOwner(string iban, AccountOwner? owner)
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = "UPDATE OwnIbans SET Owner = $owner WHERE Iban = $iban";
+        command.Parameters.AddWithValue("$iban", iban);
+        command.Parameters.AddWithValue("$owner", owner is { } said ? (int)said : DBNull.Value);
         command.ExecuteNonQuery();
     }
 
@@ -356,12 +367,13 @@ public sealed class VaultSession : IDisposable
     public IReadOnlyList<OwnIban> ListOwnIbans()
     {
         using var command = _connection.CreateCommand();
-        command.CommandText = "SELECT Iban, Name FROM OwnIbans ORDER BY Name, Iban";
+        command.CommandText = "SELECT Iban, Name, Owner FROM OwnIbans ORDER BY Name, Iban";
         using var reader = command.ExecuteReader();
         var ibans = new List<OwnIban>();
         while (reader.Read())
         {
-            ibans.Add(new OwnIban(reader.GetString(0), reader.GetString(1)));
+            AccountOwner? owner = reader.IsDBNull(2) ? null : (AccountOwner)reader.GetInt32(2);
+            ibans.Add(new OwnIban(reader.GetString(0), reader.GetString(1), owner));
         }
 
         return ibans;
