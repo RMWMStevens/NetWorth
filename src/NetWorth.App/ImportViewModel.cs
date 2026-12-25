@@ -659,16 +659,21 @@ public sealed class ImportViewModel : INotifyPropertyChanged
             NoPaymentsSaved = !state.SavesPayments,
         };
         var keyed = ImportKey.Assign(groupRows, state.Level);
+        // The import reads its own earlier adds inside the file's transaction, so a second row with
+        // a key this file already added matches against that add, not against the stored rows.
+        var ownHashes = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var item in keyed)
         {
-            state.Hashes.TryGetValue(item.DedupKey, out var hash);
-            var match = BankImporter.Match(hash, item, state.Level);
+            ownHashes.TryGetValue(item.DedupKey, out var ownHash);
+            state.Hashes.TryGetValue(item.DedupKey, out var storedHash);
+            var match = BankImporter.Match(ownHash ?? storedHash, item, state.Level);
             if (match == BankImporter.RowMatch.New)
             {
                 part.New++;
                 if (state.SavesPayments)
                 {
                     part.AddedHashes.Add(new KeyValuePair<string, string>(item.DedupKey, item.ContentHash));
+                    ownHashes[item.DedupKey] = item.ContentHash;
                     part.AddedBalances.Add(BankImporter.BalanceRowOf(item.Row, state.NextId++));
                 }
             }
@@ -679,6 +684,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
                 if (state.SavesPayments)
                 {
                     part.AddedHashes.Add(new KeyValuePair<string, string>(item.DedupKey, item.ContentHash));
+                    ownHashes[item.DedupKey] = item.ContentHash;
                 }
             }
             else if (match == BankImporter.RowMatch.Known)

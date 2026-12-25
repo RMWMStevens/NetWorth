@@ -329,6 +329,54 @@ public sealed class ImportViewModelTests : IDisposable
     }
 
     [Fact]
+    public void UseFiles_TwoRowsWithTheSameVolgnr_TheSecondCountsAsKnown()
+    {
+        var model = NewModel();
+        // A hand-merged export can hold one Volgnr twice; the import reads its own earlier add, so
+        // the second row is known, not new.
+        var lines = File.ReadAllLines(TestFiles.PathOf("rabobank.csv")).ToList();
+        lines.Add(lines[1]);
+        var path = _temp.PathTo("duplicate.csv");
+        File.WriteAllLines(path, lines);
+
+        model.UseFiles([path]);
+
+        var row = Assert.Single(model.ReadyRows);
+        Assert.Equal((5, 1), (row.New, row.Known));
+
+        model.Accounts[0].ChooseOwner(AccountOwner.Me);
+        model.Import();
+
+        var report = Assert.Single(model.ReportRows);
+        Assert.Equal((row.New, row.Known), (report.New, report.Known));
+        Assert.Equal(row.BalanceText, report.BalanceText);
+    }
+
+    [Fact]
+    public void UseFiles_TwoRowsWithTheSameVolgnrAndOtherContent_StopsTheFile()
+    {
+        var model = NewModel();
+        var lines = File.ReadAllLines(TestFiles.PathOf("rabobank.csv")).ToList();
+        lines.Add(lines[1].Replace("\"+1000,00\",\"+1000,00\"", "\"+999,00\",\"+999,00\"", StringComparison.Ordinal));
+        var path = _temp.PathTo("duplicate-changed.csv");
+        File.WriteAllLines(path, lines);
+
+        model.UseFiles([path]);
+
+        // The second row has the key of the first with other content, so the whole file stops, as
+        // the import will do.
+        var row = Assert.Single(model.ReadyRows);
+        Assert.True(row.Stopped);
+        Assert.Contains("Same key, other content", row.BalanceText, StringComparison.Ordinal);
+
+        model.Accounts[0].ChooseOwner(AccountOwner.Me);
+        model.Import();
+
+        Assert.True(Assert.Single(model.ReportRows).Stopped);
+        Assert.Empty(Session.ListAccounts());
+    }
+
+    [Fact]
     public void Import_ReportShowsTheOwnerTheDatesAndToLookAt()
     {
         var model = NewModel();
