@@ -418,6 +418,111 @@ public sealed class MoreInfoTests
     }
 
     [AvaloniaFact]
+    public void MoreInfo_ALanguageSwitchOnImport_KeepsTheRefusedFileInfoOpen()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        using var session = MemoryDatabase.Open();
+        LookTests.Fill(session);
+        var window = new MainWindow(session, vault, Language.English, _ => { });
+        try
+        {
+            window.Show();
+            window.Width = 1920;
+            window.Height = 1080;
+            var main = (MainViewModel)window.DataContext!;
+            main.Selected = main.Screens.Single(item => item.Screen == Screen.Import);
+            Dispatcher.UIThread.RunJobs();
+
+            var import = (ImportViewModel)window.FindControl<ImportView>("ImportView")!.DataContext!;
+            var good = temp.PathTo("rabobank.csv");
+            File.Copy(TestFiles.PathOf("rabobank.csv"), good);
+            var refused = temp.PathTo("unknown.csv");
+            File.WriteAllText(refused, "First,Second\nVoorbeeldregel,1\n");
+            import.UseFiles([good, refused]);
+            Dispatcher.UIThread.RunJobs();
+
+            var view = window.FindControl<Control>("ImportView")!;
+            MoreInfo RefusedInfo() => view.GetVisualDescendants().OfType<MoreInfo>().First(info => info.About == "unknown.csv");
+            var info = RefusedInfo();
+            info.IsOpen = true;
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(BoxOf(info).IsVisible);
+            var english = Part<StackPanel>(info, "Paragraphs").Children.OfType<TextBlock>().First().Text;
+
+            // An owner pick re-reads the ready rows; the open (i) stays open.
+            foreach (var account in import.Accounts)
+            {
+                account.ChooseOwner(AccountOwner.Me);
+            }
+
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(RefusedInfo().IsOpen, "an owner pick closed the (i) of the refused file");
+
+            main.LanguageIndex = (int)Language.Dutch;
+            Dispatcher.UIThread.RunJobs();
+
+            var after = RefusedInfo();
+            Assert.True(after.IsOpen, "a language switch closed the (i) of the refused file");
+            Assert.True(BoxOf(after).IsVisible);
+            var dutch = Part<StackPanel>(after, "Paragraphs").Children.OfType<TextBlock>().First().Text;
+            Assert.NotEqual(english, dutch);
+            Assert.Equal(Assert.Single(import.RefusedLines).More!.Split('\n')[0], dutch);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public void MoreInfo_ALanguageSwitchOnHousehold_KeepsTheStricterLevelInfoOpen()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        using var session = MemoryDatabase.Open();
+        LookTests.Fill(session);
+        var window = new MainWindow(session, vault, Language.English, _ => { });
+        try
+        {
+            window.Show();
+            window.Width = 1920;
+            window.Height = 1080;
+            var main = (MainViewModel)window.DataContext!;
+            main.Selected = main.Screens.Single(item => item.Screen == Screen.Household);
+            Dispatcher.UIThread.RunJobs();
+
+            var household = (HouseholdViewModel)window.FindControl<HouseholdView>("HouseholdView")!.DataContext!;
+            var english = Texts.For(Language.English);
+            household.LevelIndex = (int)AccountLevel.BalancesOnly;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(english.LevelStricterNote, household.Note);
+
+            var view = window.FindControl<Control>("HouseholdView")!;
+            var info = view.GetVisualDescendants().OfType<MoreInfo>().First(item => item.More == english.LevelStricterNoteMore);
+            info.IsOpen = true;
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(BoxOf(info).IsVisible);
+
+            main.LanguageIndex = (int)Language.Dutch;
+            Dispatcher.UIThread.RunJobs();
+
+            var dutch = Texts.For(Language.Dutch);
+            Assert.True(info.IsOpen, "a language switch closed the (i) of the stricter-level warning");
+            Assert.True(BoxOf(info).IsVisible);
+            Assert.Equal(dutch.LevelStricterNote, household.Note);
+            var paragraph = Part<StackPanel>(info, "Paragraphs").Children.OfType<TextBlock>().First().Text;
+            Assert.Equal(dutch.LevelStricterNoteMore.Split('\n')[0], paragraph);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
     public void Household_WithEveryInfoClosed_Fits1920x1080WithoutScrolling()
     {
         using var temp = new TempFolder();

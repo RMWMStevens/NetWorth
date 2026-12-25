@@ -443,6 +443,36 @@ public sealed class ImportViewModelTests : IDisposable
     }
 
     [Fact]
+    public void RefreshTexts_AfterALanguageSwitch_ReReadsTheSameLinesAndEntries()
+    {
+        var model = NewModel();
+        model.UseFiles([CopyOf("rabobank.csv"), UnknownFile()]);
+        var line = Assert.Single(model.RefusedLines);
+        var englishLine = line.Text;
+
+        _language = Language.Dutch;
+        model.RefreshTexts();
+
+        // The refused line is the same object with the new words, so an open (i) on it stays open.
+        Assert.Same(line, Assert.Single(model.RefusedLines));
+        Assert.NotEqual(englishLine, line.Text);
+        Assert.Contains("IBAN/BBAN", line.More, StringComparison.Ordinal);
+
+        model.Accounts[0].ChooseOwner(AccountOwner.Me);
+        model.Import();
+        var entry = Assert.Single(model.LookAtEntries);
+        var dutchTitle = entry.Title;
+
+        _language = Language.English;
+        model.RefreshTexts();
+
+        // The look-at entry is the same object too.
+        Assert.Same(entry, Assert.Single(model.LookAtEntries));
+        Assert.NotEqual(dutchTitle, entry.Title);
+        Assert.Equal(string.Format(model.Texts.FileNotReadTitle, "unknown.csv"), entry.Title);
+    }
+
+    [Fact]
     public void UseFiles_WithANameOnPaymentsToTheNewIban_FillsTheOwner()
     {
         var mine = Session.AddAccount(1);

@@ -25,6 +25,9 @@ public sealed partial class HouseholdViewModel : INotifyPropertyChanged
     private string? _error;
     private string? _note;
     private bool _noteIsWarning;
+    // Set while a language switch replaces the account list: the pickers report no selection for a
+    // moment then, and the note must not clear, so an open (i) on it stays open.
+    private bool _replacingAccounts;
     private List<(OwnIban Own, int Payments)> _ownRead = [];
     private OwnIbanRow? _selectedOwnIban;
     private string _newIban = "";
@@ -74,7 +77,10 @@ public sealed partial class HouseholdViewModel : INotifyPropertyChanged
             Changed(nameof(LevelIndex));
             Changed(nameof(TransferIban));
             Changed(nameof(AsksTransferIban));
-            SetNote(null, false);
+            if (!_replacingAccounts)
+            {
+                SetNote(null, false);
+            }
         }
     }
 
@@ -527,11 +533,20 @@ public sealed partial class HouseholdViewModel : INotifyPropertyChanged
         // New rows carry the new language; the same list instance would leave the old words drawn.
         var previousId = Selected?.Id;
         var today = DateOnly.FromDateTime(_clock.GetLocalNow().DateTime);
-        Accounts = Accounts.Select(row => new AccountRow(row.Account, () => Texts, row.Data, today)).ToList();
-        Changed(nameof(Accounts));
-        _selected = Accounts.FirstOrDefault(row => row.Id == previousId) ?? Accounts.FirstOrDefault();
-        Changed(nameof(Selected));
-        Changed(nameof(HasSelection));
+        _replacingAccounts = true;
+        try
+        {
+            Accounts = Accounts.Select(row => new AccountRow(row.Account, () => Texts, row.Data, today)).ToList();
+            Changed(nameof(Accounts));
+            _selected = Accounts.FirstOrDefault(row => row.Id == previousId) ?? Accounts.FirstOrDefault();
+            Changed(nameof(Selected));
+            Changed(nameof(HasSelection));
+        }
+        finally
+        {
+            _replacingAccounts = false;
+        }
+
         UpdateNote();
         ShowOwnIbans();
     }
