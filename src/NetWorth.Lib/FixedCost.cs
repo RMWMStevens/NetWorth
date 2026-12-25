@@ -13,6 +13,9 @@ public sealed record FixedCost(
     DateOnly AmountSince,
     bool IsRise)
 {
+    /// <summary>The payments of the series this cost was found from.</summary>
+    public IReadOnlyList<long> PaymentIds { get; init; } = [];
+
     public long PerYearCents => AmountCents * Interval switch
     {
         FixedCostInterval.Monthly => 12,

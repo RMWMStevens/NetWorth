@@ -89,8 +89,7 @@ public sealed class FixedCostsViewModel : INotifyPropertyChanged
                 var (flows, payments, _) = SpendingPanels.Read(session, _filters);
                 _flows = flows;
                 _found = FixedCostPanels.Find(payments);
-                var noPayee = session.ListAccounts().Count(account =>
-                    account.Level != AccountLevel.Everything && account.Currency == "EUR" && _filters.ShareOf(account) > 0);
+                var noPayee = FixedCostPanels.AccountsWithoutPayee(session.ListAccounts(), _filters);
                 NoPayeeNote = noPayee > 0 ? string.Format(Texts.NoPayeeNote, noPayee) : null;
             }
         }

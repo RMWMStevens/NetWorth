@@ -1,6 +1,6 @@
 # Screens
 
-Source: the first design of the app, and own transfers by IBAN and by hand. Only the owner's decisions are here.
+Source: the first design of the app, own transfers by IBAN and by hand, and the forecast until the next salary. Only the owner's decisions are here.
 
 ## 1. Which extras does the app get?
 
@@ -41,5 +41,47 @@ Source: the first design of the app, and own transfers by IBAN and by hand. Only
 **Alternatives**
 - **With the name (chosen):** as above.
 - Only IBANs: the same panel without the name field.
+
+**Why:** not recorded. **Undo:** easy.
+
+## 5. How does the forecast know which money coming in is a salary?
+
+**Decision:** the app finds it itself: money that comes in every month or every 4 weeks from the same payer (3 payments needed), and of several only those at least half as large as the largest (the owner, 2026-12-25).
+
+**Alternatives**
+- **Found by itself (chosen):** no settings, and a small monthly benefit is not a salary.
+- Tick the payers: the app lists the regular money coming in and you tick the salaries. More screen work and a stored setting.
+- Type the day: the salary day of the month under Household. Easy to follow, but kept up to date by hand.
+
+**Why:** not recorded. **Undo:** easy.
+
+## 6. With two salaries, how far does the forecast run?
+
+**Decision:** to the first one expected; with one person picked, to that person's salary (the owner, 2026-12-25).
+
+**Alternatives**
+- **To the first one (chosen).**
+- To the largest one: a smaller salary that comes earlier is added to the balance on its day.
+
+**Why:** not recorded. **Undo:** easy.
+
+## 7. Which accounts make up the expected balance?
+
+**Decision:** those on which the app finds a salary or a fixed cost, named on the panel (the owner, 2026-12-25).
+
+**Alternatives**
+- **Those with a salary or fixed cost (chosen):** savings accounts stay out by themselves.
+- Tick them: a tick per account under Household, a stored setting and a database change.
+- All accounts: savings too, so the number says what there is in total, not what can be spent.
+
+**Why:** not recorded. **Undo:** easy.
+
+## 8. Is a regular transfer out of those accounts part of the forecast?
+
+**Decision:** yes, a transfer such as money to savings on the 10th is still to come, like a fixed cost; a move between two counted accounts changes nothing (the owner, 2026-12-25).
+
+**Alternatives**
+- **Subtract it (chosen).**
+- Leave it out, as in the mockup: only fixed costs and usual spending, so the expected amount is too high by such a transfer.
 
 **Why:** not recorded. **Undo:** easy.

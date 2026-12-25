@@ -78,7 +78,7 @@ public static class FixedCosts
         return found;
     }
 
-    private static (RuleKind Kind, string Key)? PayeeOf(PaymentFields fields) => RuleKey.For(fields) is { } match
+    internal static (RuleKind Kind, string Key)? PayeeOf(PaymentFields fields) => RuleKey.For(fields) is { } match
         ? (match.Kind, match.Kind == RuleKind.Iban ? Ibans.KeyOf(match.Key) : match.Key.ToUpperInvariant())
         : null;
 
@@ -223,7 +223,10 @@ public static class FixedCosts
             latest.Date,
             yearAgo?.CostCents,
             sinceNewAmount[^1].Date,
-            isRise);
+            isRise)
+        {
+            PaymentIds = series.Select(payment => payment.Id).ToList(),
+        };
     }
 
     // The series that ends at a payment, newest first. Each step back goes to the payment with the
