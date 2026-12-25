@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 
 namespace NetWorth.App;
 
@@ -28,6 +29,29 @@ public partial class OverviewView : UserControl
             Strip.Rows = narrow ? 0 : 1;
             Strip.Columns = narrow ? 2 : 0;
         };
+        // A panel that appears or disappears changes the columns its row divides over. The layout
+        // waits for the next turn: setting the columns inside the property notification re-enters it.
+        foreach (var panel in new[] { FlowsPanel, ForecastBox })
+        {
+            panel.PropertyChanged += (_, args) =>
+            {
+                if (args.Property == IsVisibleProperty)
+                {
+                    Dispatcher.UIThread.Post(() => LayoutCharts(ChartsRow.Bounds.Width));
+                }
+            };
+        }
+
+        foreach (var panel in new[] { SpendingPanel, NoticesPanel })
+        {
+            panel.PropertyChanged += (_, args) =>
+            {
+                if (args.Property == IsVisibleProperty)
+                {
+                    Dispatcher.UIThread.Post(() => LayoutLists(ListsRow.Bounds.Width));
+                }
+            };
+        }
     }
 
     private OverviewViewModel Model => (OverviewViewModel)DataContext!;
@@ -41,25 +65,37 @@ public partial class OverviewView : UserControl
     private void LayoutCharts(double width)
     {
         var stacked = width < StackBelowWidth;
-        ChartsRow.ColumnDefinitions = new ColumnDefinitions(stacked ? "*" : "2*,*,*");
-        ChartsRow.RowDefinitions = new RowDefinitions(stacked ? "Auto,Auto,Auto" : "Auto");
-        Place(stacked, ChartPanel, FlowsPanel, ForecastBox);
+        var panels = new[] { ChartPanel, FlowsPanel, ForecastBox };
+        var visible = panels.Where(panel => panel.IsVisible).ToList();
+        ChartsRow.ColumnDefinitions = new ColumnDefinitions(
+            stacked ? "*" : string.Join(',', visible.Select((panel, index) => index == 0 ? "2*" : "*")));
+        ChartsRow.RowDefinitions = new RowDefinitions(
+            stacked ? string.Join(',', Enumerable.Repeat("Auto", visible.Count)) : "Auto");
+        Place(stacked, panels, visible);
     }
 
     private void LayoutLists(double width)
     {
         var stacked = width < StackBelowWidth;
-        ListsRow.ColumnDefinitions = new ColumnDefinitions(stacked ? "*" : "*,*,*");
-        ListsRow.RowDefinitions = new RowDefinitions(stacked ? "Auto,Auto,Auto" : "Auto");
-        Place(stacked, AccountsPanel, SpendingPanel, NoticesPanel);
+        var panels = new[] { AccountsPanel, SpendingPanel, NoticesPanel };
+        var visible = panels.Where(panel => panel.IsVisible).ToList();
+        // The spending list takes a larger share of the width, so its bars stay wide enough to read.
+        ListsRow.ColumnDefinitions = new ColumnDefinitions(
+            stacked ? "*" : string.Join(',', visible.Select(panel => ReferenceEquals(panel, SpendingPanel) ? "1.4*" : "*")));
+        ListsRow.RowDefinitions = new RowDefinitions(
+            stacked ? string.Join(',', Enumerable.Repeat("Auto", visible.Count)) : "Auto");
+        Place(stacked, panels, visible);
     }
 
-    private static void Place(bool stacked, params Border[] panels)
+    // Every panel gets a cell that exists: the visible ones in their own column, a hidden one in
+    // the first, so a measure always finds its column among the definitions.
+    private static void Place(bool stacked, Border[] panels, List<Border> visible)
     {
         for (var index = 0; index < panels.Length; index++)
         {
-            Grid.SetRow(panels[index], stacked ? index : 0);
-            Grid.SetColumn(panels[index], stacked ? 0 : index);
+            var cell = visible.IndexOf(panels[index]);
+            Grid.SetRow(panels[index], stacked && cell >= 0 ? cell : 0);
+            Grid.SetColumn(panels[index], !stacked && cell >= 0 ? cell : 0);
         }
     }
 }

@@ -173,6 +173,96 @@ public class OverviewWindowTests
         }
     }
 
+    [AvaloniaFact]
+    public void Overview_At1360_KeepsTheSpendingBarsWideEnoughToRead()
+    {
+        using var temp = new TempFolder();
+        var (vault, session) = OpenWithData(temp);
+        var account = session.FindAccount("NL00TEST0000000001", "EUR")!;
+        var lastFullMonth = new DateOnly(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(-1);
+        session.Pay(account, lastFullMonth.AddDays(4), -100_000, Category.Housing);
+        session.Pay(account, lastFullMonth.AddDays(5), -50_000, Category.Groceries);
+        session.Pay(account, lastFullMonth.AddDays(6), 300_000, Category.Income);
+
+        var window = new MainWindow(session, vault, Language.English, _ => { });
+        try
+        {
+            window.Show();
+            window.Width = 1360;
+            window.Height = 850;
+            Dispatcher.UIThread.RunJobs();
+
+            var overview = Find<OverviewView>(window, "OverviewView");
+            var bars = Find<Border>(overview, "SpendingPanel").GetVisualDescendants().OfType<ShareBar>().ToList();
+            Assert.NotEmpty(bars);
+            Assert.All(bars, bar => Assert.True(bar.Bounds.Width >= 40, $"a spending bar is only {bar.Bounds.Width:0} px wide at 1360"));
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public void Overview_WithoutPayments_GivesTheVisiblePanelsTheWholeWidth()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        var session = MemoryDatabase.Open();
+        // Two accounts that share only their month balances, the first one's data stopping two
+        // months before the second: no payments, but a line to look at.
+        var january = temp.PathTo("rabobank.csv");
+        File.Copy(TestFiles.PathOf("rabobank.csv"), january);
+        ImportBalancesOnly(session, january, "NL00TEST0000000001");
+        var march = temp.PathTo("rabobank-march.csv");
+        var lines = File.ReadAllLines(TestFiles.PathOf("rabobank.csv"));
+        var row = lines[1]
+            .Replace("NL00TEST0000000001", "NL00TEST0000000009", StringComparison.Ordinal)
+            .Replace("\"1\",\"2026-01-02\"", "\"6\",\"2026-03-02\"", StringComparison.Ordinal)
+            .Replace("\"+1000,00\",\"+1000,00\"", "\"+100,00\",\"+100,00\"", StringComparison.Ordinal);
+        File.WriteAllLines(march, [lines[0], row]);
+        ImportBalancesOnly(session, march, "NL00TEST0000000009");
+
+        var window = new MainWindow(session, vault, Language.English, _ => { });
+        try
+        {
+            window.Show();
+            window.Width = 1920;
+            window.Height = 1080;
+            Dispatcher.UIThread.RunJobs();
+
+            var overview = Find<OverviewView>(window, "OverviewView");
+            var panels = overview.GetVisualDescendants().OfType<Border>().ToList();
+            var chart = panels.Single(border => border.Name == "ChartPanel");
+            var accounts = panels.Single(border => border.Name == "AccountsPanel");
+            var notices = panels.Single(border => border.Name == "NoticesPanel");
+            Assert.False(panels.Single(border => border.Name == "FlowsPanel").IsVisible);
+            Assert.False(panels.Single(border => border.Name == "ForecastBox").IsVisible);
+            Assert.False(panels.Single(border => border.Name == "SpendingPanel").IsVisible);
+            Assert.True(notices.IsVisible);
+
+            // The chart takes the whole row, and To look at sits directly beside Accounts.
+            var chartsRow = Find<Grid>(overview, "ChartsRow");
+            Assert.True(
+                Math.Abs(chart.Bounds.Width - chartsRow.Bounds.Width) < 1,
+                $"the chart is {chart.Bounds.Width:0} px in a row of {chartsRow.Bounds.Width:0} px");
+            var gap = notices.Bounds.X - (accounts.Bounds.X + accounts.Bounds.Width);
+            Assert.True(gap < 20, $"the gap between Accounts and To look at is {gap:0} px");
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    private static void ImportBalancesOnly(VaultSession session, string path, string iban) =>
+        new BankImporter().ImportFile(session, path, new Dictionary<AccountKey, NewAccountChoice>
+        {
+            [new AccountKey(iban, "EUR")] = new(AccountOwner.Me, AccountLevel.BalancesOnly),
+        });
+
     [AvaloniaTheory]
     [InlineData(1920, 1080)]
     [InlineData(1360, 800)]
