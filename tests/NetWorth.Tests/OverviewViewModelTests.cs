@@ -568,4 +568,38 @@ public sealed class OverviewViewModelTests : IDisposable
         Assert.Equal(string.Format(_texts.AccountStopsAt, stopped.DisplayName(), "30 Nov"), notice.Title);
         Assert.Equal(string.Format(_texts.AccountStopsDetail, "December"), notice.Detail);
     }
+
+    [Fact]
+    public void Refresh_WithANonEuroAccountBehindTheNewest_LeavesItOutOfTheAmberRule()
+    {
+        var euro = Session.AddAccount(1);
+        var usd = new Account { Iban = FakeData.Account(9), Currency = "USD", Owner = AccountOwner.Me, Level = AccountLevel.Everything };
+        Session.AddAccount(usd);
+        Session.Pay(euro, new DateOnly(2026, 12, 20), 1000, Category.Income);
+        Session.Pay(usd, new DateOnly(2026, 11, 1), 1000, Category.Income);
+
+        var (model, _) = NewModel(new DateTimeOffset(2026, 12, 24, 12, 0, 0, TimeSpan.Zero));
+
+        // Only euro accounts count: the dollar account stops seven weeks behind, but shows no
+        // amber date and gets no line to look at.
+        Assert.False(model.Accounts.Single(row => row.Name == usd.DisplayName()).IsBehind);
+        Assert.Empty(model.Notices);
+    }
+
+    [Fact]
+    public void Refresh_WithANonEuroAccountAsTheNewest_DoesNotMarkTheEuroAccountsAmber()
+    {
+        var euro = Session.AddAccount(1);
+        var usd = new Account { Iban = FakeData.Account(9), Currency = "USD", Owner = AccountOwner.Me, Level = AccountLevel.Everything };
+        Session.AddAccount(usd);
+        Session.Pay(euro, new DateOnly(2026, 11, 1), 1000, Category.Income);
+        Session.Pay(usd, new DateOnly(2026, 12, 20), 1000, Category.Income);
+
+        var (model, _) = NewModel(new DateTimeOffset(2026, 12, 24, 12, 0, 0, TimeSpan.Zero));
+
+        // The dollar account has the newest data, but it does not count: the euro account stays
+        // fresh and no line to look at appears.
+        Assert.False(model.Accounts.Single(row => row.Name == euro.DisplayName()).IsBehind);
+        Assert.Empty(model.Notices);
+    }
 }

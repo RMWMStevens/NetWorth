@@ -274,7 +274,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         var balancesNow = new List<ForecastAccount>();
         // The accounts and typed values grouped by what they are for, for the bands of the chart.
         var groups = new Dictionary<NetWorthGroup, List<AccountSeries>>();
-        var rowData = new List<(string Name, string OwnerName, DateOnly? UpTo, string Balance)>();
+        var rowData = new List<(string Name, string OwnerName, DateOnly? UpTo, string Balance, bool IsEuro)>();
         var accountDates = new List<(string Name, DateOnly UpTo)>();
         foreach (var account in accounts)
         {
@@ -298,31 +298,33 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
                     var ibanKeys = CategorizationInputs.IbanKeysOf(account).ToList();
                     balancesNow.Add(new ForecastAccount(account.Id, share, balances[^1].BalanceCents, upTo, ibanKeys));
                 }
-            }
 
-            if (dataUpTo is { } dated)
-            {
-                accountDates.Add((account.DisplayName(), dated));
+                if (dataUpTo is { } dated)
+                {
+                    accountDates.Add((account.DisplayName(), dated));
+                }
             }
 
             var balance = carried.Count > 0
                 ? AmountText.InCurrency(account.Currency, (long)Math.Round(share * carried[^1].BalanceCents, MidpointRounding.AwayFromZero), withCents: true)
                 : "-";
-            rowData.Add((account.DisplayName(), account.Owner.NameIn(Texts), dataUpTo, balance));
+            rowData.Add((account.DisplayName(), account.Owner.NameIn(Texts), dataUpTo, balance, account.Currency == "EUR"));
         }
 
-        // An account whose data stops more than StaleDays before the newest one shows its date amber,
-        // and gets a line to look at. The rule is the forecast's own, so the two cannot drift apart.
+        // A euro account whose data stops more than StaleDays before the newest euro account shows
+        // its date amber, and gets a line to look at. Only euro accounts count, as in the forecast.
+        // The forecast also needs payments, so an account that saves only balances can set the pace
+        // here while the forecast leaves it out.
         var newest = accountDates.Count == 0 ? (DateOnly?)null : accountDates.Max(dated => dated.UpTo);
         bool Behind(DateOnly? upTo) => upTo is { } date && newest is { } fresh && date < fresh.AddDays(-SalaryForecast.StaleDays);
-        foreach (var (name, ownerName, upTo, balance) in rowData)
+        foreach (var (name, ownerName, upTo, balance, isEuro) in rowData)
         {
             rows.Add(new OverviewAccountRow(
                 name,
                 ownerName,
                 upTo is { } last ? DisplayText.Date(last, today) : "-",
                 balance,
-                IsBehind: Behind(upTo)));
+                IsBehind: isEuro && Behind(upTo)));
         }
 
         _accountsStop = BuildAccountsStop(accountDates.Where(dated => Behind(dated.UpTo)).ToList(), today);
