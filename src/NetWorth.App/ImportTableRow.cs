@@ -27,7 +27,8 @@ public sealed class ImportTableRow : INotifyPropertyChanged
     /// <summary>Whose the account is; shown in the report only.</summary>
     public string? OwnerName { get; init; }
 
-    public required string PeriodText { get; init; }
+    /// <summary>The booking dates of the file's rows for this account; empty in the report, which has no period column.</summary>
+    public string PeriodText { get; init; } = "";
 
     public int New { get; init; }
 

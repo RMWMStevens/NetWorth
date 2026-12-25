@@ -71,8 +71,6 @@ internal sealed class BankImporter
                 Owner = account.Owner,
                 SumsAllRows = bank == Bank.TradeRepublic,
                 AsksTransferIban = bank == Bank.TradeRepublic && account.TransferIban is null,
-                PeriodFrom = groupRows.Min(row => row.BookingDate),
-                PeriodTo = groupRows.Max(row => row.BookingDate),
             };
             report.Accounts.Add(accountReport);
             touched.Add((account, accountReport));
