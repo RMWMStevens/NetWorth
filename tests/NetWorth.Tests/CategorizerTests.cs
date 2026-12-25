@@ -157,4 +157,84 @@ public sealed class CategorizerTests
         Assert.Null(result.Category);
         Assert.Null(result.Why);
     }
+
+    [Fact]
+    public void Of_WithTwoShopsOnOneUnknownServicesIban_EachKeepsItsOwnCategory()
+    {
+        // The service is not one the app knows, so the IBAN keys the rule; the payee name keeps
+        // the two shops apart.
+        var rules = new List<CategoryRule>
+        {
+            new(1, 1, RuleKind.Iban, "NL00TEST0000000009", Category.Groceries, "Winkel Voorbeeld"),
+            new(2, 1, RuleKind.Iban, "NL00TEST0000000009", Category.Leisure, "Kantoor Voorbeeld"),
+        };
+
+        var first = Categorizer.Of(Fields(iban: "NL00TEST0000000009", name: "Winkel Voorbeeld"), Household, rules, null, null);
+        var second = Categorizer.Of(Fields(iban: "NL00TEST0000000009", name: "Kantoor Voorbeeld"), Household, rules, null, null);
+        var third = Categorizer.Of(Fields(iban: "NL00TEST0000000009", name: "Derde Voorbeeld"), Household, rules, null, null);
+
+        Assert.Equal(Category.Groceries, first.Category);
+        Assert.Equal(Category.Leisure, second.Category);
+        Assert.Null(third.Category);
+    }
+
+    [Fact]
+    public void Of_WithARuleLearnedWithoutAName_ItMatchesOnlyPaymentsWithoutOne()
+    {
+        var rules = new List<CategoryRule> { new(1, 1, RuleKind.Iban, "NL00TEST0000000009", Category.Groceries, "") };
+
+        var without = Categorizer.Of(Fields(iban: "NL00TEST0000000009"), Household, rules, null, null);
+        var with = Categorizer.Of(Fields(iban: "NL00TEST0000000009", name: "Winkel Voorbeeld"), Household, rules, null, null);
+
+        Assert.Equal(Category.Groceries, without.Category);
+        Assert.Null(with.Category);
+    }
+
+    [Fact]
+    public void Of_WithAnOldIbanRule_ItMatchesAsBefore()
+    {
+        // A rule from before the payee name existed has no name saved and catches every payment on
+        // the IBAN, with or without a payee name.
+        var rules = new List<CategoryRule> { new(1, 1, RuleKind.Iban, "NL00TEST0000000009", Category.Groceries) };
+
+        var with = Categorizer.Of(Fields(iban: "NL00TEST0000000009", name: "Winkel Voorbeeld"), Household, rules, null, null);
+        var without = Categorizer.Of(Fields(iban: "NL00TEST0000000009"), Household, rules, null, null);
+
+        Assert.Equal(Category.Groceries, with.Category);
+        Assert.Equal(Category.Groceries, without.Category);
+    }
+
+    [Fact]
+    public void Of_WithANamedAndAnOldRuleOnTheSameIban_TheNamedRuleWins()
+    {
+        var rules = new List<CategoryRule>
+        {
+            new(1, 1, RuleKind.Iban, "NL00TEST0000000009", Category.Transport),
+            new(2, 1, RuleKind.Iban, "NL00TEST0000000009", Category.Groceries, "Winkel Voorbeeld"),
+        };
+
+        var named = Categorizer.Of(Fields(iban: "NL00TEST0000000009", name: "Winkel Voorbeeld"), Household, rules, null, null);
+        var other = Categorizer.Of(Fields(iban: "NL00TEST0000000009", name: "Kantoor Voorbeeld"), Household, rules, null, null);
+
+        Assert.Equal(Category.Groceries, named.Category);
+        Assert.Equal(Category.Transport, other.Category);
+    }
+
+    [Fact]
+    public void Of_WithANameRuleOnTheShop_MatchesThePayeeWithAServiceSuffix()
+    {
+        // The rule keys on "Winkel Voorbeeld"; the next payment names the shop "via" the service,
+        // with another order number in the description.
+        var rules = new List<CategoryRule> { new(1, 1, RuleKind.Name, "Winkel Voorbeeld", Category.Groceries) };
+
+        var via = Categorizer.Of(Fields(name: "Winkel Voorbeeld via Mollie", description: "order 123"), Household, rules, null, null);
+        var by = Categorizer.Of(Fields(name: "Winkel Voorbeeld by Buckaroo", description: "order 456"), Household, rules, null, null);
+        var plain = Categorizer.Of(Fields(name: "Winkel Voorbeeld"), Household, rules, null, null);
+        var other = Categorizer.Of(Fields(name: "Kantoor Voorbeeld via Mollie", description: "order 789"), Household, rules, null, null);
+
+        Assert.Equal(Category.Groceries, via.Category);
+        Assert.Equal(Category.Groceries, by.Category);
+        Assert.Equal(Category.Groceries, plain.Category);
+        Assert.Null(other.Category);
+    }
 }

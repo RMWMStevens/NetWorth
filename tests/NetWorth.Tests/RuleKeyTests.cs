@@ -6,19 +6,27 @@ namespace NetWorth.Tests;
 public sealed class RuleKeyTests
 {
     [Fact]
-    public void For_WithEveryField_KeysOnTheCreditorId()
+    public void For_WithEveryField_KeysOnTheCreditorIdWithThePayeeName()
     {
         var key = RuleKey.For(new PaymentFields("NL00TEST0000000005", "Winkel Voorbeeld", "NL00ZZZ012345670000", "Boodschappen"));
 
-        Assert.Equal(new RuleKeyMatch(RuleKind.CreditorId, "NL00ZZZ012345670000"), key);
+        Assert.Equal(new RuleKeyMatch(RuleKind.CreditorId, "NL00ZZZ012345670000", "Winkel Voorbeeld"), key);
     }
 
     [Fact]
-    public void For_WithoutACreditorId_KeysOnTheIban()
+    public void For_WithoutACreditorId_KeysOnTheIbanWithThePayeeName()
     {
         var key = RuleKey.For(new PaymentFields("NL00TEST0000000005", "Winkel Voorbeeld", null, "Boodschappen"));
 
-        Assert.Equal(new RuleKeyMatch(RuleKind.Iban, "NL00TEST0000000005"), key);
+        Assert.Equal(new RuleKeyMatch(RuleKind.Iban, "NL00TEST0000000005", "Winkel Voorbeeld"), key);
+    }
+
+    [Fact]
+    public void For_WithoutAPayeeName_KeysOnTheIbanWithAnEmptyName()
+    {
+        var key = RuleKey.For(new PaymentFields("NL00TEST0000000005", null, null, "Boodschappen"));
+
+        Assert.Equal(new RuleKeyMatch(RuleKind.Iban, "NL00TEST0000000005", ""), key);
     }
 
     [Fact]
@@ -64,6 +72,16 @@ public sealed class RuleKeyTests
     }
 
     [Fact]
+    public void For_OnAPaymentNamedShopViaAService_KeysOnTheShop()
+    {
+        var via = new PaymentFields("NL00TEST0000000009", "Webwinkel Alles via Mollie", null, "order 123");
+        var by = new PaymentFields("NL00TEST0000000009", "Webwinkel Alles by Buckaroo", null, "order 456");
+
+        Assert.Equal(new RuleKeyMatch(RuleKind.Name, "Webwinkel Alles"), RuleKey.For(via));
+        Assert.Equal(new RuleKeyMatch(RuleKind.Name, "Webwinkel Alles"), RuleKey.For(by));
+    }
+
+    [Fact]
     public void For_OnAProcessorPaymentWhoseNameIsTheProcessor_KeysOnTheDescription()
     {
         var fields = new PaymentFields("NL00TEST0000000009", "Mollie", null, "iDEAL via Mollie, order 123");
@@ -86,6 +104,36 @@ public sealed class RuleKeyTests
     }
 
     [Fact]
+    public void ContainsProcessor_MatchesAWholeWordOnly()
+    {
+        Assert.True(RuleKey.ContainsProcessor("Stichting Mollie Payments"));
+        Assert.True(RuleKey.ContainsProcessor("Stichting PAY.nl"));
+        Assert.True(RuleKey.ContainsProcessor("AAB INZ TIKKIE"));
+        Assert.True(RuleKey.ContainsProcessor("Betaald via Online Payment Platform"));
+        Assert.False(RuleKey.ContainsProcessor("Stripes"));
+        Assert.False(RuleKey.ContainsProcessor("Winkel Voorbeeld"));
+    }
+
+    [Fact]
+    public void KeywordDefault_TakesTheLongestRunWithoutDigitsOrAServiceName()
+    {
+        Assert.Equal("Cryptobeurs Voorbeeld storting", RuleKey.KeywordDefault("84120077 Cryptobeurs Voorbeeld storting 9F2C"));
+        Assert.Equal("iDEAL via", RuleKey.KeywordDefault("iDEAL via Mollie, order 123"));
+        Assert.Equal("", RuleKey.KeywordDefault("123 456"));
+        Assert.Equal("", RuleKey.KeywordDefault(null));
+    }
+
+    [Fact]
+    public void KeywordIsUsable_NeedsThreeLettersOrDigitsAndAPlaceInTheDescription()
+    {
+        Assert.True(RuleKey.KeywordIsUsable("Cryptobeurs Voorbeeld", "84120077 Cryptobeurs Voorbeeld storting 9F2C"));
+        Assert.False(RuleKey.KeywordIsUsable("ab", "84120077 ab storting"));
+        Assert.False(RuleKey.KeywordIsUsable("Cryptobeurs", "84120077 andere winkel storting"));
+        Assert.False(RuleKey.KeywordIsUsable(null, "84120077 Cryptobeurs storting"));
+        Assert.False(RuleKey.KeywordIsUsable("Cryptobeurs", null));
+    }
+
+    [Fact]
     public void IsSame_WithAnAccentedName_IgnoresTheCase()
     {
         Assert.True(RuleKey.IsSame(RuleKind.Name, "Café Voorbeeld", "CAFÉ VOORBEELD"));
@@ -97,5 +145,15 @@ public sealed class RuleKeyTests
     {
         Assert.True(RuleKey.IsSame(RuleKind.Iban, "NL00 TEST 0000 0000 05", "nl00test0000000005"));
         Assert.False(RuleKey.IsSame(RuleKind.Iban, "NL00TEST0000000005", "NL00TEST0000000009"));
+    }
+
+    [Fact]
+    public void IsSamePayee_DistinguishesNullFromAnEmptyName()
+    {
+        Assert.True(RuleKey.IsSamePayee(null, null));
+        Assert.True(RuleKey.IsSamePayee("Winkel Voorbeeld", "WINKEL VOORBEELD"));
+        Assert.False(RuleKey.IsSamePayee(null, ""));
+        Assert.False(RuleKey.IsSamePayee("", null));
+        Assert.False(RuleKey.IsSamePayee("Winkel Voorbeeld", "Winkel Andere"));
     }
 }

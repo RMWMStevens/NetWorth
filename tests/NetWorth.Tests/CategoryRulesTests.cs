@@ -137,4 +137,38 @@ public sealed class CategoryRulesTests : IDisposable
         var rule = Assert.Single(Session.ListRules());
         Assert.Equal(AccountId("NL00TEST0000000002"), rule.AccountId);
     }
+
+    [Fact]
+    public void AddOrUpdateRule_WithAnotherPayeeNameOnTheSameIban_InsertsASecondRule()
+    {
+        Session.AddOrUpdateRule(AccountId("NL00TEST0000000001"), RuleKind.Iban, "NL00TEST0000000005", Category.Groceries, "Winkel Voorbeeld");
+
+        Session.AddOrUpdateRule(AccountId("NL00TEST0000000001"), RuleKind.Iban, "NL00TEST0000000005", Category.Leisure, "Kantoor Voorbeeld");
+
+        Assert.Equal(2, Session.ListRules().Count);
+    }
+
+    [Fact]
+    public void AddOrUpdateRule_WithTheSamePayeeNameInAnotherCase_UpdatesInsteadOfDoubling()
+    {
+        Session.AddOrUpdateRule(AccountId("NL00TEST0000000001"), RuleKind.Iban, "NL00TEST0000000005", Category.Groceries, "Winkel Voorbeeld");
+
+        Session.AddOrUpdateRule(AccountId("NL00TEST0000000002"), RuleKind.Iban, "nl00 test 0000 0000 05", Category.Leisure, "WINKEL VOORBEELD");
+
+        var rule = Assert.Single(Session.ListRules());
+        Assert.Equal(AccountId("NL00TEST0000000002"), rule.AccountId);
+        Assert.Equal(Category.Leisure, rule.Category);
+        Assert.Equal("WINKEL VOORBEELD", rule.PayeeName);
+    }
+
+    [Fact]
+    public void AddOrUpdateRule_SavesAndListsThePayeeName()
+    {
+        Session.AddOrUpdateRule(AccountId("NL00TEST0000000001"), RuleKind.Iban, "NL00TEST0000000005", Category.Groceries, "Winkel Voorbeeld");
+        Session.AddOrUpdateRule(AccountId("NL00TEST0000000001"), RuleKind.Iban, "NL00TEST0000000006", Category.Groceries, "");
+
+        var rules = Session.ListRules();
+        Assert.Equal("Winkel Voorbeeld", rules[0].PayeeName);
+        Assert.Equal("", rules[1].PayeeName);
+    }
 }

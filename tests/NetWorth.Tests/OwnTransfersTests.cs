@@ -312,8 +312,9 @@ public sealed class OwnTransfersTests : IDisposable
         var path = Import();
         using (var command = Session.Connection.CreateCommand())
         {
-            // A database of the version before: no table for the IBANs, and ten scripts run.
-            command.CommandText = "DROP TABLE OwnIbans; PRAGMA user_version = 10";
+            // A database of the version before: no table for the IBANs, no payee name column, and
+            // ten scripts run.
+            command.CommandText = "ALTER TABLE CategoryRules DROP COLUMN PayeeName; DROP TABLE OwnIbans; PRAGMA user_version = 10";
             command.ExecuteNonQuery();
         }
 

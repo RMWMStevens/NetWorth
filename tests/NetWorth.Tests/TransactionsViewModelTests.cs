@@ -80,6 +80,24 @@ public sealed class TransactionsViewModelTests : IDisposable
 
     private static int PickerIndex(TransactionsViewModel model, string name) => model.PickerNames.ToList().IndexOf(name);
 
+    // The same file, but the shop rows name only the payment service, so a rule for them keys on
+    // the words of the description.
+    private void ImportTwoAccountsWithAServicePayee()
+    {
+        var path = _temp.PathTo("rabobank-service-payee.csv");
+        var lines = File.ReadAllLines(TestFiles.PathOf("rabobank-two-accounts.csv"));
+        var transformed = lines.Select(line => line.Contains("\"NL00TEST0000000005\"", StringComparison.Ordinal)
+            ? line.Replace("\"Winkel Voorbeeld\"", "\"Stichting Mollie Payments\"", StringComparison.Ordinal)
+            : line);
+        File.WriteAllLines(path, transformed);
+        var choices = new Dictionary<AccountKey, NewAccountChoice>
+        {
+            [new AccountKey("NL00TEST0000000001", "EUR")] = new(AccountOwner.Me, AccountLevel.Everything),
+            [new AccountKey("NL00TEST0000000002", "EUR")] = new(AccountOwner.Me, AccountLevel.Everything),
+        };
+        new BankImporter().ImportFile(Session, path, choices);
+    }
+
     [Fact]
     public void Refresh_WithImportedRows_ListsThemNewestFirstWithTheirTexts()
     {
@@ -249,6 +267,51 @@ public sealed class TransactionsViewModelTests : IDisposable
         Assert.Equal(RuleKind.Iban, rule.Kind);
         Assert.Equal("NL00TEST0000000005", rule.Key);
         Assert.Equal(Category.Groceries, rule.Category);
+        Assert.Equal("Winkel Voorbeeld", rule.PayeeName);
+    }
+
+    [Fact]
+    public void Selected_OnAServicePayee_ShowsTheKeywordBoxAndAlwaysFollowsTheTyping()
+    {
+        ImportTwoAccountsWithAServicePayee();
+        var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
+        model.Selected = model.Rows.First(row => row.Payee == "Stichting Mollie Payments" && row.Account == "NL00TEST0000000001");
+        model.CategoryIndex = PickerIndex(model, _texts.CategoryGroceries);
+
+        // The rule would key on the description, so the panel offers its words, filled in from it.
+        Assert.True(model.ShowKeywordBox);
+        Assert.Equal("Eerste rekening drie", model.KeywordText);
+        Assert.Equal(_texts.AlwaysForWords, model.AlwaysButtonText);
+        Assert.Equal(string.Format(_texts.PaymentsChange, 1), model.PreviewText);
+        Assert.True(model.CanAlways);
+
+        // The count follows the typing: these words sit in every description.
+        model.KeywordText = "rekening";
+        Assert.Equal(string.Format(_texts.PaymentsChange, 5), model.PreviewText);
+        Assert.True(model.CanAlways);
+
+        // Below 3 letters or digits Always is off.
+        model.KeywordText = "Ee";
+        Assert.False(model.CanAlways);
+        Assert.Null(model.PreviewText);
+
+        // A text that is not in this payment's description is off too, even when another
+        // payment's description holds it.
+        model.KeywordText = "Tweede rekening twee";
+        Assert.False(model.CanAlways);
+        Assert.Null(model.PreviewText);
+
+        model.KeywordText = "Eerste rekening drie";
+        model.ApplyAlways();
+
+        var rule = Assert.Single(Session.ListRules());
+        Assert.Equal(RuleKind.Keyword, rule.Kind);
+        Assert.Equal("Eerste rekening drie", rule.Key);
+        var corrected = model.Rows.First(row => row.Payee == "Stichting Mollie Payments" && row.Account == "NL00TEST0000000001");
+        Assert.Equal(_texts.CategoryGroceries, corrected.Category);
+        Assert.Equal(_texts.WhyRuleKeyword, corrected.Why);
+        var other = model.Rows.First(row => row.Payee == "Stichting Mollie Payments" && row.Account == "NL00TEST0000000002");
+        Assert.Equal("-", other.Category);
     }
 
     [Fact]

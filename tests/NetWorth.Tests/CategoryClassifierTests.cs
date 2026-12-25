@@ -71,4 +71,20 @@ public class CategoryClassifierTests
 
         Assert.Null(classifier.Guess(Paid("Stichting Mollie Payments", "Onbekende winkel")));
     }
+
+    [Fact]
+    public void Guess_ShopWordsOfAViaPayeeName_Count()
+    {
+        // A payee named "{shop} via {service}" teaches the shop's words, not the service's.
+        var classifier = CategoryClassifier.Learn(
+        [
+            (Paid("Boekhandel Fictie via Mollie"), Category.Personal),
+            (Paid("Boekhandel Fictie via Mollie"), Category.Personal),
+            (Paid("Treinreizen Fictief"), Category.Transport),
+        ]);
+
+        var guess = classifier.Guess(Paid("Boekhandel Fictie via Mollie"));
+
+        Assert.Equal(Category.Personal, guess!.Category);
+    }
 }

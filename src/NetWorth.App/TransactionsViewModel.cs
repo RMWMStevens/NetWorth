@@ -33,6 +33,8 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
     private bool _canOnlyThisOne;
     private bool _showOwnTransferNote;
     private bool _showOwnTransferPickNote;
+    private bool _showKeywordBox;
+    private string _keywordText = "";
     private (int Right, int Answered) _score;
 
     // Below this the panel asks to check the suggestion.
@@ -98,10 +100,13 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
             // accepts a suggestion. Without one it starts at nothing picked (-1), so one click
             // cannot save a category nobody saw.
             _categoryIndex = value?.CurrentCategory is { } current ? Array.IndexOf(PickerCategories, current) : -1;
+            // A new payment starts the keyword box with the words the description offers.
+            _keywordText = RuleKey.KeywordDefault(value?.Fields.Description);
             Changed(nameof(Selected));
             Changed(nameof(HasSelection));
             Changed(nameof(ShowPickHint));
             Changed(nameof(CategoryIndex));
+            Changed(nameof(KeywordText));
             ChangedSelectedSuggestion();
             UpdatePreview();
         }
@@ -231,6 +236,38 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         }
     }
 
+    /// <summary>Whether the panel shows the text box for the words a keyword rule keys on.</summary>
+    public bool ShowKeywordBox
+    {
+        get => _showKeywordBox;
+        private set
+        {
+            if (value == _showKeywordBox)
+                return;
+
+            _showKeywordBox = value;
+            Changed(nameof(ShowKeywordBox));
+            Changed(nameof(AlwaysButtonText));
+        }
+    }
+
+    /// <summary>The words a keyword rule keys on; typing moves the count of payments that change.</summary>
+    public string KeywordText
+    {
+        get => _keywordText;
+        set
+        {
+            if (value == _keywordText)
+                return;
+
+            _keywordText = value;
+            Changed(nameof(KeywordText));
+            UpdatePreview();
+        }
+    }
+
+    public string AlwaysButtonText => ShowKeywordBox ? Texts.AlwaysForWords : Texts.AlwaysForPayee;
+
     public string? Error
     {
         get => _error;
@@ -340,12 +377,19 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
             return;
         }
 
+        // A keyword rule saves the words in the box, not the whole description with its order number.
+        var ruleKey = key.Kind == RuleKind.Keyword ? _keywordText.Trim() : key.Key;
+        if (key.Kind == RuleKind.Keyword && !RuleKey.KeywordIsUsable(ruleKey, row.Fields.Description))
+        {
+            return;
+        }
+
         var position = IndexInWaiting(row.Id);
         Exception? failed = null;
         try
         {
             using var transaction = session.BeginTransaction();
-            session.AddOrUpdateRule(row.AccountId, key.Kind, key.Key, category.Value);
+            session.AddOrUpdateRule(row.AccountId, key.Kind, ruleKey, category.Value, key.PayeeName);
             CountAnswer(session, row, category.Value);
             transaction.Commit();
         }
@@ -522,6 +566,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         PreviewText = null;
         ShowOwnTransferNote = false;
         ShowOwnTransferPickNote = false;
+        ShowKeywordBox = false;
         // A message is about the payment and the pick it came with.
         Error = null;
         Note = null;
@@ -550,10 +595,14 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         {
             // A rule never overrules a saved category, so it could not change this payment.
             var key = row.HasSavedCategory ? null : RuleKey.For(row.Fields);
-            CanAlways = key is not null;
-            if (key is { } ruleKey)
+            ShowKeywordBox = key is { Kind: RuleKind.Keyword };
+            // A keyword rule needs words that are in this payment's description.
+            var ruleKey = key is { Kind: RuleKind.Keyword } ? _keywordText.Trim() : key?.Key;
+            CanAlways = key is not null
+                && (key.Kind != RuleKind.Keyword || RuleKey.KeywordIsUsable(ruleKey, row.Fields.Description));
+            if (key is { } match && CanAlways)
             {
-                PreviewText = string.Format(Texts.PaymentsChange, CountChanges(row.AccountId, ruleKey.Kind, ruleKey.Key, category.Value));
+                PreviewText = string.Format(Texts.PaymentsChange, CountChanges(row.AccountId, match.Kind, ruleKey!, category.Value, match.PayeeName));
             }
         }
         catch (Exception error)
@@ -565,7 +614,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         }
     }
 
-    private int CountChanges(long accountId, RuleKind kind, string key, Category category)
+    private int CountChanges(long accountId, RuleKind kind, string key, Category category, string? payeeName)
     {
         var session = _session();
         if (session is null)
@@ -574,8 +623,8 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         }
 
         var (accounts, ibanKeys, rules) = CategorizationInputs.Of(session);
-        var withRule = rules.Where(rule => !(rule.Kind == kind && RuleKey.IsSame(kind, rule.Key, key))).ToList();
-        withRule.Add(new CategoryRule(0, accountId, kind, key, category));
+        var withRule = rules.Where(rule => !(rule.Kind == kind && RuleKey.IsSame(kind, rule.Key, key) && RuleKey.IsSamePayee(rule.PayeeName, payeeName))).ToList();
+        withRule.Add(new CategoryRule(0, accountId, kind, key, category, payeeName));
 
         var changed = 0;
         foreach (var account in accounts)

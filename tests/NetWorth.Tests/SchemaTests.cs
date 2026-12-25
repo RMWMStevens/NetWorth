@@ -37,7 +37,7 @@ public sealed class SchemaTests
         Schema.Apply(connection);
 
         // The count is pinned so a new script updates this test on purpose.
-        Assert.Equal(12, ReadVersion(connection));
+        Assert.Equal(13, ReadVersion(connection));
         Assert.True(TableExists(connection, "OwnIbans"));
         Assert.True(TableExists(connection, "HandValues"));
         Assert.True(TableExists(connection, "MetaValues"));
@@ -85,7 +85,7 @@ public sealed class SchemaTests
         // A reopen runs this again; the script must not run a second time.
         Schema.Apply(connection);
 
-        Assert.Equal(12, ReadVersion(connection));
+        Assert.Equal(13, ReadVersion(connection));
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT Value FROM MetaValues WHERE Key = 'mark'";
         Assert.Equal("Jane Example", command.ExecuteScalar());
@@ -145,7 +145,7 @@ public sealed class SchemaTests
         using var connection = OpenNew();
         using (var set = connection.CreateCommand())
         {
-            set.CommandText = "PRAGMA user_version = 13";
+            set.CommandText = "PRAGMA user_version = 14";
             set.ExecuteNonQuery();
         }
 
@@ -153,7 +153,7 @@ public sealed class SchemaTests
 
         Assert.Equal(ErrorKind.DatabaseNewerThanApp, error.Kind);
         Assert.Equal("This database was made by a newer version of NetWorth. Update the app.", error.Message);
-        Assert.Equal(13, ReadVersion(connection));
+        Assert.Equal(14, ReadVersion(connection));
     }
 
     [Fact]
@@ -173,10 +173,56 @@ public sealed class SchemaTests
 
         Schema.Apply(connection);
 
-        Assert.Equal(12, ReadVersion(connection));
+        Assert.Equal(13, ReadVersion(connection));
         Assert.True(TableExists(connection, "CategoryRules"));
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT count(*) FROM pragma_table_info('Transactions') WHERE name IN ('ManualCategory', 'SavedCategory')";
         Assert.Equal(2L, command.ExecuteScalar());
+    }
+
+    [Fact]
+    public void Apply_OnADatabaseFromBeforeThePayeeName_OpensWithAllDataAndRules()
+    {
+        using var connection = OpenNew();
+        // The twelve scripts of the app before the payee name, as a database of that version holds
+        // them, with a rule and a payment already saved.
+        string[] oldScripts =
+        [
+            "CREATE TABLE MetaValues (Key TEXT NOT NULL CONSTRAINT PK_MetaValues PRIMARY KEY, Value TEXT NOT NULL)",
+            "CREATE TABLE Accounts (Id INTEGER NOT NULL CONSTRAINT PK_Accounts PRIMARY KEY AUTOINCREMENT, Iban TEXT NOT NULL, Currency TEXT NOT NULL, Owner INTEGER NOT NULL, Level INTEGER NOT NULL, CONSTRAINT UK_Accounts_Iban_Currency UNIQUE (Iban, Currency))",
+            "CREATE TABLE Transactions (Id INTEGER NOT NULL CONSTRAINT PK_Transactions PRIMARY KEY AUTOINCREMENT, AccountId INTEGER NOT NULL CONSTRAINT FK_Transactions_Accounts REFERENCES Accounts (Id), DedupKey TEXT NOT NULL, ContentHash TEXT NOT NULL, BookingDate TEXT NOT NULL, ValueDate TEXT NULL, AmountCents INTEGER NOT NULL, BalanceAfterCents INTEGER NULL, Volgnr TEXT NULL, CounterpartyIban TEXT NULL, CounterpartyName TEXT NULL, CreditorId TEXT NULL, Description TEXT NULL, CONSTRAINT UK_Transactions_Account_DedupKey UNIQUE (AccountId, DedupKey))",
+            "CREATE TABLE MonthlyBalances (AccountId INTEGER NOT NULL CONSTRAINT FK_MonthlyBalances_Accounts REFERENCES Accounts (Id), Month TEXT NOT NULL, BalanceDate TEXT NOT NULL, BalanceCents INTEGER NOT NULL, CONSTRAINT PK_MonthlyBalances PRIMARY KEY (AccountId, Month))",
+            "ALTER TABLE Transactions ADD COLUMN ManualCategory INTEGER NULL",
+            "CREATE TABLE CategoryRules (Id INTEGER NOT NULL CONSTRAINT PK_CategoryRules PRIMARY KEY AUTOINCREMENT, AccountId INTEGER NOT NULL CONSTRAINT FK_CategoryRules_Accounts REFERENCES Accounts (Id), Kind INTEGER NOT NULL, Key TEXT NOT NULL, Category INTEGER NOT NULL)",
+            "ALTER TABLE Transactions ADD COLUMN SavedCategory INTEGER NULL",
+            "ALTER TABLE Accounts ADD COLUMN Bank INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE Accounts ADD COLUMN TransferIban TEXT NULL",
+            "CREATE TABLE HandValues (Kind INTEGER NOT NULL, Owner INTEGER NOT NULL, Date TEXT NOT NULL, Cents INTEGER NOT NULL, CONSTRAINT PK_HandValues PRIMARY KEY (Kind, Owner, Date))",
+            "CREATE TABLE OwnIbans (Iban TEXT NOT NULL CONSTRAINT PK_OwnIbans PRIMARY KEY, Name TEXT NOT NULL)",
+            "ALTER TABLE OwnIbans ADD COLUMN Owner INTEGER NULL",
+        ];
+        Schema.Apply(connection, oldScripts);
+        using (var insert = connection.CreateCommand())
+        {
+            insert.CommandText = "INSERT INTO Accounts (Iban, Currency, Owner, Level) VALUES ('NL00TEST0000000001', 'EUR', 0, 0)";
+            insert.ExecuteNonQuery();
+        }
+        using (var insert = connection.CreateCommand())
+        {
+            insert.CommandText = "INSERT INTO CategoryRules (AccountId, Kind, Key, Category) VALUES (1, 1, 'NL00TEST0000000005', 8)";
+            insert.ExecuteNonQuery();
+        }
+
+        Schema.Apply(connection);
+
+        Assert.Equal(13, ReadVersion(connection));
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT Key, Category, PayeeName FROM CategoryRules";
+        using var reader = command.ExecuteReader();
+        Assert.True(reader.Read());
+        Assert.Equal("NL00TEST0000000005", reader.GetString(0));
+        Assert.Equal(8L, reader.GetInt64(1));
+        Assert.True(reader.IsDBNull(2));
+        Assert.False(reader.Read());
     }
 }
