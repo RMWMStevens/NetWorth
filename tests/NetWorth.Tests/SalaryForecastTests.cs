@@ -248,6 +248,84 @@ public sealed class SalaryForecastTests
         Assert.Equal(new DateOnly(2027, 1, 24), forecast.SalaryDate);
     }
 
+    // Another file runs a few days further than the one with the late salary.
+    [Theory]
+    [InlineData(22)]
+    [InlineData(24)]
+    public void Of_ALateSalaryInAFileBehindAnother_IsStillDue(int upTo)
+    {
+        var newest = new DateOnly(2027, 1, 27);
+        Account(Current, 100_000, upTo: new DateOnly(2027, 1, upTo));
+        Account(Savings, 900_000, upTo: newest);
+        Pay(Current, new DateOnly(2026, 9, 24), 300_000, "Werkgever Voorbeeld BV");
+        Pay(Current, new DateOnly(2026, 10, 24), 300_000, "Werkgever Voorbeeld BV");
+        Pay(Current, November(24), 300_000, "Werkgever Voorbeeld BV");
+        Pay(Current, new DateOnly(2026, 12, 19), 300_000, "Werkgever Voorbeeld BV");
+        Pay(Savings, newest, 100, "Rente");
+
+        var forecast = Forecast(newest);
+
+        Assert.Equal(new DateOnly(2027, 1, 28), forecast.SalaryDate);
+        Assert.Equal(100_000, forecast.ExpectedCents);
+    }
+
+    [Fact]
+    public void Of_TheSalaryOfAnAccountNoLongerUsed_DoesNotHideTheCurrentOne()
+    {
+        Account(Current, 100_000);
+        Account(Joint, 0, upTo: new DateOnly(2025, 3, 30));
+        Monthly(Current, 24, 240_000, "Werkgever Voorbeeld BV");
+        for (var month = 1; month <= 3; month++)
+        {
+            Pay(Joint, new DateOnly(2025, month, 24), 500_000, "Stichting Voorbeeld");
+        }
+
+        Assert.Equal(November(24), Forecast().SalaryDate);
+    }
+
+    // A bonus on its own, four days after the salary.
+    [Fact]
+    public void Of_ALargePaymentNextToTheSalary_DoesNotMoveTheSalaryDay()
+    {
+        var upTo = new DateOnly(2027, 1, 10);
+        Account(Current, 100_000, upTo: upTo);
+        Pay(Current, new DateOnly(2026, 9, 24), 300_000, "Werkgever Voorbeeld BV");
+        Pay(Current, new DateOnly(2026, 10, 24), 300_000, "Werkgever Voorbeeld BV");
+        Pay(Current, November(24), 300_000, "Werkgever Voorbeeld BV");
+        Pay(Current, new DateOnly(2026, 12, 24), 300_000, "Werkgever Voorbeeld BV");
+        Pay(Current, new DateOnly(2026, 12, 28), 600_000, "Werkgever Voorbeeld BV");
+
+        Assert.Equal(new DateOnly(2027, 1, 24), Forecast(upTo).SalaryDate);
+    }
+
+    // Holiday pay in May, with the payer's name in capitals that month.
+    [Fact]
+    public void Of_APayerWrittenInCapitals_IsTheSamePayer()
+    {
+        var upTo = new DateOnly(2026, 6, 5);
+        Account(Current, 100_000, upTo: upTo);
+        for (var month = 1; month <= 4; month++)
+        {
+            Pay(Current, new DateOnly(2026, month, 24), 300_000, "Werkgever Voorbeeld BV");
+        }
+
+        Pay(Current, new DateOnly(2026, 5, 24), 480_000, "WERKGEVER VOORBEELD BV");
+
+        Assert.Equal(new DateOnly(2026, 6, 24), Forecast(upTo).SalaryDate);
+    }
+
+    // 500 from savings reached the current account after its file stops.
+    [Fact]
+    public void Of_ATransferFromAnAccountThatDoesNotCount_IsAddedWhenTheReceiverMissesIt()
+    {
+        Account(Current, 10_000, upTo: November(1));
+        Account(Savings, 900_000);
+        Monthly(Current, 24, 300_000, "Werkgever Voorbeeld BV");
+        Pay(Savings, November(5), -50_000, "Betaalrekening", FlowKind.Neither, "IBAN1");
+
+        Assert.Equal(60_000, Forecast().ExpectedCents);
+    }
+
     [Fact]
     public void Of_ACostAFewDaysLate_IsStillToCome()
     {

@@ -78,7 +78,7 @@ public static class FixedCosts
         return found;
     }
 
-    private static (RuleKind Kind, string Key)? PayeeOf(PaymentFields fields) => RuleKey.For(fields) is { } match
+    internal static (RuleKind Kind, string Key)? PayeeOf(PaymentFields fields) => RuleKey.For(fields) is { } match
         ? (match.Kind, match.Kind == RuleKind.Iban ? Ibans.KeyOf(match.Key) : match.Key.ToUpperInvariant())
         : null;
 

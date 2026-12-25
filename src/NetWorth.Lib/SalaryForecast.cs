@@ -27,7 +27,13 @@ public sealed record SalaryForecast(ForecastStatus Status)
     // and missing a salary is a whole month off.
     private const int SalaryLateDays = 10;
 
+    // A salary whose newest payment is older than this, two months, is one that has ended.
+    private const int EndedDays = 62;
+
     private const int UsualDays = 91;
+
+    // Two payments of one monthly series are at least this far apart.
+    private const int ShortestMonthDays = 24;
 
     public DateOnly SalaryDate { get; init; }
 
@@ -79,8 +85,11 @@ public sealed record SalaryForecast(ForecastStatus Status)
             .ToList();
 
         // Of all accounts, so a small benefit does not take the place of a salary on an account that
-        // is left out.
-        var largest = allIncome.Count == 0 ? 0 : allIncome.Max(found => found.AmountCents);
+        // is left out. A salary that has ended, on an account out of use, does not count.
+        var largest = allIncome.Where(found => found.LastDate >= newest.AddDays(-EndedDays))
+            .Select(found => found.AmountCents)
+            .DefaultIfEmpty()
+            .Max();
         var salaries = allIncome.Where(found => live.ContainsKey(AccountOf(found)) && found.AmountCents * 2 >= largest).ToList();
         if (salaries.Count == 0)
         {
@@ -145,8 +154,9 @@ public sealed record SalaryForecast(ForecastStatus Status)
         }
 
         // A transfer to an account whose payments stop before it: the money is out of the balance of
-        // the sender and not in that of the receiver yet.
-        foreach (var payment in sent)
+        // the sender and not in that of the receiver yet. The sender may be an account that does not
+        // count, such as savings.
+        foreach (var payment in own.Where(payment => payment.AmountCents < 0))
         {
             if (Receiver(payment) is { } to && payment.Date > to.DataUpTo)
             {
@@ -185,15 +195,22 @@ public sealed record SalaryForecast(ForecastStatus Status)
 
     // The money in that comes every month or 4 weeks. Holiday pay or a 13th month in the same payment
     // would end such a series, so a payment far above the usual pay of its payer counts as that pay.
+    // One paid on its own, next to the usual pay, is left out: it would move the salary day.
     private static List<FixedCost> RegularIncome(IEnumerable<ForecastPayment> payments, IReadOnlyDictionary<long, DateOnly> dataUpTo)
     {
         var income = payments
             .Where(payment => payment.Kind == FlowKind.Income && payment.AmountCents > 0)
-            .GroupBy(payment => (payment.AccountId, Payer: RuleKey.For(payment.Fields)))
+            .GroupBy(payment => (payment.AccountId, Payer: FixedCosts.PayeeOf(payment.Fields)))
             .SelectMany(payer =>
             {
                 var usual = UsualPay(payer);
-                return payer.Select(payment => payment.AmountCents * 2 > usual * 3 ? payment with { AmountCents = usual } : payment);
+                bool IsHigh(ForecastPayment payment) => payment.AmountCents * 2 > usual * 3;
+                bool IsBesidePay(ForecastPayment high) => payer.Any(other => !IsHigh(other)
+                    && other.AmountCents * 3 >= usual * 2
+                    && Math.Abs(other.Date.DayNumber - high.Date.DayNumber) < ShortestMonthDays);
+                return payer
+                    .Where(payment => !IsHigh(payment) || !IsBesidePay(payment))
+                    .Select(payment => IsHigh(payment) ? payment with { AmountCents = usual } : payment);
             });
         return Find(income, dataUpTo)
             .Where(found => found.Interval is FixedCostInterval.Monthly or FixedCostInterval.FourWeekly)
@@ -216,9 +233,12 @@ public sealed record SalaryForecast(ForecastStatus Status)
 
     private static DateOnly NextSalaryDate(FixedCost salary, ForecastAccount account, DateOnly newest)
     {
-        // In an older file a salary that is not there has more likely arrived since than not.
-        var late = account.DataUpTo >= newest.AddDays(-LateDays) ? SalaryLateDays : LateDays;
-        return salary.NextDateFrom(newest.AddDays(-late));
+        // A date the file of the account reaches, without the salary in it, is late. A date after an
+        // older file stops has more likely been paid since than not.
+        var due = salary.NextDateFrom(account.DataUpTo.AddDays(-SalaryLateDays));
+        return due <= account.DataUpTo || account.DataUpTo >= newest.AddDays(-LateDays)
+            ? due
+            : salary.NextDateFrom(newest.AddDays(-LateDays));
     }
 
     // The balance at the end of each day, from the newest payment to the day before the salary.
