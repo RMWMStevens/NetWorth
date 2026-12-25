@@ -67,7 +67,7 @@ public sealed class FixedCostsViewModelTests : IDisposable
         Assert.Equal(["Verhuur Voorbeeld", "Film Voorbeeld"], model.Rows.Select(row => row.Payee));
         Assert.Equal("€ 1.015,99 per month", model.TotalText);
         var film = model.Rows[1];
-        Assert.Equal(account.Iban, film.Account);
+        Assert.Equal("Rabobank ··0001", film.Account);
         Assert.Equal("17", film.Day);
         Assert.Equal("€ 2,00 more", film.Change);
         Assert.True(film.IsMore);

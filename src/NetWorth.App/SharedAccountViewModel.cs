@@ -205,7 +205,7 @@ public sealed class SharedAccountViewModel : INotifyPropertyChanged
         var partner = SpendingPanels.FlowsOf(payments.Where(payment => payment.Account.Owner == AccountOwner.Partner));
         // The one whose payments stop first is the one that leaves the numbers short.
         var stopsFirst = new[] { onJointFlows, mine, partner }.Where(flows => flows.LastDate is not null).MinBy(flows => flows.LastDate);
-        if (stopsFirst is not null && SpendingPanels.PaymentsUpToNote(Texts, stopsFirst, month) is { } upTo)
+        if (stopsFirst is not null && SpendingPanels.PaymentsUpToNote(Texts, stopsFirst, month, _clock) is { } upTo)
         {
             notes.Add(upTo);
         }

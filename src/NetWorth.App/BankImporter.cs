@@ -66,6 +66,7 @@ internal sealed class BankImporter
             var accountReport = new AccountImportReport
             {
                 Account = new AccountKey(account.Iban, account.Currency),
+                Name = account.DisplayName(),
                 Owner = account.Owner,
                 SumsAllRows = bank == Bank.TradeRepublic,
                 AsksTransferIban = bank == Bank.TradeRepublic && account.TransferIban is null,
@@ -170,7 +171,7 @@ internal sealed class BankImporter
 
     private static Account Add(VaultSession session, string iban, string currency, Bank bank, NewAccountChoice choice)
     {
-        var account = new Account { Iban = iban, Currency = currency, Owner = choice.Owner, Level = choice.Level, Bank = bank };
+        var account = new Account { Iban = iban, Currency = currency, Owner = choice.Owner, Level = choice.Level, Bank = bank, Name = choice.Name };
         session.AddAccount(account);
         return account;
     }

@@ -496,7 +496,8 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         }
 
         _score = session.SuggestionScore();
-        var currentMonth = BalanceSeries.MonthOf(DateOnly.FromDateTime(_clock.GetLocalNow().DateTime));
+        var today = DateOnly.FromDateTime(_clock.GetLocalNow().DateTime);
+        var currentMonth = BalanceSeries.MonthOf(today);
         var firstMonth = BalanceSeries.MonthsBefore(currentMonth, _filters.PeriodMonths - 1);
 
         var read = new List<TransactionRow>();
@@ -505,9 +506,9 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
             read.Add(new TransactionRow(
                 transaction.Id,
                 account.Id,
-                transaction.BookingDate.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture),
+                DisplayText.Date(transaction.BookingDate, today),
                 transaction.CounterpartyName ?? "-",
-                account.Iban,
+                account.DisplayName(),
                 categorization.Category is { } category ? CategoryNames.Of(Texts, category) : "-",
                 categorization.Why is { } why ? CategoryNames.WhyOf(Texts, why) : "-",
                 AmountText.InCurrency(account.Currency, amount, withCents: true),

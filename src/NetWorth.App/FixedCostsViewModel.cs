@@ -142,7 +142,7 @@ public sealed class FixedCostsViewModel : INotifyPropertyChanged
         var month = SpendingPanels.LastFullMonth(_clock);
         var today = DateOnly.FromDateTime(_clock.GetLocalNow().DateTime);
 
-        DataUpToNote = _flows is null ? null : SpendingPanels.PaymentsUpToNote(Texts, _flows, month);
+        DataUpToNote = _flows is null ? null : SpendingPanels.PaymentsUpToNote(Texts, _flows, month, _clock);
         TotalText = HasPayments ? string.Format(Texts.CategoryPerMonth, AmountText.Euros(perMonth, withCents: true)) : "-";
         Rows = shown.Select(found => RowOf(found.Cost, found.Latest, today)).ToList();
         ShareText = ShareOfIncome(perMonth, month);
@@ -182,7 +182,7 @@ public sealed class FixedCostsViewModel : INotifyPropertyChanged
 
     private FixedCostRow RowOf(FixedCost cost, CategorizedPayment latest, DateOnly today)
     {
-        var next = cost.NextDateFrom(today).ToString("dd-MM", CultureInfo.InvariantCulture);
+        var next = DisplayText.Date(cost.NextDateFrom(today), today);
         var day = cost.Interval switch
         {
             FixedCostInterval.Monthly => cost.LastDate.Day.ToString(CultureInfo.InvariantCulture),
@@ -202,7 +202,7 @@ public sealed class FixedCostsViewModel : INotifyPropertyChanged
         return new FixedCostRow(
             FixedCostPanels.PayeeOf(latest),
             SpendingPanels.NameOf(Texts, latest.Categorization.Category),
-            latest.Account.Iban,
+            latest.Account.DisplayName(),
             day,
             change,
             difference > 0,

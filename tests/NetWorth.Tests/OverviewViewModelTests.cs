@@ -142,9 +142,9 @@ public sealed class OverviewViewModelTests : IDisposable
         Assert.Equal(AmountText.Euros(82575), model.Months[0].Amount);
 
         var row = Assert.Single(model.Accounts);
-        Assert.Equal("NL00TEST0000000001", row.Name);
+        Assert.Equal("Rabobank ··0001", row.Name);
         Assert.Equal(_texts.OwnerMe, row.OwnerName);
-        Assert.Equal("31-01-2026", row.DataUpTo);
+        Assert.Equal("31 Jan", row.DataUpTo);
         Assert.Equal(AmountText.Euros(82575, withCents: true), row.Balance);
     }
 
@@ -157,7 +157,7 @@ public sealed class OverviewViewModelTests : IDisposable
 
         Assert.Equal(AmountText.Euros(82575), model.NetWorthText);
         Assert.Equal(2, model.Accounts.Count);
-        var usd = model.Accounts.Single(row => row.Name == "NL00TEST0000000009");
+        var usd = model.Accounts.Single(row => row.Name == "Rabobank ··0009 (USD)");
         Assert.Equal(AmountText.InCurrency("USD", 82575, withCents: true), usd.Balance);
         Assert.DoesNotContain("€", usd.Balance, StringComparison.Ordinal);
     }
@@ -173,7 +173,8 @@ public sealed class OverviewViewModelTests : IDisposable
         Assert.Equal(13, model.Series.Count);
         Assert.Equal(new MonthBalance("2026-01", 82575), model.Series[0]);
         Assert.Equal(new MonthBalance("2027-01", 92575), model.Series[^1]);
-        Assert.Equal("02-02-2026", Assert.Single(model.Accounts).DataUpTo);
+        // The clock is in 2027, so the year is written.
+        Assert.Equal("2 Feb 2026", Assert.Single(model.Accounts).DataUpTo);
     }
 
     [Theory]
@@ -216,7 +217,7 @@ public sealed class OverviewViewModelTests : IDisposable
 
         Assert.Equal(AmountText.Euros(47500), model.NetWorthText);
         var row = Assert.Single(model.Accounts);
-        Assert.Equal("NL00TEST0000000002", row.Name);
+        Assert.Equal("Rabobank ··0002", row.Name);
     }
 
     [Fact]
@@ -225,11 +226,11 @@ public sealed class OverviewViewModelTests : IDisposable
         ImportTwoAccounts(AccountOwner.Me, AccountOwner.Partner);
         var (model, filters) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
         var id = Session.FindAccount("NL00TEST0000000001", "EUR")!.Id;
-        filters.AccountIndex = filters.AccountNames.ToList().IndexOf("NL00TEST0000000001");
+        filters.AccountIndex = filters.AccountNames.ToList().IndexOf("Rabobank ··0001");
 
         Assert.Equal((long?)id, filters.AccountId);
         Assert.Equal(AmountText.Euros(14000), model.NetWorthText);
-        Assert.Equal("NL00TEST0000000001", Assert.Single(model.Accounts).Name);
+        Assert.Equal("Rabobank ··0001", Assert.Single(model.Accounts).Name);
     }
 
     [Fact]
@@ -255,7 +256,7 @@ public sealed class OverviewViewModelTests : IDisposable
 
         Assert.Equal(AmountText.Euros(82575), model.NetWorthText);
         var row = Assert.Single(model.Accounts);
-        Assert.Equal("31-01-2026", row.DataUpTo);
+        Assert.Equal("31 Jan", row.DataUpTo);
         Assert.Equal(AmountText.Euros(82575, withCents: true), row.Balance);
     }
 
@@ -276,7 +277,7 @@ public sealed class OverviewViewModelTests : IDisposable
                 new("2026-03", 92575),
             },
             model.Series);
-        Assert.Equal("02-02-2026", Assert.Single(model.Accounts).DataUpTo);
+        Assert.Equal("2 Feb", Assert.Single(model.Accounts).DataUpTo);
     }
 
     [Fact]
@@ -353,7 +354,7 @@ public sealed class OverviewViewModelTests : IDisposable
         // Only the months with data: October and November.
         Assert.Equal(2, model.FlowBars.Count);
         Assert.Equal(2, model.FlowRows.Count);
-        Assert.Equal(string.Format(_texts.PaymentsUpTo, "25-11-2026"), model.DataUpToNote);
+        Assert.Equal(string.Format(_texts.PaymentsUpTo, "25 Nov"), model.DataUpToNote);
         model.ToggleFlowTable();
         Assert.True(model.IsFlowTableVisible);
         Assert.Equal(_texts.HideTable, model.FlowTableButtonText);
@@ -374,7 +375,7 @@ public sealed class OverviewViewModelTests : IDisposable
         var other = Session.AddAccount(2);
         Session.Pay(other, new DateOnly(2026, 11, 8), -5_000, Category.Groceries);
         filters.Refresh();
-        filters.AccountIndex = filters.AccountNames.ToList().IndexOf(other.Iban);
+        filters.AccountIndex = filters.AccountNames.ToList().IndexOf(other.DisplayName());
         model.Refresh();
 
         Assert.Equal(AmountText.SignedEuros(-5_000), model.LeftOverText);

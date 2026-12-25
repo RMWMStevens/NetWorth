@@ -1,3 +1,4 @@
+using System.Globalization;
 using NetWorth.App;
 using NetWorth.DAL;
 using NetWorth.Lib;
@@ -15,6 +16,9 @@ public sealed class SharedAccountViewModelTests : IDisposable
     private VaultSession? _session;
 
     private VaultSession Session => _session ??= MemoryDatabase.Open();
+
+    // Dates follow the culture of the language, like MainViewModel sets it.
+    public SharedAccountViewModelTests() => CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-GB");
 
     public void Dispose() => _session?.Dispose();
 
@@ -131,10 +135,10 @@ public sealed class SharedAccountViewModelTests : IDisposable
         Assert.Equal("Groceries", Assert.Single(model.Costs).Name);
         Assert.Equal(rows, Lines(model));
 
-        filters.AccountIndex = filters.AccountNames.ToList().IndexOf(joint.Iban);
+        filters.AccountIndex = filters.AccountNames.ToList().IndexOf(joint.DisplayName());
         Assert.Equal(rows, Lines(model));
 
-        filters.AccountIndex = filters.AccountNames.ToList().IndexOf(mine.Iban);
+        filters.AccountIndex = filters.AccountNames.ToList().IndexOf(mine.DisplayName());
         Assert.Equal(_texts.NotAJointAccount, model.EmptyText);
         Assert.False(model.HasSplit);
         Assert.Empty(model.Costs);
@@ -173,7 +177,7 @@ public sealed class SharedAccountViewModelTests : IDisposable
         Assert.Contains(string.Format(_texts.NoIncomeForIncome, "Partner"), model.Notes);
         Assert.Contains(SpendingPanels.BalancesOnlyNote(_texts, 1)!, model.Notes);
         // The payments stop in October and November is the month shown to.
-        Assert.Contains(model.Notes, note => note.Contains("03-10-2026", StringComparison.Ordinal));
+        Assert.Contains(model.Notes, note => note.Contains("3 Oct", StringComparison.Ordinal));
     }
 
     [Fact]

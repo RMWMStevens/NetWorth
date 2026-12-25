@@ -291,7 +291,7 @@ public sealed class TradeRepublicImportTests : IDisposable
         Assert.True(preview.OwnerChosen);
         Assert.Equal(AccountOwner.Me, preview.Owner);
         Assert.Equal(
-            string.Format(_texts.OwnerProvenByIban, Ibans.KeyOf(FakeData.Account(1)), _texts.OwnerMe),
+            string.Format(_texts.OwnerProvenByIban, "NL00 TEST 0000 0000 01", _texts.OwnerMe),
             preview.Note);
         Assert.True(model.CanImport);
     }
@@ -415,7 +415,7 @@ public sealed class TradeRepublicImportTests : IDisposable
                 Deposit(1, January),
                 TradeRepublicFile.Row(2, February, "TRANSFER_INBOUND", "100.00", counterpartyIban: FakeData.Account(1)))]);
 
-        var reason = string.Format(_texts.OwnerProvenByIban, Ibans.KeyOf(FakeData.Account(1)), _texts.OwnerMe);
+        var reason = string.Format(_texts.OwnerProvenByIban, "NL00 TEST 0000 0000 01", _texts.OwnerMe);
         Assert.All(model.Accounts, preview =>
         {
             Assert.Equal(AccountOwner.Me, preview.Owner);

@@ -381,7 +381,7 @@ public class MainWindowTests
 
             var view = window.FindControl<TransactionsView>("TransactionsView")!;
             var model = (TransactionsViewModel)view.DataContext!;
-            model.Selected = model.Rows.First(row => row.Payee == "Stichting Mollie Payments" && row.Account == "NL00TEST0000000001");
+            model.Selected = model.Rows.First(row => row.Payee == "Stichting Mollie Payments" && row.Account == "Rabobank ··0001");
             model.CategoryIndex = model.PickerNames.ToList().IndexOf(model.Texts.CategoryGroceries);
             Dispatcher.UIThread.RunJobs();
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();

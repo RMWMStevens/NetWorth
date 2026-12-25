@@ -1,3 +1,4 @@
+using System.Globalization;
 using NetWorth.App;
 using NetWorth.DAL;
 using NetWorth.Lib;
@@ -17,6 +18,8 @@ public sealed class ValuesViewModelTests : IDisposable
 
     public ValuesViewModelTests()
     {
+        // Dates follow the culture of the language, like MainViewModel sets it.
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-GB");
         _session = MemoryDatabase.Open();
         _filters = new FiltersViewModel(() => _session, () => _texts);
     }
@@ -62,12 +65,12 @@ public sealed class ValuesViewModelTests : IDisposable
         Assert.Equal(_texts.SavedNote, model.Message);
         Assert.Equal("", model.ValueInput);
         var row = Assert.Single(model.Rows);
-        Assert.Equal(("01-03-2026", "€ 412.000,00", _texts.Yes), (row.Date, row.Value, row.InNetWorth));
+        Assert.Equal(("1 Mar", "€ 412.000,00", _texts.Yes), (row.Date, row.Value, row.InNetWorth));
 
         model.Selected = row;
         model.Remove();
 
-        Assert.Equal("01-01-2025", Assert.Single(model.Rows).Date);
+        Assert.Equal("1 Jan 2025", Assert.Single(model.Rows).Date);
     }
 
     [Theory]
@@ -101,8 +104,8 @@ public sealed class ValuesViewModelTests : IDisposable
         Assert.Equal("Balances on 1 January 2026", model.JanuaryTitle);
         Assert.Equal(
             [
-                new JanuaryRow(FakeData.Account(1), _texts.OwnerMe, "", "€ 1.500,00"),
-                new JanuaryRow(FakeData.Account(2), _texts.OwnerPartner, "", "-"),
+                new JanuaryRow("Rabobank ··0001", _texts.OwnerMe, "", "€ 1.500,00"),
+                new JanuaryRow("Rabobank ··0002",_texts.OwnerPartner, "", "-"),
                 new JanuaryRow(_texts.ValueInvestments, _texts.OwnerMe, "", "€ 1.000,00"),
             ],
             model.JanuaryRows);
@@ -151,7 +154,7 @@ public sealed class ValuesViewModelTests : IDisposable
 
         _filters.AccountIndex = 2;
 
-        Assert.Equal(FakeData.Account(2), Assert.Single(model.JanuaryRows).Name);
+        Assert.Equal("Rabobank ··0002", Assert.Single(model.JanuaryRows).Name);
         Assert.Equal("€ 1.000,00", model.JanuaryTotal);
     }
 
@@ -181,7 +184,7 @@ public sealed class ValuesViewModelTests : IDisposable
         overview.Refresh();
 
         Assert.Equal(AmountText.Euros(16_000_000), overview.NetWorthText);
-        Assert.Equal([FakeData.Account(1), _texts.HouseMinusMortgage], overview.Accounts.Select(row => row.Name));
+        Assert.Equal(["Rabobank ··0001", _texts.HouseMinusMortgage], overview.Accounts.Select(row => row.Name));
         Assert.Equal(AmountText.Euros(15_000_000, withCents: true), overview.Accounts[1].Balance);
 
         _filters.AccountIndex = 1;

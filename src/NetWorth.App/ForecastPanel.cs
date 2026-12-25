@@ -34,9 +34,9 @@ public sealed record ForecastPanel(
             today);
 
         string Named(IReadOnlyList<long> ids) =>
-            string.Join(", ", ids.Select(id => payments.First(payment => payment.Account.Id == id).Account.Iban));
+            string.Join(", ", ids.Select(id => payments.First(payment => payment.Account.Id == id).Account.DisplayName()));
         string Payer() => FixedCostPanels.PayeeOf(payments.First(payment => payment.Transaction.Id == forecast.SalaryPaymentId));
-        var date = forecast.SalaryDate.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture);
+        var date = DisplayText.Date(forecast.SalaryDate, today);
 
         List<string> lines = [];
         switch (forecast.Status)
@@ -75,7 +75,7 @@ public sealed record ForecastPanel(
                 forecast.Days,
                 forecast.Days
                     .Select(day => new ForecastRow(
-                        day.Date.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture),
+                        DisplayText.Date(day.Date, today),
                         AmountText.Euros(day.BalanceCents)))
                     .ToList(),
                 text)

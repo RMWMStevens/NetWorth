@@ -12,7 +12,6 @@ namespace NetWorth.App;
 public sealed class ValuesViewModel : INotifyPropertyChanged
 {
     private const string TypedDateFormat = "d-M-yyyy";
-    private const string DateFormat = "dd-MM-yyyy";
 
     private readonly Func<VaultSession?> _session;
     private readonly Func<Texts> _texts;
@@ -251,7 +250,7 @@ public sealed class ValuesViewModel : INotifyPropertyChanged
                 value,
                 HandValueNames.Of(Texts, value.Kind),
                 value.Owner.NameIn(Texts),
-                value.Date.ToString(DateFormat, CultureInfo.InvariantCulture),
+                DisplayText.Date(value.Date, Today),
                 HandValues.CountsInNetWorth(value.Kind) ? Texts.Yes : Texts.No,
                 AmountText.Euros(Share(value.Owner, HandValues.SignedCents(value)), withCents: true)))
             .ToList();
@@ -306,9 +305,9 @@ public sealed class ValuesViewModel : INotifyPropertyChanged
             }
 
             var balance = balances.LastOrDefault(month => string.CompareOrdinal(month.Month, december) <= 0);
-            var stale = balance is not null && dataUpTo < day.AddDays(-1) ? dataUpTo?.ToString(DateFormat, CultureInfo.InvariantCulture) : null;
+            var stale = balance is not null && dataUpTo < day.AddDays(-1) ? DisplayText.Date(dataUpTo!.Value, Today) : null;
             rows.Add(new JanuaryRow(
-                account.Iban,
+                account.DisplayName(),
                 account.Owner.NameIn(Texts),
                 stale ?? "",
                 balance is null ? "-" : AmountText.InCurrency(account.Currency, (long)Math.Round(share * balance.BalanceCents, MidpointRounding.AwayFromZero), withCents: true)));
@@ -334,7 +333,7 @@ public sealed class ValuesViewModel : INotifyPropertyChanged
                 rows.Add(new JanuaryRow(
                     HandValueNames.Of(Texts, value.Kind),
                     value.Owner.NameIn(Texts),
-                    value.Date < day.AddDays(-1) ? value.Date.ToString(DateFormat, CultureInfo.InvariantCulture) : "",
+                    value.Date < day.AddDays(-1) ? DisplayText.Date(value.Date, Today) : "",
                     AmountText.Euros(Share(value.Owner, value.Cents), withCents: true)));
                 total += share * value.Cents;
                 any = true;

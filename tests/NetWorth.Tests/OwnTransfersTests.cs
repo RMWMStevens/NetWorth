@@ -76,7 +76,7 @@ public sealed class OwnTransfersTests : IDisposable
     }
 
     private static TransactionRow ShopRow(TransactionsViewModel model) =>
-        model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000001");
+        model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "Rabobank ··0001");
 
     private int PickerIndex(TransactionsViewModel model) => model.PickerNames.ToList().IndexOf(_texts.CategoryOwnTransfer);
 

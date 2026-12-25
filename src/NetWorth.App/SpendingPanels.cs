@@ -51,9 +51,9 @@ internal static class SpendingPanels
     /// How far the payments go, when they stop before the end of the shown month: its numbers may
     /// then be short. Null when they reach the end.
     /// </summary>
-    public static string? PaymentsUpToNote(Texts texts, MonthlyFlows flows, string month) =>
+    public static string? PaymentsUpToNote(Texts texts, MonthlyFlows flows, string month, TimeProvider clock) =>
         flows.LastDate is { } last && last < BalanceSeries.DateOf(month).AddMonths(1).AddDays(-1)
-            ? string.Format(texts.PaymentsUpTo, last.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture))
+            ? string.Format(texts.PaymentsUpTo, DisplayText.Date(last, DateOnly.FromDateTime(clock.GetLocalNow().DateTime)))
             : null;
 
     /// <summary>The average a month's spending in a category is held against: that of the months before it.</summary>

@@ -26,10 +26,12 @@ public sealed class AccountRow
 
     public (DateOnly? From, DateOnly? UpTo) Data => (_from, _upTo);
 
-    // Two currencies under one IBAN would otherwise read the same.
-    public string Name => Account.Currency == "EUR" ? Account.DisplayName() : $"{Account.DisplayName()} ({Account.Currency})";
+    public string Name => Account.DisplayName();
 
-    public string Iban => DisplayText.Iban(Account.Iban);
+    /// <summary>A Trade Republic account shows the IBAN typed in for it, when there is one.</summary>
+    public string Iban => Account.Bank != Bank.TradeRepublic ? DisplayText.Iban(Account.Iban)
+        : Account.TransferIban is { } typed ? DisplayText.Iban(typed)
+        : "-";
 
     public string BankName => AccountNames.NameOf(Account.Bank);
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using NetWorth.App;
 using NetWorth.DAL;
 using NetWorth.Lib;
@@ -10,6 +11,9 @@ public sealed class TransactionsViewModelTests : IDisposable
     private readonly TempFolder _temp = new();
     private Texts _texts = Texts.For(Language.English);
     private VaultSession? _session;
+
+    // Dates follow the culture of the language, like MainViewModel sets it.
+    public TransactionsViewModelTests() => CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-GB");
 
     public void Dispose()
     {
@@ -110,9 +114,9 @@ public sealed class TransactionsViewModelTests : IDisposable
 
         Assert.Equal(5, model.Rows.Count);
         var first = model.Rows[0];
-        Assert.Equal("06-01-2026", first.Date);
+        Assert.Equal("6 Jan", first.Date);
         Assert.Equal("Winkel Voorbeeld", first.Payee);
-        Assert.Equal("NL00TEST0000000002", first.Account);
+        Assert.Equal("Rabobank ··0002", first.Account);
         Assert.Equal(AmountText.Euros(-2500, withCents: true), first.Amount);
         // Nothing categorizes the rows yet.
         Assert.Equal("-", first.Category);
@@ -165,7 +169,7 @@ public sealed class TransactionsViewModelTests : IDisposable
         // The description of the first account's shop row holds "Eerste rekening drie".
         model.SearchText = "eerste rekening drie";
         var row = Assert.Single(model.Rows);
-        Assert.Equal("NL00TEST0000000001", row.Account);
+        Assert.Equal("Rabobank ··0001", row.Account);
 
         model.SearchText = "";
         Assert.Equal(5, model.Rows.Count);
@@ -176,12 +180,12 @@ public sealed class TransactionsViewModelTests : IDisposable
     {
         ImportTwoAccounts(AccountOwner.Both);
         var (model, filters) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
-        var full = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000002");
+        var full = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "Rabobank ··0002");
         Assert.Equal(AmountText.Euros(-2500, withCents: true), full.Amount);
 
         filters.PersonIndex = (int)PersonFilter.Me;
 
-        var half = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000002");
+        var half = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "Rabobank ··0002");
         Assert.Equal(AmountText.Euros(-1250, withCents: true), half.Amount);
     }
 
@@ -200,16 +204,16 @@ public sealed class TransactionsViewModelTests : IDisposable
     {
         ImportTwoAccounts();
         var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
-        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000001");
+        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "Rabobank ··0001");
         model.CategoryIndex = PickerIndex(model, _texts.CategoryGroceries);
 
         model.ApplyOnlyThisOne();
 
-        var corrected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000001");
+        var corrected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "Rabobank ··0001");
         Assert.Equal(_texts.CategoryGroceries, corrected.Category);
         Assert.Equal(_texts.WhyManual, corrected.Why);
         // The same payee on the other account keeps no category: the choice is for one payment.
-        var other = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000002");
+        var other = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "Rabobank ··0002");
         Assert.Equal("-", other.Category);
         Assert.Equal(_texts.SavedNote, model.Note);
     }
@@ -219,12 +223,12 @@ public sealed class TransactionsViewModelTests : IDisposable
     {
         ImportTwoAccounts();
         var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
-        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000001");
+        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "Rabobank ··0001");
         model.CategoryIndex = PickerIndex(model, _texts.CategoryGroceries);
         model.ApplyOnlyThisOne();
         Assert.True(model.HasNote);
 
-        model.Selected = model.Rows.First(row => row.Account == "NL00TEST0000000002");
+        model.Selected = model.Rows.First(row => row.Account == "Rabobank ··0002");
 
         Assert.False(model.HasNote);
     }
@@ -252,7 +256,7 @@ public sealed class TransactionsViewModelTests : IDisposable
     {
         ImportTwoAccounts();
         var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
-        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000001");
+        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "Rabobank ··0001");
         model.CategoryIndex = PickerIndex(model, _texts.CategoryGroceries);
 
         // Both shop rows share the counterparty IBAN, so the rule catches both.
@@ -279,7 +283,7 @@ public sealed class TransactionsViewModelTests : IDisposable
     {
         ImportTwoAccountsWithAServicePayee();
         var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
-        model.Selected = model.Rows.First(row => row.Payee == "Stichting Mollie Payments" && row.Account == "NL00TEST0000000001");
+        model.Selected = model.Rows.First(row => row.Payee == "Stichting Mollie Payments" && row.Account == "Rabobank ··0001");
         model.CategoryIndex = PickerIndex(model, _texts.CategoryGroceries);
 
         // The rule would key on the description, so the panel offers its words, filled in from it.
@@ -311,10 +315,10 @@ public sealed class TransactionsViewModelTests : IDisposable
         var rule = Assert.Single(Session.ListRules());
         Assert.Equal(RuleKind.Keyword, rule.Kind);
         Assert.Equal("Eerste rekening drie", rule.Key);
-        var corrected = model.Rows.First(row => row.Payee == "Stichting Mollie Payments" && row.Account == "NL00TEST0000000001");
+        var corrected = model.Rows.First(row => row.Payee == "Stichting Mollie Payments" && row.Account == "Rabobank ··0001");
         Assert.Equal(_texts.CategoryGroceries, corrected.Category);
         Assert.Equal(_texts.WhyRuleKeyword, corrected.Why);
-        var other = model.Rows.First(row => row.Payee == "Stichting Mollie Payments" && row.Account == "NL00TEST0000000002");
+        var other = model.Rows.First(row => row.Payee == "Stichting Mollie Payments" && row.Account == "Rabobank ··0002");
         Assert.Equal("-", other.Category);
     }
 
@@ -325,7 +329,7 @@ public sealed class TransactionsViewModelTests : IDisposable
         var account = Session.ListAccounts()[0];
         Session.AddOrUpdateRule(account.Id, RuleKind.Keyword, "Eerste rekening drie", Category.Transport);
         var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
-        model.Selected = model.Rows.First(row => row.Payee == "Stichting Mollie Payments" && row.Account == "NL00TEST0000000001");
+        model.Selected = model.Rows.First(row => row.Payee == "Stichting Mollie Payments" && row.Account == "Rabobank ··0001");
         model.CategoryIndex = PickerIndex(model, _texts.CategoryGroceries);
 
         model.KeywordText = "rekening drie";
@@ -341,7 +345,7 @@ public sealed class TransactionsViewModelTests : IDisposable
 
         // Moved sits in the picker, next to income and own transfer.
         Assert.Contains(_texts.CategoryMoved, model.PickerNames);
-        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld via Mollie" && row.Account == "NL00TEST0000000001");
+        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld via Mollie" && row.Account == "Rabobank ··0001");
         model.CategoryIndex = PickerIndex(model, _texts.CategoryMoved);
 
         Assert.True(model.ShowMovedPickNote);
@@ -367,21 +371,21 @@ public sealed class TransactionsViewModelTests : IDisposable
         var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
 
         // The shop row of the second account gets a choice by hand first.
-        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000002");
+        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "Rabobank ··0002");
         model.CategoryIndex = PickerIndex(model, _texts.CategoryTransport);
         model.ApplyOnlyThisOne();
 
         // Now a rule from the other shop row: the manual choice may not be overruled.
-        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000001");
+        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "Rabobank ··0001");
         model.CategoryIndex = PickerIndex(model, _texts.CategoryGroceries);
         Assert.Equal(string.Format(_texts.PaymentsChange, 1), model.PreviewText);
 
         model.ApplyAlways();
 
-        var manual = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000002");
+        var manual = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "Rabobank ··0002");
         Assert.Equal(_texts.CategoryTransport, manual.Category);
         Assert.Equal(_texts.WhyManual, manual.Why);
-        var ruled = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000001");
+        var ruled = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "Rabobank ··0001");
         Assert.Equal(_texts.CategoryGroceries, ruled.Category);
         Assert.Equal(_texts.WhyRuleIban, ruled.Why);
     }
@@ -391,7 +395,7 @@ public sealed class TransactionsViewModelTests : IDisposable
     {
         ImportTwoAccounts();
         var (model, filters) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
-        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000001");
+        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "Rabobank ··0001");
         model.CategoryIndex = PickerIndex(model, _texts.CategoryGroceries);
         model.ApplyAlways();
 
@@ -414,7 +418,7 @@ public sealed class TransactionsViewModelTests : IDisposable
     {
         ImportTwoAccounts();
         var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
-        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000001");
+        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "Rabobank ··0001");
         model.CategoryIndex = PickerIndex(model, _texts.CategoryGroceries);
         model.ApplyOnlyThisOne();
         // One payment keeps its manual choice, so the rule would change the other shop row only.
@@ -426,7 +430,7 @@ public sealed class TransactionsViewModelTests : IDisposable
         _texts = dutch;
         model.RefreshTexts();
 
-        var corrected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000001");
+        var corrected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "Rabobank ··0001");
         Assert.Equal(dutch.CategoryGroceries, corrected.Category);
         Assert.Equal(dutch.WhyManual, corrected.Why);
         Assert.Equal(string.Format(dutch.PaymentsChange, 1), model.PreviewText);
@@ -440,9 +444,9 @@ public sealed class TransactionsViewModelTests : IDisposable
     {
         ImportTwoAccounts();
         var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
-        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000001");
+        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "Rabobank ··0001");
         model.CategoryIndex = PickerIndex(model, _texts.CategoryGroceries);
-        var other = model.Rows.First(row => row.Account == "NL00TEST0000000002");
+        var other = model.Rows.First(row => row.Account == "Rabobank ··0002");
         _session = MemoryDatabase.DamageTable(Session, "Transactions");
 
         model.ApplyOnlyThisOne();
@@ -463,7 +467,7 @@ public sealed class TransactionsViewModelTests : IDisposable
     {
         ImportTwoAccounts();
         var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
-        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000001");
+        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "Rabobank ··0001");
         model.CategoryIndex = PickerIndex(model, _texts.CategoryGroceries);
         _session = MemoryDatabase.DamageTable(Session, "CategoryRules");
 
@@ -504,7 +508,7 @@ public sealed class TransactionsViewModelTests : IDisposable
         ImportTwoAccounts();
         var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
 
-        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000001");
+        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "Rabobank ··0001");
 
         Assert.Equal(-1, model.CategoryIndex);
         Assert.Null(model.PickedCategory);
@@ -524,7 +528,7 @@ public sealed class TransactionsViewModelTests : IDisposable
     {
         ImportTwoAccounts();
         var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
-        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000001");
+        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "Rabobank ··0001");
         model.CategoryIndex = PickerIndex(model, _texts.CategoryGroceries);
         model.ApplyOnlyThisOne();
 
@@ -538,7 +542,7 @@ public sealed class TransactionsViewModelTests : IDisposable
     {
         ImportTwoAccounts();
         var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
-        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000001");
+        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "Rabobank ··0001");
         model.CategoryIndex = PickerIndex(model, _texts.CategoryGroceries);
         Assert.True(model.CanAlways);
 
@@ -559,7 +563,7 @@ public sealed class TransactionsViewModelTests : IDisposable
     {
         ImportTwoAccounts();
         var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
-        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000001");
+        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "Rabobank ··0001");
         model.CategoryIndex = PickerIndex(model, _texts.CategoryGroceries);
 
         // The database breaks; the count reads every account and fails.
@@ -609,7 +613,7 @@ public sealed class TransactionsViewModelTests : IDisposable
 
         // The next row holds nothing a rule can key on, so the preview skips the count: the old
         // error goes, and no count or Always button pretends otherwise.
-        model.Selected = model.Rows.First(row => row.Date == "05-01-2026");
+        model.Selected = model.Rows.First(row => row.Date == "5 Jan");
         model.CategoryIndex = PickerIndex(model, _texts.CategoryHousing);
 
         Assert.False(model.HasError);
@@ -623,7 +627,7 @@ public sealed class TransactionsViewModelTests : IDisposable
     {
         ImportTwoAccounts();
         var (model, filters) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
-        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000001");
+        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "Rabobank ··0001");
         model.CategoryIndex = PickerIndex(model, _texts.CategoryGroceries);
         model.ApplyAlways();
         model.Selected = null;

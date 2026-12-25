@@ -126,7 +126,7 @@ public sealed class ImportHouseholdScreenTests
             var import = view.GetVisualDescendants().OfType<Button>().First(button => Equals(button.Content, model.Texts.ImportButton));
             Assert.False(import.IsEnabled);
             var drawn = view.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text).ToList();
-            Assert.Contains(string.Format(model.Texts.ChooseOwnerFirst, "NL00TEST0000000001"), drawn);
+            Assert.Contains(string.Format(model.Texts.ChooseOwnerFirst, "NL00 TEST 0000 0000 01"), drawn);
 
             // The owner box starts at "Choose…", is 44 px high and has a name for a screen reader.
             var ownerBox = view.GetVisualDescendants().OfType<ComboBox>().First(box => box.Name == "OwnerBox");

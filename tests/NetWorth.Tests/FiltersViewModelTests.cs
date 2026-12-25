@@ -59,7 +59,7 @@ public sealed class FiltersViewModelTests : IDisposable
         model.Refresh();
 
         Assert.Equal(
-            new List<string> { _texts.AllAccounts, "NL00TEST0000000001", "NL00TEST0000000002" },
+            new List<string> { _texts.AllAccounts, "Rabobank ··0001", "Rabobank ··0002" },
             model.AccountNames);
         Assert.Null(model.AccountId);
     }
@@ -74,12 +74,12 @@ public sealed class FiltersViewModelTests : IDisposable
         model.PersonIndex = (int)PersonFilter.Me;
 
         // His own and the joint account; the partner's own account is left out.
-        Assert.Equal(new List<string> { _texts.AllAccounts, "NL00TEST0000000001", "NL00TEST0000000002" }, model.AccountNames);
+        Assert.Equal(new List<string> { _texts.AllAccounts, "Rabobank ··0001", "Rabobank ··0002" }, model.AccountNames);
         Assert.True(model.HasJointNote);
 
         model.PersonIndex = (int)PersonFilter.Partner;
 
-        Assert.Equal(new List<string> { _texts.AllAccounts, "NL00TEST0000000002", "NL00TEST0000000003" }, model.AccountNames);
+        Assert.Equal(new List<string> { _texts.AllAccounts, "Rabobank ··0002", "Rabobank ··0003" }, model.AccountNames);
     }
 
     [Fact]
@@ -91,7 +91,7 @@ public sealed class FiltersViewModelTests : IDisposable
 
         model.PersonIndex = (int)PersonFilter.Partner;
 
-        Assert.Equal(new List<string> { _texts.AllAccounts, "NL00TEST0000000002" }, model.AccountNames);
+        Assert.Equal(new List<string> { _texts.AllAccounts, "Rabobank ··0002" }, model.AccountNames);
     }
 
     [Fact]

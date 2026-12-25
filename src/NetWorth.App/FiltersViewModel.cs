@@ -161,7 +161,7 @@ public sealed class FiltersViewModel : INotifyPropertyChanged
             var visible = accounts.Where(account => Shares.Of(account.Owner, Person) > 0).ToList();
             var previousId = AccountId;
             _accountIds = visible.Select(account => account.Id).ToArray();
-            AccountNames = [Texts.AllAccounts, .. visible.Select(account => account.Iban)];
+            AccountNames = [Texts.AllAccounts, .. visible.Select(account => account.DisplayName())];
             _accountIndex = previousId is { } id && _accountIds.Contains(id) ? Array.IndexOf(_accountIds, id) + 1 : 0;
         }
         catch (Exception error)
