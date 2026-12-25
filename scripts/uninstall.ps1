@@ -25,12 +25,14 @@ try {
         # Windows keeps the folder a process works in: step out of it first.
         Set-Location $env:SystemRoot
         [Environment]::CurrentDirectory = $env:SystemRoot
-        # This script goes last, so the Uninstall button still works when a file cannot be removed.
+        # The app's files first: when one cannot be removed, the Uninstall button still works.
         Get-ChildItem $install -Force | Where-Object Name -ne 'uninstall.ps1' | Remove-Item -Recurse -Force
-        Remove-Item $install -Recurse -Force
         if (Test-Path $shortcut) { Remove-Item $shortcut }
         if (Test-Path $entry) { Remove-Item $entry -Recurse }
+        # The folder last: Windows keeps it while another program works in it.
+        Remove-Item $install -Recurse -Force -ErrorAction SilentlyContinue
         Write-Host 'NetWorth is removed.'
+        if (Test-Path $install) { Write-Host "Its folder is still there, because another program uses it: $install. Delete it by hand." }
         Write-Host "Your data is still there, in $(Join-Path $env:LOCALAPPDATA 'NetWorth')."
         $code = 0
     }

@@ -30,6 +30,7 @@ function Stop-IfOpen {
     }
 }
 
+$failure = 'NetWorth was not installed'
 Push-Location $repo
 try {
     # Merged code only: a newer version can upgrade the database, and an older one then refuses it.
@@ -78,8 +79,10 @@ try {
         if (Test-Path $previous) { [IO.Directory]::Move($previous, $install) }
         throw
     }
+    $failure = 'The new NetWorth is in place, but the install did not finish (run this again)'
     if (Test-Path $previous) {
         Remove-Item $previous -Recurse -Force -ErrorAction SilentlyContinue
+        if (Test-Path $previous) { Write-Host "The old version could not be removed yet: $previous. The next install removes it." }
     }
 
     New-Item $menu -ItemType Directory -Force | Out-Null
@@ -110,7 +113,7 @@ try {
     Write-Host "Installed NetWorth: $before -> $after"
 }
 catch {
-    Write-Host "NetWorth was not installed: $($_.Exception.Message)"
+    Write-Host "${failure}: $($_.Exception.Message)"
     exit 1
 }
 finally {
