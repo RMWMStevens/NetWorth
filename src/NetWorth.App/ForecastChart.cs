@@ -78,7 +78,8 @@ public sealed class ForecastChart : Control
         // Only the first and the last day are named: the table has them all.
         var muted = ChartParts.Resource("Muted");
         var first = ChartParts.Label(DayLabel(days[0].Date), muted);
-        context.DrawText(first, new Point(left, top + plotHeight + 6));
+        // A single day sits in the middle, and so does its date.
+        context.DrawText(first, new Point(days.Count == 1 ? X(0) - (first.Width / 2) : left, top + plotHeight + 6));
         if (days.Count > 1)
         {
             var last = ChartParts.Label(DayLabel(days[^1].Date), muted);

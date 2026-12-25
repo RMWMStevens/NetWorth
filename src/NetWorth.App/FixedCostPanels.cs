@@ -1,3 +1,4 @@
+using NetWorth.DAL;
 using NetWorth.Lib;
 
 namespace NetWorth.App;
@@ -5,6 +6,11 @@ namespace NetWorth.App;
 /// <summary>What the Fixed costs screen and the overview both show about fixed costs.</summary>
 internal static class FixedCostPanels
 {
+    /// <summary>The euro accounts under the filters that save no payee, so nothing regular is found on them.</summary>
+    public static int AccountsWithoutPayee(IReadOnlyList<Account> accounts, FiltersViewModel filters) =>
+        accounts.Count(account =>
+            account.Level != AccountLevel.Everything && account.Currency == "EUR" && filters.ShareOf(account) > 0);
+
     /// <summary>
     /// The fixed costs in the money that leaves as spending, each with its newest payment, the
     /// largest per month first.

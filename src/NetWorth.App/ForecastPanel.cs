@@ -1,14 +1,7 @@
 using System.Globalization;
-using NetWorth.DAL;
 using NetWorth.Lib;
 
 namespace NetWorth.App;
-
-/// <summary>An account under the filters with its latest balance and how far its data goes.</summary>
-internal readonly record struct ForecastBalance(Account Account, double Share, long BalanceCents, DateOnly DataUpTo);
-
-/// <summary>One day of the forecast, as the table shows it.</summary>
-public sealed record ForecastRow(string Date, string Balance);
 
 /// <summary>
 /// The "Until the next salary" panel of the overview: the expected balance per day and what it
@@ -24,20 +17,13 @@ public sealed record ForecastPanel(
 
     internal static ForecastPanel Of(
         Texts texts,
-        IReadOnlyList<ForecastBalance> balances,
+        IReadOnlyList<ForecastAccount> accounts,
         IReadOnlyList<CategorizedPayment> payments,
+        int accountsWithoutPayee,
         DateOnly today)
     {
-        var paying = payments.Select(payment => payment.Account.Id).ToHashSet();
         var forecast = SalaryForecast.Of(
-            balances.Where(balance => paying.Contains(balance.Account.Id))
-                .Select(balance => new ForecastAccount(
-                    balance.Account.Id,
-                    balance.Share,
-                    balance.BalanceCents,
-                    balance.DataUpTo,
-                    new[] { balance.Account.Iban, balance.Account.TransferIban }.OfType<string>().Select(Ibans.KeyOf).ToList()))
-                .ToList(),
+            accounts,
             payments.Select(payment => new ForecastPayment(
                 payment.Transaction.Id,
                 payment.Account.Id,
@@ -47,8 +33,8 @@ public sealed record ForecastPanel(
                 MonthlyFlows.KindOf(payment.Categorization.Category, payment.Transaction.AmountCents))).ToList(),
             today);
 
-        var names = balances.ToDictionary(balance => balance.Account.Id, balance => balance.Account.Iban);
-        string Named(IReadOnlyList<long> ids) => string.Join(", ", ids.Select(id => names[id]));
+        string Named(IReadOnlyList<long> ids) =>
+            string.Join(", ", ids.Select(id => payments.First(payment => payment.Account.Id == id).Account.Iban));
         string Payer() => FixedCostPanels.PayeeOf(payments.First(payment => payment.Transaction.Id == forecast.SalaryPaymentId));
         var date = forecast.SalaryDate.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture);
 
@@ -75,6 +61,11 @@ public sealed record ForecastPanel(
         if (forecast.LeftOutAccountIds.Count > 0)
         {
             lines.Add(string.Format(texts.ForecastLeftOut, Named(forecast.LeftOutAccountIds)));
+        }
+
+        if (accountsWithoutPayee > 0)
+        {
+            lines.Add(string.Format(texts.ForecastNoPayee, accountsWithoutPayee));
         }
 
         var text = string.Join('\n', lines);

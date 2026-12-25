@@ -28,6 +28,8 @@ public class ForecastWindowTests
             var overview = Find<OverviewView>(window, "OverviewView");
             var model = (OverviewViewModel)overview.DataContext!;
             Assert.True(model.HasForecast, model.Forecast.Text);
+            // Some payments are still to come, so the longest line of the panel is filled in.
+            Assert.DoesNotContain(": 0)", model.Forecast.Text, StringComparison.Ordinal);
             var panel = Find<Border>(overview, "ForecastBox");
             var chart = panel.GetVisualDescendants().OfType<ForecastChart>().Single();
             Assert.True(chart.Bounds.Width > 0 && chart.Bounds.Height >= 110, $"the chart is {chart.Bounds.Width}x{chart.Bounds.Height}");
@@ -85,7 +87,8 @@ public class ForecastWindowTests
             session.Pay(account, today.AddDays(-20).AddMonths(-back), 400_000, Category.Income, "Werkgever Voorbeeld");
             for (var cost = 1; cost <= 5; cost++)
             {
-                session.Pay(account, today.AddDays(cost - 16).AddMonths(-back), back == 0 && cost > 1 ? -5_000 - cost * 100 : -5_000, Category.Phone, $"Abonnement Voorbeeld {cost}");
+                // Paid 21 to 25 days ago, so the next ones fall before the salary.
+                session.Pay(account, today.AddDays(cost - 26).AddMonths(-back), back == 0 && cost > 1 ? -5_000 - cost * 100 : -5_000, Category.Phone, $"Abonnement Voorbeeld {cost}");
             }
 
             session.Pay(account, today.AddDays(-5).AddMonths(-back), -20_000, Category.OwnTransfer, "Spaarrekening Voorbeeld");

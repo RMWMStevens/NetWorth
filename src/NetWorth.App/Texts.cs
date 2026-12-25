@@ -221,7 +221,8 @@ public sealed record Texts(
     string ForecastToCome,
     string ForecastLeftOut,
     string NoSalaryFound,
-    string SalaryOverdue)
+    string SalaryOverdue,
+    string ForecastNoPayee)
 {
     private static readonly Texts English = new(
         Overview: "Overview",
@@ -435,10 +436,11 @@ public sealed record Texts(
         ExpectedBeforeSalary: "Expected before salary",
         ForecastSalary: "Salary from {0}, expected {1}.",
         ForecastAccounts: "Counted: {0}.",
-        ForecastToCome: "Still to pay: {0} fixed costs and transfers ({1}), plus {2} a day of usual spending.",
-        ForecastLeftOut: "Left out, the payments stop too early: {0}.",
+        ForecastToCome: "Still to pay: {1} in fixed costs and transfers (payments: {0}), plus {2} a day of usual spending.",
+        ForecastLeftOut: "Left out, no recent payments: {0}.",
         NoSalaryFound: "No salary found yet: money that comes in every month or 4 weeks shows after 3 payments.",
-        SalaryOverdue: "The salary from {0} was expected on {1}. Import newer bank files to see the forecast.");
+        SalaryOverdue: "The salary from {0} was expected on {1}. Import newer bank files to see the forecast.",
+        ForecastNoPayee: "Accounts that save no payee: {0}. Their salary and fixed costs are not found.");
 
     private static readonly Texts Dutch = new(
         Overview: "Overzicht",
@@ -652,10 +654,11 @@ public sealed record Texts(
         ExpectedBeforeSalary: "Verwacht vóór salaris",
         ForecastSalary: "Salaris van {0}, verwacht op {1}.",
         ForecastAccounts: "Meegeteld: {0}.",
-        ForecastToCome: "Komt nog: {0} vaste lasten en overboekingen ({1}), plus {2} per dag gewone uitgaven.",
-        ForecastLeftOut: "Niet meegeteld, de betalingen stoppen te vroeg: {0}.",
+        ForecastToCome: "Komt nog: {1} aan vaste lasten en overboekingen (betalingen: {0}), plus {2} per dag gewone uitgaven.",
+        ForecastLeftOut: "Niet meegeteld, geen recente betalingen: {0}.",
         NoSalaryFound: "Nog geen salaris gevonden: geld dat elke maand of 4 weken binnenkomt verschijnt na 3 betalingen.",
-        SalaryOverdue: "Het salaris van {0} werd verwacht op {1}. Importeer nieuwere bankbestanden voor de verwachting.");
+        SalaryOverdue: "Het salaris van {0} werd verwacht op {1}. Importeer nieuwere bankbestanden voor de verwachting.",
+        ForecastNoPayee: "Rekeningen die geen tegenpartij bewaren: {0}. Hun salaris en vaste lasten worden niet gevonden.");
 
     public static Texts For(Language language) => language == Lib.Language.Dutch ? Dutch : English;
 }

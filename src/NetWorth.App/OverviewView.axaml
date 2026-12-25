@@ -7,7 +7,7 @@
   <Panel>
     <ScrollViewer IsVisible="{Binding HasAccounts}">
       <StackPanel Spacing="12">
-        <!-- The strip: net worth, the change in 12 months, left over and savings rate. -->
+        <!-- The strip: the main numbers. -->
         <Border Background="{StaticResource Surface}"
                 BorderBrush="{StaticResource Line}"
                 BorderThickness="1"
@@ -48,53 +48,53 @@
             <!-- The forecast sits next to the net worth chart, so it adds no height; on a narrow
                  column the code-behind puts it under it. -->
             <Grid x:Name="ChartAndForecast" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
-            <!-- The chart, with its table behind a button. -->
-            <Border x:Name="ChartPanel"
-                    VerticalAlignment="Top"
-                    Background="{StaticResource Surface}"
-                    BorderBrush="{StaticResource Line}"
-                    BorderThickness="1"
-                    CornerRadius="5"
-                    Padding="16,12">
-              <StackPanel Spacing="8">
-                <TextBlock Text="{Binding Texts.NetWorthPerMonth}" FontSize="16" FontWeight="SemiBold" AutomationProperties.HeadingLevel="2" />
-                <local:NetWorthChart Points="{Binding Series}"
-                                     MinHeight="220"
-                                     AutomationProperties.Name="{Binding Texts.NetWorthPerMonth}" />
-                <Button Content="{Binding TableButtonText}"
-                        Click="ToggleTableClick"
-                        HorizontalAlignment="Left" />
-                <Border x:Name="MonthTable"
-                        IsVisible="{Binding IsTableVisible}"
-                        BorderBrush="{StaticResource Line}"
-                        BorderThickness="0,1,0,0"
-                        Padding="0,8,0,0">
-                  <StackPanel>
-                    <Grid ColumnDefinitions="2*,*" MinHeight="30">
-                      <TextBlock Text="{Binding Texts.Month}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="1"
-                                 Text="{Binding Texts.Balance}"
-                                 HorizontalAlignment="Right"
-                                 VerticalAlignment="Center"
-                                 Foreground="{StaticResource Muted}" />
-                    </Grid>
-                    <ItemsControl ItemsSource="{Binding Months}" AutomationProperties.Name="{Binding Texts.NetWorthPerMonth}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="local:MonthRow">
-                          <Grid ColumnDefinitions="2*,*" MinHeight="30">
-                            <TextBlock Text="{Binding Month}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Grid.Column="1"
-                                       Text="{Binding Amount}"
-                                       HorizontalAlignment="Right"
-                                       VerticalAlignment="Center" />
-                          </Grid>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </StackPanel>
-                </Border>
-              </StackPanel>
-            </Border>
+              <!-- The chart, with its table behind a button. -->
+              <Border x:Name="ChartPanel"
+                      VerticalAlignment="Top"
+                      Background="{StaticResource Surface}"
+                      BorderBrush="{StaticResource Line}"
+                      BorderThickness="1"
+                      CornerRadius="5"
+                      Padding="16,12">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="{Binding Texts.NetWorthPerMonth}" FontSize="16" FontWeight="SemiBold" AutomationProperties.HeadingLevel="2" />
+                  <local:NetWorthChart Points="{Binding Series}"
+                                       MinHeight="220"
+                                       AutomationProperties.Name="{Binding Texts.NetWorthPerMonth}" />
+                  <Button Content="{Binding TableButtonText}"
+                          Click="ToggleTableClick"
+                          HorizontalAlignment="Left" />
+                  <Border x:Name="MonthTable"
+                          IsVisible="{Binding IsTableVisible}"
+                          BorderBrush="{StaticResource Line}"
+                          BorderThickness="0,1,0,0"
+                          Padding="0,8,0,0">
+                    <StackPanel>
+                      <Grid ColumnDefinitions="2*,*" MinHeight="30">
+                        <TextBlock Text="{Binding Texts.Month}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1"
+                                   Text="{Binding Texts.Balance}"
+                                   HorizontalAlignment="Right"
+                                   VerticalAlignment="Center"
+                                   Foreground="{StaticResource Muted}" />
+                      </Grid>
+                      <ItemsControl ItemsSource="{Binding Months}" AutomationProperties.Name="{Binding Texts.NetWorthPerMonth}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="local:MonthRow">
+                            <Grid ColumnDefinitions="2*,*" MinHeight="30">
+                              <TextBlock Text="{Binding Month}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                              <TextBlock Grid.Column="1"
+                                         Text="{Binding Amount}"
+                                         HorizontalAlignment="Right"
+                                         VerticalAlignment="Center" />
+                            </Grid>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+              </Border>
 
               <!-- The expected balance until the next salary, or why there is none. -->
               <Border x:Name="ForecastBox"

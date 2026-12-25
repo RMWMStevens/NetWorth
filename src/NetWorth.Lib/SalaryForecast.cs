@@ -1,26 +1,6 @@
 namespace NetWorth.Lib;
 
 /// <summary>
-/// An account the forecast may count: its latest balance, how far its payments go, the share the
-/// person filter counts of it and the IBAN keys a transfer to it shows.
-/// </summary>
-public sealed record ForecastAccount(long Id, double Share, long BalanceCents, DateOnly DataUpTo, IReadOnlyList<string> IbanKeys);
-
-/// <summary>A payment as the forecast reads it, with the whole amount whatever the person filter is.</summary>
-public sealed record ForecastPayment(long Id, long AccountId, PaymentFields Fields, DateOnly Date, long AmountCents, FlowKind Kind);
-
-/// <summary>The expected balance at the end of a day.</summary>
-public sealed record ForecastDay(DateOnly Date, long BalanceCents);
-
-/// <summary>Whether there is a forecast, and when not, why.</summary>
-public enum ForecastStatus
-{
-    Ready,
-    NoSalary,
-    DataTooOld,
-}
-
-/// <summary>
 /// The expected balance until the next salary. It runs from the newest payment to the day before the
 /// salary, over the accounts with a salary or a fixed cost.
 /// <list type="bullet">
@@ -35,11 +15,17 @@ public enum ForecastStatus
 /// </summary>
 public sealed record SalaryForecast(ForecastStatus Status)
 {
-    // An account whose payments stop this much before the newest one is left out: its balance is old.
+    // An account whose payments stop more than this before the newest one is left out: its balance is
+    // old.
     private const int StaleDays = 14;
 
-    // A payment this many days late is still to come.
+    // A cost this many days late is still to come, and a file this far behind the newest one is as
+    // new as it.
     private const int LateDays = 3;
+
+    // A salary paid early before the holidays puts the next one expected days before its usual day,
+    // and missing a salary is a whole month off.
+    private const int SalaryLateDays = 10;
 
     private const int UsualDays = 91;
 
@@ -66,21 +52,24 @@ public sealed record SalaryForecast(ForecastStatus Status)
 
     public static SalaryForecast Of(IReadOnlyList<ForecastAccount> accounts, IReadOnlyList<ForecastPayment> payments, DateOnly today)
     {
-        if (accounts.Count == 0)
+        // An account without a known balance is not given, and one without payments says nothing
+        // about how far the data goes.
+        var paying = payments.Select(payment => payment.AccountId).ToHashSet();
+        var given = accounts.Where(account => paying.Contains(account.Id)).ToDictionary(account => account.Id);
+        if (given.Count == 0)
         {
             return new SalaryForecast(ForecastStatus.NoSalary);
         }
 
-        var newest = accounts.Max(account => account.DataUpTo);
-        var live = accounts.Where(account => account.DataUpTo >= newest.AddDays(-StaleDays)).ToDictionary(account => account.Id);
-        var dataUpTo = accounts.ToDictionary(account => account.Id, account => account.DataUpTo);
-        var byId = payments.ToDictionary(payment => payment.Id);
+        var known = payments.Where(payment => given.ContainsKey(payment.AccountId)).ToList();
+        var newest = given.Values.Max(account => account.DataUpTo);
+        var live = given.Values.Where(account => account.DataUpTo >= newest.AddDays(-StaleDays)).ToDictionary(account => account.Id);
+        var dataUpTo = given.Values.ToDictionary(account => account.Id, account => account.DataUpTo);
+        var byId = known.ToDictionary(payment => payment.Id);
         long AccountOf(FixedCost series) => byId[series.LatestPaymentId].AccountId;
 
-        var allIncome = Find(payments.Where(payment => payment.Kind == FlowKind.Income && payment.AmountCents > 0), dataUpTo)
-            .Where(found => found.Interval is FixedCostInterval.Monthly or FixedCostInterval.FourWeekly)
-            .ToList();
-        var allCosts = Find(payments.Where(payment => payment.Kind == FlowKind.Spending && payment.AmountCents < 0), dataUpTo);
+        var allIncome = RegularIncome(known, dataUpTo);
+        var allCosts = Find(known.Where(payment => payment.Kind == FlowKind.Spending && payment.AmountCents < 0), dataUpTo);
         // Only an account that would count is worth naming.
         var leftOut = allIncome.Concat(allCosts)
             .Select(AccountOf)
@@ -88,24 +77,23 @@ public sealed record SalaryForecast(ForecastStatus Status)
             .Distinct()
             .Order()
             .ToList();
-        var own = payments.Where(payment => live.ContainsKey(payment.AccountId)).ToList();
 
-        var income = allIncome.Where(found => live.ContainsKey(AccountOf(found))).ToList();
-        var largest = income.Count == 0 ? 0 : income.Max(found => found.AmountCents);
-        var salaries = income.Where(found => found.AmountCents * 2 >= largest).ToList();
+        // Of all accounts, so a small benefit does not take the place of a salary on an account that
+        // is left out.
+        var largest = allIncome.Count == 0 ? 0 : allIncome.Max(found => found.AmountCents);
+        var salaries = allIncome.Where(found => live.ContainsKey(AccountOf(found)) && found.AmountCents * 2 >= largest).ToList();
         if (salaries.Count == 0)
         {
             return new SalaryForecast(ForecastStatus.NoSalary) { LeftOutAccountIds = leftOut };
         }
 
-        // The first salary still expected. One that is a few days late is due now, so it is the next
-        // day.
         var next = salaries
-            .Select(salary => (Salary: salary, Date: salary.NextDateFrom(newest.AddDays(-LateDays))))
+            .Select(salary => (Salary: salary, Date: NextSalaryDate(salary, live[AccountOf(salary)], newest)))
             .OrderBy(item => item.Date)
             .ThenByDescending(item => item.Salary.AmountCents)
             .First();
-        var target = next.Date > newest ? next.Date : newest.AddDays(1);
+        // One that is late is due now, so it is the next day.
+        var target = Max(next.Date, newest.AddDays(1));
         if (target < today)
         {
             return new SalaryForecast(ForecastStatus.DataTooOld)
@@ -116,23 +104,26 @@ public sealed record SalaryForecast(ForecastStatus Status)
             };
         }
 
+        var own = known.Where(payment => live.ContainsKey(payment.AccountId)).ToList();
         var costs = allCosts.Where(found => live.ContainsKey(AccountOf(found))).ToList();
         var counted = salaries.Concat(costs).Select(AccountOf).ToHashSet();
-        var transfers = Find(
-            own.Where(payment => payment.Kind == FlowKind.Neither && payment.AmountCents < 0 && counted.Contains(payment.AccountId)),
-            dataUpTo);
+        var countedAccounts = live.Values.Where(account => counted.Contains(account.Id)).ToList();
+        var sent = own.Where(payment => payment.Kind == FlowKind.Neither && payment.AmountCents < 0 && counted.Contains(payment.AccountId)).ToList();
+
+        // The counted account a transfer goes to, or null when it goes elsewhere.
+        ForecastAccount? Receiver(ForecastPayment payment) =>
+            payment.Kind == FlowKind.Neither && payment.Fields.CounterpartyIban is { } iban
+                ? countedAccounts.FirstOrDefault(account => account.Id != payment.AccountId && account.IbanKeys.Contains(Ibans.KeyOf(iban)))
+                : null;
 
         var events = new List<(DateOnly Date, double Cents)>();
         var toCome = 0;
         var toComeCents = 0.0;
-        foreach (var cost in costs.Concat(transfers))
+        foreach (var cost in costs.Concat(Find(sent, dataUpTo)))
         {
             var latest = byId[cost.LatestPaymentId];
             var from = live[latest.AccountId];
-            var toKey = latest.Kind == FlowKind.Neither ? latest.Fields.CounterpartyIban : null;
-            var to = toKey is null
-                ? null
-                : live.Values.FirstOrDefault(account => counted.Contains(account.Id) && account.IbanKeys.Contains(Ibans.KeyOf(toKey)));
+            var to = Receiver(latest);
             foreach (var date in DatesOf(cost, from.DataUpTo.AddDays(-LateDays), target))
             {
                 var change = -cost.AmountCents * from.Share;
@@ -147,9 +138,19 @@ public sealed record SalaryForecast(ForecastStatus Status)
                     continue;
                 }
 
-                events.Add((Later(date, from.DataUpTo), change));
+                events.Add((Max(date, from.DataUpTo.AddDays(1)), change));
                 toCome++;
                 toComeCents -= change;
+            }
+        }
+
+        // A transfer to an account whose payments stop before it: the money is out of the balance of
+        // the sender and not in that of the receiver yet.
+        foreach (var payment in sent)
+        {
+            if (Receiver(payment) is { } to && payment.Date > to.DataUpTo)
+            {
+                events.Add((payment.Date, -payment.AmountCents * to.Share));
             }
         }
 
@@ -165,14 +166,71 @@ public sealed record SalaryForecast(ForecastStatus Status)
         }
 
         var fixedPayments = costs.SelectMany(cost => cost.PaymentIds).ToHashSet();
-        var usual = live.Values
-            .Where(account => counted.Contains(account.Id))
+        var usual = countedAccounts
             .Select(account => (account.DataUpTo, PerDay: UsualPerDay(account, own, fixedPayments) * account.Share))
             .ToList();
 
-        var balance = live.Values.Where(account => counted.Contains(account.Id)).Sum(account => account.BalanceCents * account.Share);
+        return new SalaryForecast(ForecastStatus.Ready)
+        {
+            SalaryDate = target,
+            SalaryPaymentId = next.Salary.LatestPaymentId,
+            Days = DaysFrom(newest, target, countedAccounts.Sum(account => account.BalanceCents * account.Share), events, usual),
+            AccountIds = counted.Order().ToList(),
+            LeftOutAccountIds = leftOut,
+            PaymentsToCome = toCome,
+            ToComeCents = Round(toComeCents),
+            UsualPerDayCents = Round(usual.Sum(item => item.PerDay)),
+        };
+    }
+
+    // The money in that comes every month or 4 weeks. Holiday pay or a 13th month in the same payment
+    // would end such a series, so a payment far above the usual pay of its payer counts as that pay.
+    private static List<FixedCost> RegularIncome(IEnumerable<ForecastPayment> payments, IReadOnlyDictionary<long, DateOnly> dataUpTo)
+    {
+        var income = payments
+            .Where(payment => payment.Kind == FlowKind.Income && payment.AmountCents > 0)
+            .GroupBy(payment => (payment.AccountId, Payer: RuleKey.For(payment.Fields)))
+            .SelectMany(payer =>
+            {
+                var usual = UsualPay(payer);
+                return payer.Select(payment => payment.AmountCents * 2 > usual * 3 ? payment with { AmountCents = usual } : payment);
+            });
+        return Find(income, dataUpTo)
+            .Where(found => found.Interval is FixedCostInterval.Monthly or FixedCostInterval.FourWeekly)
+            .ToList();
+    }
+
+    // The median of the largest payment per month, over the last 12 months the payer paid in, so
+    // small payments next to a salary, such as expenses paid back, do not count.
+    private static long UsualPay(IEnumerable<ForecastPayment> payments)
+    {
+        var largest = payments
+            .GroupBy(payment => (payment.Date.Year, payment.Date.Month))
+            .OrderByDescending(month => month.Key)
+            .Take(12)
+            .Select(month => month.Max(payment => payment.AmountCents))
+            .Order()
+            .ToList();
+        return largest[largest.Count / 2];
+    }
+
+    private static DateOnly NextSalaryDate(FixedCost salary, ForecastAccount account, DateOnly newest)
+    {
+        // In an older file a salary that is not there has more likely arrived since than not.
+        var late = account.DataUpTo >= newest.AddDays(-LateDays) ? SalaryLateDays : LateDays;
+        return salary.NextDateFrom(newest.AddDays(-late));
+    }
+
+    // The balance at the end of each day, from the newest payment to the day before the salary.
+    private static List<ForecastDay> DaysFrom(
+        DateOnly newest,
+        DateOnly target,
+        double balance,
+        IReadOnlyList<(DateOnly Date, double Cents)> events,
+        IReadOnlyList<(DateOnly DataUpTo, double PerDay)> usual)
+    {
         var days = new List<ForecastDay>();
-        var last = target.AddDays(-1) > newest ? target.AddDays(-1) : newest;
+        var last = target.AddDays(-1);
         var taken = DateOnly.MinValue;
         for (var day = newest; day <= last; day = day.AddDays(1))
         {
@@ -183,17 +241,7 @@ public sealed record SalaryForecast(ForecastStatus Status)
             days.Add(new ForecastDay(day, Round(balance)));
         }
 
-        return new SalaryForecast(ForecastStatus.Ready)
-        {
-            SalaryDate = target,
-            SalaryPaymentId = next.Salary.LatestPaymentId,
-            Days = days,
-            AccountIds = live.Keys.Where(counted.Contains).Order().ToList(),
-            LeftOutAccountIds = leftOut,
-            PaymentsToCome = toCome,
-            ToComeCents = Round(toComeCents),
-            UsualPerDayCents = Round(usual.Sum(item => item.PerDay)),
-        };
+        return days;
     }
 
     private static IReadOnlyList<FixedCost> Find(IEnumerable<ForecastPayment> payments, IReadOnlyDictionary<long, DateOnly> dataUpTo) =>
@@ -216,19 +264,12 @@ public sealed record SalaryForecast(ForecastStatus Status)
     private static double UsualPerDay(ForecastAccount account, IReadOnlyList<ForecastPayment> payments, HashSet<long> fixedCosts)
     {
         var mine = payments.Where(payment => payment.AccountId == account.Id).ToList();
-        if (mine.Count == 0)
-        {
-            return 0;
-        }
-
         var start = Max(account.DataUpTo.AddDays(1 - UsualDays), mine.Min(payment => payment.Date));
         var spent = -mine
             .Where(payment => payment.Kind == FlowKind.Spending && payment.Date >= start && !fixedCosts.Contains(payment.Id))
             .Sum(payment => payment.AmountCents);
         return Math.Max(0, spent) / (double)(account.DataUpTo.DayNumber - start.DayNumber + 1);
     }
-
-    private static DateOnly Later(DateOnly date, DateOnly dataUpTo) => Max(date, dataUpTo.AddDays(1));
 
     private static DateOnly Max(DateOnly a, DateOnly b) => a > b ? a : b;
 

@@ -225,7 +225,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
 
         var series = new List<AccountSeries>();
         var rows = new List<OverviewAccountRow>();
-        var balancesNow = new List<ForecastBalance>();
+        var balancesNow = new List<ForecastAccount>();
         foreach (var account in accounts)
         {
             var share = _filters.ShareOf(account);
@@ -243,7 +243,8 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
                 series.Add(new AccountSeries(carried, share));
                 if (balances.Count > 0 && dataUpTo is { } upTo)
                 {
-                    balancesNow.Add(new ForecastBalance(account, share, balances[^1].BalanceCents, upTo));
+                    var ibanKeys = CategorizationInputs.IbanKeysOf(account).ToList();
+                    balancesNow.Add(new ForecastAccount(account.Id, share, balances[^1].BalanceCents, upTo, ibanKeys));
                 }
             }
 
@@ -306,7 +307,8 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         var (flows, payments, balancesOnly) = session is null ? (null, [], 0) : SpendingPanels.Read(session, _filters);
         _flows = flows;
         _fixedCosts = FixedCostPanels.Find(payments);
-        Forecast = ForecastPanel.Of(Texts, balancesNow, payments, DateOnly.FromDateTime(_clock.GetLocalNow().DateTime));
+        var noPayee = FixedCostPanels.AccountsWithoutPayee(accounts, _filters);
+        Forecast = ForecastPanel.Of(Texts, balancesNow, payments, noPayee, DateOnly.FromDateTime(_clock.GetLocalNow().DateTime));
         HasPayments = flows?.FirstMonth is not null;
         BalancesOnlyNote = SpendingPanels.BalancesOnlyNote(Texts, balancesOnly);
         BuildFlows();
