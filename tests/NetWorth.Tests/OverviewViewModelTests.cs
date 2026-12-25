@@ -140,7 +140,7 @@ public sealed class OverviewViewModelTests : IDisposable
             model.Series);
         Assert.Equal(3, model.Months.Count);
         Assert.Equal("January 2026", model.Months[0].Month);
-        Assert.Equal(AmountText.Euros(82575), model.Months[0].Amount);
+        Assert.Equal(AmountText.Euros(82575), model.Months[0].Total);
 
         var row = Assert.Single(model.Accounts);
         Assert.Equal("Rabobank ··0001", row.Name);

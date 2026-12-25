@@ -75,6 +75,29 @@ public class NetWorthChartTests
         Assert.Equal(expected, ChartParts.RoundStep(range));
     }
 
+    // The mockup's own amounts on a 188 px plot: Investments (€ 10.102) and Current (€ 38.446) of
+    // a total of € 230.392 put their labels at 0 and 8 px, each about 32 px high, so they overlap.
+    [Fact]
+    public void SpreadLabels_MovesOverlappingLabelsApart()
+    {
+        var tops = NetWorthChart.SpreadLabels([0, 8], 32, 0, 188);
+
+        Assert.Equal(0, tops[0]);
+        Assert.True(tops[1] - tops[0] >= 32, $"the labels sit {tops[1] - tops[0]} px apart");
+    }
+
+    [Fact]
+    public void SpreadLabels_KeepsApartLabelsAtTheirHeightAndShiftsAGroupUp()
+    {
+        // Labels that already sit apart keep their height.
+        Assert.Equal(new[] { 0.0, 100.0 }, NetWorthChart.SpreadLabels([0, 100], 32, 0, 188));
+
+        // A group that passes the bottom shifts up as a whole, never above the top.
+        var shifted = NetWorthChart.SpreadLabels([170, 178], 32, 0, 188);
+        Assert.True(shifted[0] >= 0);
+        Assert.True(shifted[^1] + 32 <= 188, $"the last label ends at {shifted[^1] + 32} px in a plot of 188 px");
+    }
+
     [AvaloniaFact]
     public void Chart_StacksTheBandsFromTheZeroLineUp()
     {

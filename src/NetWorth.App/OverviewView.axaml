@@ -82,20 +82,44 @@
                       Click="ToggleTableClick"
                       HorizontalAlignment="Left" />
               <Border x:Name="MonthTable" IsVisible="{Binding IsTableVisible}">
-                <StackPanel>
+                <StackPanel Grid.IsSharedSizeScope="True">
                   <Border Classes="row">
-                    <Grid ColumnDefinitions="2*,*" ColumnSpacing="12">
+                    <Grid ColumnSpacing="12">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="OverviewMonth" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="OverviewBand0" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="OverviewBand1" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="OverviewBand2" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="OverviewBand3" />
+                        <ColumnDefinition Width="*" />
+                      </Grid.ColumnDefinitions>
                       <TextBlock Classes="cell head" Text="{Binding Texts.Month}" />
-                      <TextBlock Grid.Column="1" Classes="cell head" Text="{Binding Texts.Balance}" HorizontalAlignment="Right" />
+                      <TextBlock Grid.Column="1" Classes="cell head" Text="{Binding BandHeaders[0]}" HorizontalAlignment="Right" />
+                      <TextBlock Grid.Column="2" Classes="cell head" Text="{Binding BandHeaders[1]}" HorizontalAlignment="Right" />
+                      <TextBlock Grid.Column="3" Classes="cell head" Text="{Binding BandHeaders[2]}" HorizontalAlignment="Right" />
+                      <TextBlock Grid.Column="4" Classes="cell head" Text="{Binding BandHeaders[3]}" HorizontalAlignment="Right" />
+                      <TextBlock Grid.Column="5" Classes="cell head" Text="{Binding Texts.Balance}" HorizontalAlignment="Right" />
                     </Grid>
                   </Border>
                   <ItemsControl ItemsSource="{Binding Months}" AutomationProperties.Name="{Binding Texts.NetWorthPerMonth}">
                     <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="local:MonthRow">
+                      <DataTemplate x:DataType="local:OverviewMonthRow">
                         <Border Classes="row">
-                          <Grid ColumnDefinitions="2*,*" ColumnSpacing="12">
+                          <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="Auto" SharedSizeGroup="OverviewMonth" />
+                              <ColumnDefinition Width="Auto" SharedSizeGroup="OverviewBand0" />
+                              <ColumnDefinition Width="Auto" SharedSizeGroup="OverviewBand1" />
+                              <ColumnDefinition Width="Auto" SharedSizeGroup="OverviewBand2" />
+                              <ColumnDefinition Width="Auto" SharedSizeGroup="OverviewBand3" />
+                              <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
                             <TextBlock Classes="cell" Text="{Binding Month}" />
-                            <TextBlock Grid.Column="1" Classes="cell" Text="{Binding Amount}" HorizontalAlignment="Right" />
+                            <TextBlock Grid.Column="1" Classes="cell" Text="{Binding BandAmounts[0]}" HorizontalAlignment="Right" />
+                            <TextBlock Grid.Column="2" Classes="cell" Text="{Binding BandAmounts[1]}" HorizontalAlignment="Right" />
+                            <TextBlock Grid.Column="3" Classes="cell" Text="{Binding BandAmounts[2]}" HorizontalAlignment="Right" />
+                            <TextBlock Grid.Column="4" Classes="cell" Text="{Binding BandAmounts[3]}" HorizontalAlignment="Right" />
+                            <TextBlock Grid.Column="5" Classes="cell" Text="{Binding Total}" HorizontalAlignment="Right" />
                           </Grid>
                         </Border>
                       </DataTemplate>

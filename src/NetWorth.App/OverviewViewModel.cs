@@ -32,6 +32,10 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
     private IReadOnlyList<(FixedCost Cost, CategorizedPayment Latest)> _fixedCosts = [];
     private List<NoticeRow> _accountsStop = [];
 
+    // The bands of the chart, bottom to top: house, savings, current, investments. The month table
+    // holds one column per band.
+    private const int BandColumns = 4;
+
     // The bands of the net worth chart, bottom to top.
     private enum NetWorthGroup
     {
@@ -80,7 +84,10 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
     /// <summary>The stacked bands of the chart: house, savings, current, investments, bottom to top.</summary>
     public IReadOnlyList<NetWorthBand> Bands { get; private set; } = [];
 
-    public IReadOnlyList<MonthRow> Months { get; private set; } = [];
+    public IReadOnlyList<OverviewMonthRow> Months { get; private set; } = [];
+
+    /// <summary>The names of the chart's bands as table headings, one cell per band; an absent band is empty.</summary>
+    public IReadOnlyList<string> BandHeaders { get; private set; } = ["", "", "", ""];
 
     public IReadOnlyList<OverviewAccountRow> Accounts { get; private set; } = [];
 
@@ -205,6 +212,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
             In12MonthsText = "-";
             Series = [];
             Bands = [];
+            BandHeaders = ["", "", "", ""];
             Months = [];
             Accounts = [];
             _flows = null;
@@ -225,6 +233,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         Changed(nameof(In12MonthsText));
         Changed(nameof(Series));
         Changed(nameof(Bands));
+        Changed(nameof(BandHeaders));
         Changed(nameof(Months));
         Changed(nameof(Accounts));
         Changed(nameof(Error));
@@ -358,7 +367,11 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         var chart = totals.Where(row => string.CompareOrdinal(row.Month, chartFirst) >= 0).ToList();
         Series = chart;
         Bands = BuildBands(groups, chart, firstMonth, currentMonth);
-        Months = chart.Select(row => new MonthRow(SpendingPanels.MonthName(row.Month), AmountText.Euros(row.BalanceCents))).ToList();
+        BandHeaders = Enumerable.Range(0, BandColumns).Select(index => index < Bands.Count ? Bands[index].Name : "").ToList();
+        Months = chart.Select((row, index) => new OverviewMonthRow(
+            SpendingPanels.MonthName(row.Month),
+            Enumerable.Range(0, BandColumns).Select(band => band < Bands.Count ? AmountText.Euros(Bands[band].Points[index].BalanceCents) : "").ToList(),
+            AmountText.Euros(row.BalanceCents))).ToList();
         Accounts = rows;
 
         var (flows, payments, balancesOnly) = session is null ? (null, [], 0) : SpendingPanels.Read(session, _filters);
