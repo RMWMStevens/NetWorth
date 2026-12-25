@@ -864,7 +864,7 @@ public sealed record Texts(
         SpendingIn: "Uitgaven in {0}",
         CategoryBarHeader: "Balk en streep: gemiddeld",
         AgainstAverage: "Tegen gemiddeld",
-        AsUsual: "zoals gebruikelijk",
+        AsUsual: "zoals gewoonlijk",
         MoreThanUsual: "{0} meer",
         LessThanUsual: "{0} minder",
         NoCategory: "Geen categorie",
