@@ -46,7 +46,7 @@
 
     <DockPanel Grid.Column="1">
       <!-- One bar for every screen: the filters, then what works everywhere. It keeps its height
-           where the filters are away. -->
+           where the filters are away: the code-behind sets the smallest height. -->
       <Border x:Name="TopBar"
               DockPanel.Dock="Top"
               MinHeight="87"

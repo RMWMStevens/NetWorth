@@ -21,6 +21,9 @@ public partial class MainWindow : Window
     private SharedAccountViewModel? _shared;
     private bool _wired;
 
+    // The height of the top bar with the filters on one row.
+    private const double BarHeight = 87;
+
     // Without a vault, as the tests build the window: backup and restore stay disabled.
     public MainWindow()
     {
@@ -187,6 +190,16 @@ public partial class MainWindow : Window
         TransactionsView.IsVisible = transactions;
         // The filter bar shows only on a screen that uses the filters.
         var filtered = overview || spending || fixedCosts || transactions || values || shared;
+        // In a narrow window the filters take two rows. Without them the bar keeps that height.
+        if (filtered)
+        {
+            TopBar.MinHeight = BarHeight;
+        }
+        else if (FiltersView.IsVisible)
+        {
+            TopBar.MinHeight = Math.Max(BarHeight, TopBar.Bounds.Height);
+        }
+
         FiltersView.IsVisible = filtered;
         // The split shows both people's parts in full, so "joint accounts count for half" would be wrong there.
         if (_filters is not null)

@@ -126,6 +126,46 @@ public sealed partial class EveryScreenTests
         double Top(Visual visual) => visual.TranslatePoint(default, screens.Window)!.Value.Y;
     }
 
+    // 1360 wide, and 960 by 540: a full screen of 1920 by 1080 at 200% zoom.
+    [AvaloniaTheory]
+    [InlineData(1920, 1080)]
+    [InlineData(1360, 850)]
+    [InlineData(960, 540)]
+    public void TopBar_KeepsItsHeightAndStaysInTheWindow_WithFiltersOnlyWhereTheyWork(int width, int height)
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        using var session = MemoryDatabase.Open();
+        LookTests.Fill(session);
+        using var screens = new Screens(session, vault, Language.Dutch);
+        screens.Window.Width = width;
+        screens.Window.Height = height;
+        var heights = new Dictionary<Screen, double>();
+
+        screens.OnEach(screen =>
+        {
+            var filters = screens.Window.FindControl<FiltersView>("FiltersView")!;
+            var withFilters = screen is not (Screen.Import or Screen.Household);
+            Assert.Equal(withFilters, filters.IsVisible);
+            var bar = filters.FindAncestorOfType<Border>()!;
+            heights[screen] = bar.Bounds.Height;
+
+            var controls = bar.GetVisualDescendants().OfType<Control>()
+                .Where(control => control.IsEffectivelyVisible && control.TemplatedParent is null && control is Button or ComboBox)
+                .ToList();
+            Assert.Equal(withFilters ? 6 : 2, controls.Count);
+            foreach (var control in controls)
+            {
+                var right = control.TranslatePoint(new Point(control.Bounds.Width, 0), screens.Window)!.Value.X;
+                Assert.True(right <= width, $"{screen}: {control.Name} ends at {right} of {width}");
+                Assert.True(control.Bounds.Height >= 44, $"{screen}: {control.Name} is {control.Bounds.Height} high");
+                Assert.False(string.IsNullOrEmpty(ControlAutomationPeer.CreatePeerForElement(control).GetName()), $"{screen}: {control.Name} has no name");
+            }
+        });
+
+        Assert.Single(heights.Values.Distinct());
+    }
+
     [AvaloniaFact]
     public void NameAtImport_IsKeptWithTheAccount()
     {
