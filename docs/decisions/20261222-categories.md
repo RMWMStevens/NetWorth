@@ -16,7 +16,7 @@ Source: the first design of the app, and own transfers by IBAN and by hand. Only
 
 ## 2. In what order does a payment get its category?
 
-**Decision:** own transfer first, then the choice made for that one payment, then the rules that corrections learn, tried from the most specific key to the least: creditor ID, counterparty IBAN, name, keyword. The classifier comes in a later version (the owner, 2026-12-24).
+**Decision:** own transfer first, then the choice made for that one payment, then the rules that corrections learn, tried from the most specific key to the least: creditor ID, counterparty IBAN, name, keyword. The classifier comes last, for what the rules leave open (decisions 9 and 10) (the owner, 2026-12-24).
 
 **Alternatives**
 - **Manual choice, then learned rules (chosen):** a correction "only this one" saves a choice for that payment, and it wins over every rule; a correction "always for this payee" saves one rule, keyed on the most specific field the payment has.

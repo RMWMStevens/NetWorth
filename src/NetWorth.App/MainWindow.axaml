@@ -32,7 +32,7 @@
                    AutomationProperties.Name="{Binding Texts.Screens}">
             <ListBox.Styles>
               <Style Selector="ListBoxItem" x:DataType="local:NavigationItem">
-                <Setter Property="AutomationProperties.Name" Value="{Binding SpokenName}" />
+                <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}" />
               </Style>
             </ListBox.Styles>
             <ListBox.ItemTemplate>

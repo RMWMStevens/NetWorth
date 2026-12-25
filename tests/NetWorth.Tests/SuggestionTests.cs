@@ -179,6 +179,49 @@ public sealed class SuggestionTests : IDisposable
         Assert.False(model.HasSuggestion);
     }
 
+    [Fact]
+    public void SuggestionNote_BelowThreeInFourSure_AsksToCheck()
+    {
+        PayWithTwoWaiting();
+        // A word of each of the two categories.
+        _session.Pay(_mine, Day, -700, payee: "Supermarkt Treinreizen");
+        var (model, _) = NewModel();
+
+        model.Selected = model.Rows.Single(row => row.Payee == "Supermarkt Nergens");
+        Assert.Equal(_texts.SuggestionSure, model.SuggestionNote);
+
+        model.Selected = model.Rows.Single(row => row.Payee == "Supermarkt Treinreizen");
+        Assert.True(model.Selected.Sure < 0.75);
+        Assert.Equal(_texts.SuggestionUnsure, model.SuggestionNote);
+    }
+
+    [Fact]
+    public void Overview_WaitingPaymentBeforeThePeriod_IsNotCounted()
+    {
+        PayWithTwoWaiting();
+        _session.Pay(_mine, Day.AddYears(-3), -600, payee: "Supermarkt Vroeger");
+        var filters = new FiltersViewModel(() => _session, () => _texts);
+        var model = new OverviewViewModel(() => _session, () => _texts, filters, new FixedClock(2026, 12, 20));
+        filters.Refresh();
+
+        model.Refresh();
+
+        Assert.Equal(2, model.WaitingCount);
+    }
+
+    [Fact]
+    public void Refresh_AccountInAnotherCurrency_GetsNoSuggestion()
+    {
+        PayWithTwoWaiting();
+        var dollars = new Account { Iban = FakeData.Account(3), Currency = "USD", Owner = AccountOwner.Me, Level = AccountLevel.Everything };
+        _session.AddAccount(dollars);
+        _session.Pay(dollars, Day, -300, payee: "Supermarkt Ginds");
+
+        var (model, _) = NewModel();
+
+        Assert.Equal(2, model.WaitingCount);
+    }
+
     [AvaloniaFact]
     public void MainWindow_WaitingPayments_ShowTheCountInTheMenuAndNextPicksOne()
     {
@@ -191,7 +234,13 @@ public sealed class SuggestionTests : IDisposable
             Dispatcher.UIThread.RunJobs();
             var main = (MainViewModel)window.DataContext!;
             var item = main.Screens.Single(entry => entry.Screen == Screen.Transactions);
-            Assert.Equal((2, "Transactions, Waiting for a category: 2"), (item.Badge, item.SpokenName));
+            Assert.Equal((2, "Transactions, Waiting for a category: 2"), (item.Badge, item.AutomationName));
+            main.LanguageIndex = (int)Language.Dutch;
+            Dispatcher.UIThread.RunJobs();
+            var dutch = Texts.For(Language.Dutch);
+            Assert.Equal($"{dutch.Transactions}, {string.Format(dutch.WaitingCount, 2)}", item.AutomationName);
+            main.LanguageIndex = (int)Language.English;
+            Dispatcher.UIThread.RunJobs();
 
             main.Selected = item;
             Dispatcher.UIThread.RunJobs();

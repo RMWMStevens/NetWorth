@@ -32,24 +32,6 @@ internal static class CategorizedPayments
             .Where(payment => payment.Categorization.Category is { } category && IsSpending(category))
             .Select(payment => (payment.Fields, payment.Categorization.Category!.Value)));
 
-        foreach (var (account, transaction, fields, categorization, amount) in Counted(all, shareOf, firstMonth))
-        {
-            // Only money going out gets a guess, and only of a spending category, so a guess never
-            // moves money between income, spending and own transfers.
-            var guess = categorization.Category is null && transaction.AmountCents < 0 ? classifier.Guess(fields) : null;
-            var settled = guess is null ? categorization : new Categorization(guess.Category, CategoryWhy.Suggested, guess.Sure);
-            yield return new CategorizedPayment(account, transaction, fields, settled, amount);
-        }
-    }
-
-    // Income and own transfer sit outside the category tree; the rest is spending.
-    private static bool IsSpending(Category category) => Categories.GroupOf(category) is not null;
-
-    private static IEnumerable<(Account, Transaction, PaymentFields, Categorization, long)> Counted(
-        IEnumerable<(Account Account, Transaction Transaction, PaymentFields Fields, Categorization Categorization)> all,
-        Func<Account, double> shareOf,
-        string? firstMonth)
-    {
         foreach (var (account, transaction, fields, categorization) in all)
         {
             var share = shareOf(account);
@@ -58,8 +40,18 @@ internal static class CategorizedPayments
                 continue;
             }
 
+            // Only money going out gets a guess, and only of a spending category, so a guess never
+            // moves money between income, spending and own transfers. Only euro accounts count on
+            // the overview, so only their payments wait.
+            var guess = categorization.Category is null && transaction.AmountCents < 0 && account.Currency == "EUR"
+                ? classifier.Guess(fields)
+                : null;
+            var settled = guess is null ? categorization : new Categorization(guess.Category, CategoryWhy.Suggested, guess.Sure);
             var amount = (long)Math.Round(share * transaction.AmountCents, MidpointRounding.AwayFromZero);
-            yield return (account, transaction, fields, categorization, amount);
+            yield return new CategorizedPayment(account, transaction, fields, settled, amount);
         }
     }
+
+    // Income and own transfer sit outside the category tree; the rest is spending.
+    private static bool IsSpending(Category category) => Categories.GroupOf(category) is not null;
 }

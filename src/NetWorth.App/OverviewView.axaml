@@ -190,7 +190,7 @@
                 </StackPanel>
               </Border>
 
-              <!-- Price rises and categories far above usual; not there when nothing stands out. -->
+              <!-- Waiting payments, price rises and categories far above usual; not there when there are none. -->
               <Border x:Name="NoticesPanel"
                       Grid.Column="1"
                       Width="300"

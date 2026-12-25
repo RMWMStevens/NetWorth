@@ -26,15 +26,15 @@ public sealed class NavigationItem(Screen screen) : INotifyPropertyChanged
     public bool HasBadge => Badge > 0;
 
     /// <summary>The name a screen reader gives the item: the title, with what the badge counts.</summary>
-    public string SpokenName { get; private set; } = "";
+    public string AutomationName { get; private set; } = "";
 
-    public void Show(int badge, string spokenName)
+    public void Show(int badge, string automationName)
     {
         Badge = badge;
-        SpokenName = spokenName;
+        AutomationName = automationName;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Badge)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasBadge)));
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SpokenName)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AutomationName)));
     }
 
     public override string ToString() => Title;

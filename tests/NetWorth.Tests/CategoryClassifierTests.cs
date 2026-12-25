@@ -59,4 +59,16 @@ public class CategoryClassifierTests
 
         Assert.Null(classifier.Guess(Paid("Mollie", "Onbekende winkel")));
     }
+
+    [Fact]
+    public void Guess_OtherWordsOfAProcessorsPayeeName_SayNothing()
+    {
+        var classifier = CategoryClassifier.Learn(
+        [
+            (Paid("Stichting Mollie Payments", "Boekhandel Fictie"), Category.Personal),
+            (Paid("Treinreizen Fictief"), Category.Transport),
+        ]);
+
+        Assert.Null(classifier.Guess(Paid("Stichting Mollie Payments", "Onbekende winkel")));
+    }
 }

@@ -4,7 +4,8 @@ namespace NetWorth.Lib;
 /// The local classifier: naive Bayes over the words of the payee and the description, learned from
 /// the payments that have a category. Nothing is saved or sent: it learns again on each read. A
 /// word that more than half of the categories share, such as the fixed words of a card payment,
-/// says nothing and does not count, and neither does the name of a payment processor.
+/// says nothing and does not count. A payee name that holds a payment processor's name does not
+/// count either, and neither does the processor's name in a description.
 /// </summary>
 public sealed class CategoryClassifier
 {
@@ -107,7 +108,12 @@ public sealed class CategoryClassifier
     private static HashSet<string> WordsOf(PaymentFields fields)
     {
         var words = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        AddWords(words, fields.CounterpartyName);
+        // A processor's own payee name, such as a foundation behind it, is the same for many shops.
+        if (!RuleKey.ContainsProcessor(fields.CounterpartyName))
+        {
+            AddWords(words, fields.CounterpartyName);
+        }
+
         AddWords(words, fields.Description);
         return words;
     }
@@ -130,7 +136,7 @@ public sealed class CategoryClassifier
             if (index - start >= MinWordLength)
             {
                 var word = text[start..index];
-                if (!RuleKey.IsProcessorName(word))
+                if (!RuleKey.ContainsProcessor(word))
                 {
                     words.Add(word);
                 }
