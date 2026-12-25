@@ -385,6 +385,19 @@ public sealed class OverviewViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Refresh_SetsTheFourHeadingsOfTheSpendingList()
+    {
+        ImportRabobank();
+        var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
+
+        // Category, bar, month, difference: the month column is headed by the last full month alone.
+        Assert.Equal("Category", _texts.Category);
+        Assert.Equal("Bar: this month, mark: average", _texts.CategoryBarHeader);
+        Assert.Equal("February", model.MonthHeader);
+        Assert.Equal("Against average", _texts.AgainstAverage);
+    }
+
+    [Fact]
     public void ToggleTable_ShowsAndHidesTheTable()
     {
         ImportRabobank();
@@ -476,6 +489,33 @@ public sealed class OverviewViewModelTests : IDisposable
             var sum = model.Bands.Sum(band => band.Points.Single(point => point.Month == month.Month).BalanceCents);
             Assert.Equal(month.BalanceCents, sum);
         }
+
+        // The month table holds one column per band, headed by the band's name, with the band's
+        // amount of that month; the total column matches the series.
+        Assert.Equal(model.Bands.Select(band => band.Name).ToArray(), model.BandHeaders.ToArray());
+        for (var index = 0; index < model.Months.Count; index++)
+        {
+            for (var band = 0; band < model.Bands.Count; band++)
+            {
+                Assert.Equal(AmountText.Euros(model.Bands[band].Points[index].BalanceCents), model.Months[index].BandAmounts[band]);
+            }
+
+            Assert.Equal(AmountText.Euros(model.Series[index].BalanceCents), model.Months[index].Total);
+        }
+    }
+
+    [Fact]
+    public void Refresh_WithOneBand_LeavesTheOtherMonthTableColumnsEmpty()
+    {
+        ImportRabobank();
+        var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
+
+        // One current account gives one band; the other three columns stay empty.
+        Assert.Equal(new[] { _texts.KindCurrent, "", "", "" }, model.BandHeaders.ToArray());
+        var row = model.Months[0];
+        Assert.Equal(4, row.BandAmounts.Count);
+        Assert.Equal(AmountText.Euros(82575), row.BandAmounts[0]);
+        Assert.Equal(new[] { "", "", "" }, row.BandAmounts.Skip(1).ToArray());
     }
 
     [Fact]
