@@ -9,7 +9,8 @@
        name and the bar share what is left after the month and difference columns, which size to
        their content and are shared with the other rows of their list, so the bars line up; the bar
        keeps a floor so a wider font cannot squeeze it away. -->
-  <Border Classes="row" Classes.picked="{Binding IsPicked}">
+  <!-- A screen reader announces this name for a row, not the record's ToString. -->
+  <Border Classes="row" Classes.picked="{Binding IsPicked}" AutomationProperties.Name="{Binding AutomationName}">
     <Grid ColumnSpacing="12">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="1.2*" />

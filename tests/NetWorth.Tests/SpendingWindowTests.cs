@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -65,6 +66,29 @@ public class SpendingWindowTests
             model.Refresh();
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(1, box.SelectedIndex);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+            session.Dispose();
+        }
+    }
+
+    [AvaloniaFact]
+    public void SpendingRow_HasAnAutomationPeerThatCarriesItsName()
+    {
+        using var temp = new TempFolder();
+        var (window, session) = Open(temp, 1920, 1080);
+        try
+        {
+            var view = Find<SpendingView>(window, "SpendingView");
+            var row = view.GetVisualDescendants().OfType<CategorySpendingRowView>().First();
+            var data = (CategorySpendingRow)row.DataContext!;
+            var border = row.GetVisualDescendants().OfType<Border>().First(item => item.Classes.Contains("row"));
+
+            // A screen reader announces this name for the row, not the record's ToString.
+            Assert.Equal($"{data.Name}, {data.Amount}, {data.Difference}", ControlAutomationPeer.CreatePeerForElement(border).GetName());
         }
         finally
         {
