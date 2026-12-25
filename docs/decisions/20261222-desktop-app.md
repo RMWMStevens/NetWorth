@@ -1,6 +1,6 @@
 # Desktop app
 
-Source: the first design of the app. Only the owner's decisions are here.
+Source: the first design of the app, and the install step. Only the owner's decisions are here.
 
 ## 1. What draws the windows?
 
@@ -31,3 +31,34 @@ Source: the first design of the app. Only the owner's decisions are here.
 - A password at each start (advised): one question at each start.
 
 **Why:** no question at the start. **Undo:** easy, a password can be added.
+
+## 4. How is the app installed?
+
+**Decision:** one command in the project now, a setup file later (the owner, 2026-12-25).
+
+**Alternatives**
+- **The command now, the setup file later (chosen):** the setup file becomes its own piece of work.
+- One command that builds and installs: needs the developer tools, so only for PCs one develops on.
+- A setup file to download: needs no developer tools and also works on a partner's PC, but takes a Windows build job, releases and an installer tool.
+
+**Why:** the owner expects a shortcut, and a setup file is only needed once the app goes to another PC. **Undo:** easy.
+
+## 5. Who updates the installed app after a change?
+
+**Decision:** the autopilot, the owner's build automation, after each change to the app (the owner, 2026-12-25).
+
+**Alternatives**
+- **The autopilot (chosen):** skips an update while the app is open and tries again after the next change.
+- Only when the owner asks or runs it: a backup can be made first, but the copy gets old.
+
+**Why:** the installed app is always the newest. A new version can change the database, and an older version then refuses it. **Undo:** easy; a changed database needs a backup from before.
+
+## 6. Does the app show in Windows' list of installed apps?
+
+**Decision:** yes, with an Uninstall button (the owner, 2026-12-25).
+
+**Alternatives**
+- **Yes, like any other app (chosen):** a few registry values for the user's account, and a removal that never touches the data.
+- No (advised): the instructions say which folder and shortcut to delete, and nothing goes in the registry.
+
+**Why:** not recorded. **Undo:** easy.

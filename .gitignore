@@ -33,6 +33,8 @@
 !/tests/**/*.csproj
 !/tests/**/packages.lock.json
 !/scripts/*.py
+!/scripts/install.ps1
+!/scripts/uninstall.ps1
 
 # Build output holds .cs files too.
 bin/
