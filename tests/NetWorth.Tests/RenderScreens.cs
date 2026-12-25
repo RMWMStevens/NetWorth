@@ -149,9 +149,8 @@ public sealed class RenderScreens
         import.Import();
         Save(window, Path.Combine(folder!, "Import-done-1920.png"));
 
-        // The Transactions screen on a damaged data page, so the picture shows what R7.2 changes on
-        // it: the read error is red now (class bad), where main draws it grey. In the normal state
-        // the screen renders the same as main's picture. DamageTable closes the given session.
+        // Transactions on a damaged data page, so the picture shows the red read error.
+        // DamageTable closes the given session.
         using (var damaged = MemoryDatabase.DamageTable(session, "Transactions"))
         {
             var broken = new MainWindow(damaged, vault, Language.English, _ => { });
