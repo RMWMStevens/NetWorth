@@ -13,6 +13,10 @@ internal static class SpendingPanels
     // The average is taken over at most this many months before the shown one.
     private const int AverageMonths = 12;
 
+    // A month is worth a look when a category is this much above its average, in money and in share.
+    private const long SpikeCents = 5000;
+    private const double SpikeShare = 0.25;
+
     /// <summary>
     /// The totals of the euro accounts under the filters, with the payments they came from and the
     /// number of accounts that save only a balance, so their payments are missing. Another currency
@@ -53,6 +57,22 @@ internal static class SpendingPanels
     /// <summary>The average a month's spending in a category is held against: that of the months before it.</summary>
     public static long? Average(MonthlyFlows flows, string month, Category? category) =>
         flows.Average(BalanceSeries.MonthsUpTo(BalanceSeries.MonthsBefore(month, 1), AverageMonths), category);
+
+    /// <summary>
+    /// The categories that are far above their average in a month, the furthest first, with how
+    /// much more it is. Spending without a category is not one.
+    /// </summary>
+    public static IReadOnlyList<(Category Category, long MoreCents)> Spikes(MonthlyFlows flows, string month) =>
+        flows.Known([month]).Count == 0
+            ? []
+            : Categories.All
+                .Select(category => (Category: category, Now: flows.Spending(month, category), Average: Average(flows, month, category)))
+                .Where(value => value.Average is { } average
+                    && value.Now - average >= SpikeCents
+                    && value.Now - average >= average * SpikeShare)
+                .Select(value => (value.Category, MoreCents: value.Now - value.Average!.Value))
+                .OrderByDescending(value => value.MoreCents)
+                .ToList();
 
     /// <summary>
     /// The spending categories the filter shows, the largest of the month first. The row for

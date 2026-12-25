@@ -27,9 +27,13 @@
               <TextBlock Text="{Binding LeftOverLabel}" Foreground="{StaticResource Muted}" />
               <TextBlock Text="{Binding LeftOverText}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Bottom" />
             </StackPanel>
-            <StackPanel Spacing="2">
+            <StackPanel Spacing="2" Margin="0,0,40,0">
               <TextBlock Text="{Binding Texts.SavingsRate}" Foreground="{StaticResource Muted}" />
               <TextBlock Text="{Binding SavingsRateText}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Bottom" />
+            </StackPanel>
+            <StackPanel Spacing="2">
+              <TextBlock Text="{Binding Texts.FixedCostsPerMonth}" Foreground="{StaticResource Muted}" />
+              <TextBlock Text="{Binding FixedCostsText}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Bottom" />
             </StackPanel>
           </WrapPanel>
         </Border>
@@ -84,53 +88,87 @@
               </StackPanel>
             </Border>
 
-            <!-- Income against spending over the last twelve full months, with its table. -->
-            <Border x:Name="FlowsPanel"
-                    Background="{StaticResource Surface}"
-                    BorderBrush="{StaticResource Line}"
-                    BorderThickness="1"
-                    CornerRadius="5"
-                    Padding="16,12"
-                    IsVisible="{Binding HasPayments}">
-              <StackPanel Spacing="8">
-                <TextBlock Text="{Binding Texts.IncomeAgainstSpending}" FontSize="16" FontWeight="SemiBold" AutomationProperties.HeadingLevel="2" />
-                <!-- The outline is income, the filled bar spending, as the chart draws them. -->
-                <StackPanel Orientation="Horizontal" Spacing="16">
-                  <StackPanel Orientation="Horizontal" Spacing="6">
-                    <Border Width="12" Height="12" BorderBrush="{StaticResource Good}" BorderThickness="2" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding Texts.CategoryIncome}" />
+            <!-- What to look at sits next to income against spending, so it adds no height; on a
+                 narrow column the code-behind puts it under it. -->
+            <Grid x:Name="FlowsAndNotices" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+              <!-- Income against spending over the last twelve full months, with its table. -->
+              <Border x:Name="FlowsPanel"
+                      Background="{StaticResource Surface}"
+                      BorderBrush="{StaticResource Line}"
+                      BorderThickness="1"
+                      CornerRadius="5"
+                      Padding="16,12"
+                      IsVisible="{Binding HasPayments}">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="{Binding Texts.IncomeAgainstSpending}" FontSize="16" FontWeight="SemiBold" AutomationProperties.HeadingLevel="2" />
+                  <!-- The outline is income, the filled bar spending, as the chart draws them. -->
+                  <StackPanel Orientation="Horizontal" Spacing="16">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <Border Width="12" Height="12" BorderBrush="{StaticResource Good}" BorderThickness="2" VerticalAlignment="Center" />
+                      <TextBlock Text="{Binding Texts.CategoryIncome}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <Border Width="12" Height="12" Background="{StaticResource Accent}" VerticalAlignment="Center" />
+                      <TextBlock Text="{Binding Texts.Spending}" />
+                    </StackPanel>
                   </StackPanel>
-                  <StackPanel Orientation="Horizontal" Spacing="6">
-                    <Border Width="12" Height="12" Background="{StaticResource Accent}" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding Texts.Spending}" />
+                  <local:MonthBarsChart Bars="{Binding FlowBars}"
+                                        MinHeight="200"
+                                        AutomationProperties.Name="{Binding Texts.IncomeAgainstSpending}" />
+                  <Button Content="{Binding FlowTableButtonText}"
+                          Click="ToggleFlowTableClick"
+                          HorizontalAlignment="Left" />
+                  <StackPanel x:Name="FlowTable" IsVisible="{Binding IsFlowTableVisible}">
+                    <Grid ColumnDefinitions="2*,*,*" MinHeight="30">
+                      <TextBlock Text="{Binding Texts.Month}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="1" Text="{Binding Texts.CategoryIncome}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource Muted}" />
+                      <TextBlock Grid.Column="2" Text="{Binding Texts.Spending}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource Muted}" />
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding FlowRows}" AutomationProperties.Name="{Binding Texts.IncomeAgainstSpending}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="local:FlowMonthRow">
+                          <Grid ColumnDefinitions="2*,*,*" MinHeight="30">
+                            <TextBlock Text="{Binding Month}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="1" Text="{Binding Income}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2" Text="{Binding Spending}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                          </Grid>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                   </StackPanel>
                 </StackPanel>
-                <local:MonthBarsChart Bars="{Binding FlowBars}"
-                                      MinHeight="200"
-                                      AutomationProperties.Name="{Binding Texts.IncomeAgainstSpending}" />
-                <Button Content="{Binding FlowTableButtonText}"
-                        Click="ToggleFlowTableClick"
-                        HorizontalAlignment="Left" />
-                <StackPanel x:Name="FlowTable" IsVisible="{Binding IsFlowTableVisible}">
-                  <Grid ColumnDefinitions="2*,*,*" MinHeight="30">
-                    <TextBlock Text="{Binding Texts.Month}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="1" Text="{Binding Texts.CategoryIncome}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource Muted}" />
-                    <TextBlock Grid.Column="2" Text="{Binding Texts.Spending}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource Muted}" />
-                  </Grid>
-                  <ItemsControl ItemsSource="{Binding FlowRows}" AutomationProperties.Name="{Binding Texts.IncomeAgainstSpending}">
+              </Border>
+
+              <!-- Price rises and categories far above usual; not there when nothing stands out. -->
+              <Border x:Name="NoticesPanel"
+                      Grid.Column="1"
+                      Width="300"
+                      Margin="12,0,0,0"
+                      Background="{StaticResource Surface}"
+                      BorderBrush="{StaticResource Line}"
+                      BorderThickness="1"
+                      CornerRadius="5"
+                      Padding="16,12"
+                      IsVisible="{Binding HasNotices}">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="{Binding Texts.ToLookAt}" FontSize="16" FontWeight="SemiBold" AutomationProperties.HeadingLevel="2" />
+                  <ItemsControl ItemsSource="{Binding Notices}" AutomationProperties.Name="{Binding Texts.ToLookAt}">
                     <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="local:FlowMonthRow">
-                        <Grid ColumnDefinitions="2*,*,*" MinHeight="30">
-                          <TextBlock Text="{Binding Month}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                          <TextBlock Grid.Column="1" Text="{Binding Income}" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                          <TextBlock Grid.Column="2" Text="{Binding Spending}" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                        </Grid>
+                      <DataTemplate x:DataType="local:NoticeRow">
+                        <StackPanel Margin="0,0,0,6">
+                          <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                          <TextBlock Text="{Binding Detail}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" />
+                        </StackPanel>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
+                  <TextBlock Text="{Binding MoreNoticesText}"
+                             IsVisible="{Binding HasMoreNotices}"
+                             TextWrapping="Wrap"
+                             Foreground="{StaticResource Muted}" />
                 </StackPanel>
-              </StackPanel>
-            </Border>
+              </Border>
+            </Grid>
           </StackPanel>
 
           <StackPanel x:Name="ListsColumn" Grid.Column="1" Spacing="12">
