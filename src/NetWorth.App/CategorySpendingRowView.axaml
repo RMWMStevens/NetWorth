@@ -6,14 +6,14 @@
 
   <!-- One category row of the Overview spending list and of the Spending screen: its name, the bar
        with the average mark, the amount of the month and the difference against the average. The
-       name, month and difference columns size to their content and are shared with the other rows
-       of their list, so the bars line up and a wider font cannot cut a text; the bar takes what is
-       left. -->
+       name and the bar share what is left after the month and difference columns, which size to
+       their content and are shared with the other rows of their list, so the bars line up; the bar
+       keeps a floor so a wider font cannot squeeze it away. -->
   <Border Classes="row" Classes.picked="{Binding IsPicked}">
     <Grid ColumnSpacing="12">
       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="Auto" SharedSizeGroup="SpendingName" />
-        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="1.2*" />
+        <ColumnDefinition Width="*" MinWidth="60" />
         <ColumnDefinition Width="Auto" SharedSizeGroup="SpendingMonth" />
         <ColumnDefinition Width="Auto" SharedSizeGroup="SpendingDifference" />
       </Grid.ColumnDefinitions>

@@ -392,7 +392,7 @@ public sealed class OverviewViewModelTests : IDisposable
 
         // Category, bar, month, difference: the month column is headed by the last full month alone.
         Assert.Equal("Category", _texts.Category);
-        Assert.Equal("Bar: this month, mark: average", _texts.CategoryBarHeader);
+        Assert.Equal("Bar: month, mark: average", _texts.CategoryBarHeader);
         Assert.Equal("February", model.MonthHeader);
         Assert.Equal("Against average", _texts.AgainstAverage);
     }

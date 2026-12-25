@@ -28,13 +28,13 @@
                          Text="{Binding Texts.NoSpending}"
                          IsVisible="{Binding HasNoRows}" />
               <StackPanel Grid.IsSharedSizeScope="True">
-                <!-- The name, month and difference columns size to their content, so a wider font
-                     cannot cut a text; the bar takes what is left. -->
+                <!-- The name and the bar share what is left after the month and difference
+                     columns, which size to their content; the bar keeps a floor of 60 px. -->
                 <Border Classes="row">
                   <Grid ColumnSpacing="12">
                     <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="Auto" SharedSizeGroup="SpendingName" />
-                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="1.2*" />
+                      <ColumnDefinition Width="*" MinWidth="60" />
                       <ColumnDefinition Width="Auto" SharedSizeGroup="SpendingMonth" />
                       <ColumnDefinition Width="Auto" SharedSizeGroup="SpendingDifference" />
                     </Grid.ColumnDefinitions>
