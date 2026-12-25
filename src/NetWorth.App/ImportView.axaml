@@ -25,7 +25,7 @@
               <Button Grid.Column="1" Content="{Binding Texts.ChooseFiles}" Click="PickFilesClick" VerticalAlignment="Center" />
             </Grid>
           </Grid>
-          <TextBlock Text="{Binding Error}" IsVisible="{Binding HasError}" Classes="bad" AutomationProperties.LiveSetting="Polite" />
+          <TextBlock Text="{Binding Error}" IsVisible="{Binding HasError}" Classes="bad" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
         </StackPanel>
       </Border>
 
@@ -113,7 +113,7 @@
                 <TextBlock DockPanel.Dock="Right" Classes="muted" Text="{Binding ReportDate}" VerticalAlignment="Center" />
                 <StackPanel Orientation="Horizontal" Spacing="6">
                   <TextBlock Text="✓" Classes="good" FontWeight="SemiBold" IsVisible="{Binding HasImportedCheck}" VerticalAlignment="Center" />
-                  <TextBlock Classes="title" Text="{Binding ReportTitle}" AutomationProperties.HeadingLevel="2" />
+                  <TextBlock Classes="title" Text="{Binding ReportTitle}" AutomationProperties.HeadingLevel="2" AutomationProperties.LiveSetting="Polite" />
                 </StackPanel>
               </DockPanel>
               <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
@@ -218,7 +218,7 @@
                 <Button x:Name="ImportButton" DockPanel.Dock="Right" Classes="main" VerticalAlignment="Center"
                         Content="{Binding ImportButtonText}" Click="ImportClick" IsEnabled="{Binding CanImport}" />
                 <TextBlock Text="{Binding ImportHint}" IsVisible="{Binding HasImportHint}" Classes="muted"
-                           VerticalAlignment="Center" Margin="0,0,12,0" AutomationProperties.LiveSetting="Polite" />
+                           VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,12,0" AutomationProperties.LiveSetting="Polite" />
               </DockPanel>
             </StackPanel>
           </Border>
