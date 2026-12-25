@@ -288,6 +288,9 @@ public sealed partial class EveryScreenTests
         household.ReadLastBackup();
 
         Assert.Null(dateError);
+        var (message, isError) = screens.Window.BackupMessage(path, dateError);
+        Assert.False(isError);
+        Assert.Equal($"{Texts.For(Language.English).BackupDone}\n{path}", message);
         var today = DateTime.Now;
         Assert.Contains(today.ToString("d MMMM yyyy", CultureInfo.CurrentCulture), household.LastBackupText, StringComparison.Ordinal);
         var newPc = FileVault.At(temp.PathTo("new-pc"), new FakeKeyProtector());
@@ -335,6 +338,11 @@ public sealed partial class EveryScreenTests
 
             Assert.True(File.Exists(path));
             Assert.NotNull(dateError);
+
+            // The date not saving makes the message an error, so MessageWindow shows it in red.
+            var (message, isError) = screens.Window.BackupMessage(path, dateError);
+            Assert.True(isError);
+            Assert.Contains(Texts.For(Language.English).BackupDateNotSaved, message, StringComparison.Ordinal);
         }
         finally
         {
