@@ -257,7 +257,7 @@ public class MainWindowTests
         var restored = Assert.Single(household.Accounts);
         Assert.Equal("NL00TEST0000000001", restored.Account.Iban);
         Assert.Equal("NL00TEST0000000001", household.Selected!.Account.Iban);
-        Assert.Empty(import.FileNames);
+        Assert.Empty(import.ReadyRows);
         Assert.Empty(import.Accounts);
         Assert.False(import.CanImport);
 

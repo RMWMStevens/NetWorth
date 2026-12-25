@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Globalization;
+using NetWorth.DAL;
 using NetWorth.Lib;
 
 namespace NetWorth.App;
@@ -28,8 +29,11 @@ public sealed class AccountPreview : INotifyPropertyChanged
 
     public AccountKey Account { get; }
 
-    /// <summary>What the screens call the account, null for one that is new.</summary>
-    public string? KnownAs { get; init; }
+    /// <summary>
+    /// The account this preview's rows belong to when it is not new: the holder of a Trade Republic
+    /// file, or the Rabobank account its IBAN finds. Null while the account is new.
+    /// </summary>
+    public Account? KnownAccount { get; init; }
 
     /// <summary>The name typed for a new account; empty keeps the default one.</summary>
     public string Name { get; set; } = "";

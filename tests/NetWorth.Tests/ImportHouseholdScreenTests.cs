@@ -81,8 +81,7 @@ public sealed class ImportHouseholdScreenTests
             File.Copy(TestFiles.PathOf("rabobank.csv"), good);
             await Drop(window, dropArea, good);
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal(["rabobank.csv"], model.FileNames);
-            Assert.Single(model.ReadyRows);
+            Assert.Equal("rabobank.csv", Assert.Single(model.ReadyRows).FileName);
 
             // A dropped file that is not a bank export shows the same refusal as a picked one.
             var bad = temp.PathTo("unknown.csv");

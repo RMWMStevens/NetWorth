@@ -19,7 +19,6 @@ public sealed class ImportViewModel : INotifyPropertyChanged
     private readonly Func<Texts> _texts;
     private readonly BankImporter _importer = new();
     private readonly TimeProvider _clock;
-    private IReadOnlyList<string> _paths = [];
     private List<(string Path, BankFile File)> _files = [];
     private List<(string Path, Exception Error)> _refused = [];
     private Dictionary<(AccountKey Account, string? TradeRepublicPath), AccountPreview> _previews = [];
@@ -29,6 +28,9 @@ public sealed class ImportViewModel : INotifyPropertyChanged
     private List<FileImportReport>? _lastReports;
     private string? _dataCovers;
     private DateTimeOffset? _reportTime;
+    // Set when a known account at Amounts and categories holds rows of the pick: importing the file
+    // again recomputes their saved category, so Import stays on.
+    private bool _recategorizes;
     // Trade Republic previews that share a payment ask the owner once; the groups hold them.
     private List<HashSet<AccountPreview>> _linked = [];
 
@@ -49,16 +51,14 @@ public sealed class ImportViewModel : INotifyPropertyChanged
 
     public Texts Texts => _texts();
 
-    public IReadOnlyList<string> FileNames { get; private set; } = [];
-
     public IReadOnlyList<AccountPreview> Accounts { get; private set; } = [];
 
     /// <summary>The ready table: one row per file and account, with what the import will do.</summary>
     public IReadOnlyList<ImportTableRow> ReadyRows { get; private set; } = [];
 
-    public bool HasPreview => _paths.Count > 0;
+    public bool HasPreview => _files.Count > 0;
 
-    public string ReadyTitle => string.Format(Texts.ReadyToImport, _paths.Count);
+    public string ReadyTitle => string.Format(Texts.ReadyToImport, _files.Count);
 
     /// <summary>The previews of the accounts that are new, each with its own block.</summary>
     public IReadOnlyList<AccountPreview> NewAccounts => Accounts.Where(preview => preview.IsNew).ToList();
@@ -70,31 +70,36 @@ public sealed class ImportViewModel : INotifyPropertyChanged
 
     private bool HasBalanceOnlyRows => ReadyRows.Any(row => !row.Stopped && row.NoPaymentsSaved);
 
-    private bool HasStoppedRows => ReadyRows.Any(row => row.Stopped);
+    // A refused file stops too, but it saves nothing either way; only a conflict row is a reason
+    // to keep Import on.
+    private bool HasConflictRows => ReadyRows.Any(row => row.Stopped && row.Preview is not null);
 
     public string ImportButtonText => TotalNew > 0
         ? string.Format(Texts.ImportCount, TotalNew.ToString("N0", CultureInfo.CurrentCulture))
         : Texts.ImportButton;
 
     /// <summary>Import runs only when every new account has an owner and there is something to do.</summary>
-    public bool CanImport => _paths.Count > 0
+    public bool CanImport => HasPreview
         && Accounts.All(preview => !preview.IsNew || preview.OwnerChosen)
-        && (TotalNew > 0 || HasBalanceOnlyRows || HasStoppedRows);
+        && (TotalNew > 0 || HasBalanceOnlyRows || HasConflictRows || _recategorizes);
 
-    /// <summary>Why Import waits, naming the file or account that still needs an owner.</summary>
+    /// <summary>Why Import waits, or that there is nothing new, next to the button.</summary>
     public string? ImportHint
     {
         get
         {
-            if (_paths.Count == 0 || CanImport)
+            if (!HasPreview)
             {
                 return null;
             }
 
             var waiting = Accounts.FirstOrDefault(preview => preview.IsNew && !preview.OwnerChosen);
-            return waiting is not null
-                ? string.Format(Texts.ChooseOwnerFirst, waiting.PreviewName)
-                : Texts.NothingNewToImport;
+            if (waiting is not null)
+            {
+                return string.Format(Texts.ChooseOwnerFirst, waiting.PreviewName);
+            }
+
+            return TotalNew > 0 || HasBalanceOnlyRows || HasConflictRows ? null : Texts.NothingNewToImport;
         }
     }
 
@@ -150,20 +155,9 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         ClearReport();
         _lastError = null;
         _lastErrorFile = null;
-        _linked = [];
         // A refused pick replaces the earlier one: clear it first, so a failure cannot leave the
         // earlier files active.
-        _paths = [];
-        _files = [];
-        _refused = [];
-        _previews = [];
-        FileNames = [];
-        Accounts = [];
-        ReadyRows = [];
-        Changed(nameof(FileNames));
-        Changed(nameof(Accounts));
-        Changed(nameof(ReadyRows));
-        ChangedPreviewState();
+        ClearPick();
         var session = _session();
         if (session is null || paths.Count == 0)
         {
@@ -199,11 +193,9 @@ public sealed class ImportViewModel : INotifyPropertyChanged
             var ownerByIban = ImportOwners.OwnerByIbanKey(session);
             var knownNames = ImportOwners.OwnersByNameKey(session);
             var previews = new Dictionary<(AccountKey Account, string? TradeRepublicPath), AccountPreview>();
-            var names = new List<string>();
             var rowsByPath = new Dictionary<string, List<ImportRow>>();
             foreach (var (path, file) in files)
             {
-                names.Add(Path.GetFileName(path));
                 var tradeRepublicPath = file.Bank == Bank.TradeRepublic ? path : null;
                 if (tradeRepublicPath is not null)
                 {
@@ -222,11 +214,9 @@ public sealed class ImportViewModel : INotifyPropertyChanged
                 }
             }
 
-            _paths = files.Select(file => file.Path).ToList();
             _files = files;
             _refused = refused;
             _previews = previews;
-            FileNames = names;
             Accounts = previews.Values.ToList();
             LinkSharedPayments(rowsByPath);
             foreach (var preview in Accounts)
@@ -247,7 +237,6 @@ public sealed class ImportViewModel : INotifyPropertyChanged
 
             AskEachLevelOnce();
             BuildReadyRows();
-            Changed(nameof(FileNames));
             Changed(nameof(Accounts));
             ChangedPreviewState();
         }
@@ -274,7 +263,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         var choices = Accounts.Where(preview => preview.IsNew && preview.TradeRepublicPath is null)
             .ToDictionary(preview => preview.Account, ChoiceOf);
         var reports = new List<FileImportReport>();
-        foreach (var path in _paths)
+        foreach (var (path, _) in _files)
         {
             try
             {
@@ -298,18 +287,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         _lastReports = reports;
         _reportTime = _clock.GetLocalNow();
         BuildReport(reports);
-        _paths = [];
-        _files = [];
-        _refused = [];
-        _previews = [];
-        FileNames = [];
-        Accounts = [];
-        ReadyRows = [];
-        _linked = [];
-        Changed(nameof(FileNames));
-        Changed(nameof(Accounts));
-        Changed(nameof(ReadyRows));
-        ChangedPreviewState();
+        ClearPick();
     }
 
     /// <summary>Clears the picked files, the preview and the last report.</summary>
@@ -319,15 +297,19 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         ClearReport();
         _lastError = null;
         _lastErrorFile = null;
-        _paths = [];
+        ClearPick();
+    }
+
+    // Empties the pick: the files, their previews and the ready table.
+    private void ClearPick()
+    {
         _files = [];
         _refused = [];
         _previews = [];
-        FileNames = [];
         Accounts = [];
         ReadyRows = [];
         _linked = [];
-        Changed(nameof(FileNames));
+        _recategorizes = false;
         Changed(nameof(Accounts));
         Changed(nameof(ReadyRows));
         ChangedPreviewState();
@@ -343,7 +325,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
             UpdateNote(preview);
         }
 
-        if (_paths.Count > 0)
+        if (HasPreview)
         {
             BuildReadyRows();
         }
@@ -400,13 +382,13 @@ public sealed class ImportViewModel : INotifyPropertyChanged
 
         UpdateNote(preview);
         AskEachLevelOnce();
-        RefreshRowLevels();
-        ChangedImportState();
+        // The owner can move a Trade Republic file to another account, so every row is read again.
+        BuildReadyRows();
     }
 
     // A level choice changes what the import saves for a new account: at the level that saves no
     // payments the count cells show a dash, as the report will. Trade Republic files of one owner
-    // share the level of the first file that asked, so every new row is read again.
+    // share the level of the first file that asked, so every row is read again.
     private void OnLevelChosen(AccountPreview preview)
     {
         if (!preview.IsNew)
@@ -414,17 +396,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
             return;
         }
 
-        RefreshRowLevels();
-    }
-
-    private void RefreshRowLevels()
-    {
-        foreach (var row in ReadyRows.Where(row => row.Preview is { IsNew: true }))
-        {
-            row.NoPaymentsSaved = EffectiveLevel(row.Preview!) == AccountLevel.BalancesOnly;
-        }
-
-        ChangedImportState();
+        BuildReadyRows();
     }
 
     // The level the import uses for a new account: its own, or for a Trade Republic file the one
@@ -518,7 +490,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         var preview = new AccountPreview(key, () => Texts)
         {
             IsNew = !held,
-            KnownAs = holder?.DisplayName(),
+            KnownAccount = holder,
             TradeRepublicPath = path,
             OwnersWithAccount = owners.ToHashSet(),
         };
@@ -543,7 +515,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         Dictionary<string, HashSet<AccountOwner>> knownNames)
     {
         var known = session.FindAccount(key.Iban, key.Currency);
-        var preview = new AccountPreview(key, () => Texts) { IsNew = known is null, KnownAs = known?.DisplayName() };
+        var preview = new AccountPreview(key, () => Texts) { IsNew = known is null, KnownAccount = known };
         if (preview.IsNew)
         {
             var ibanKey = Ibans.KeyOf(key.Iban);
@@ -601,14 +573,17 @@ public sealed class ImportViewModel : INotifyPropertyChanged
     }
 
     // The ready table: one row per file and account. The counts and the balance check read the
-    // stored data plus the file's own rows; another file of the same pick is not seen yet, so two
-    // exports of one account in one pick can show more new rows than the import does.
+    // stored data plus what the earlier files of the same pick add, so they equal what the import
+    // does over the whole pick.
     private void BuildReadyRows()
     {
         var rows = new List<ImportTableRow>();
         var session = _session();
+        _recategorizes = false;
         if (session is not null)
         {
+            // Per target account: the stored rows and balances, plus what the earlier files add.
+            var states = new Dictionary<object, AccountState>();
             foreach (var (path, file) in _files)
             {
                 var fileName = Path.GetFileName(path);
@@ -616,12 +591,22 @@ public sealed class ImportViewModel : INotifyPropertyChanged
                 var parts = new List<RowPart>();
                 foreach (var group in file.Rows.GroupBy(row => new AccountKey(row.Iban, row.Currency)))
                 {
-                    parts.Add(PartOf(session, file, _previews[(group.Key, tradeRepublicPath)], group.Key, group.ToList()));
+                    parts.Add(PartOf(session, file, _previews[(group.Key, tradeRepublicPath)], group.Key, group.ToList(), states));
                 }
 
                 // One row with the same key and other content stops the whole file, so every row of
-                // it saves nothing.
+                // it saves nothing and the file adds nothing to the counts of the next one.
                 var conflict = parts.FirstOrDefault(part => part.Conflict is not null)?.Conflict;
+                if (conflict is null)
+                {
+                    foreach (var part in parts)
+                    {
+                        part.Commit();
+                        _recategorizes |= part.Recategorizes;
+                        SetBalanceText(part);
+                    }
+                }
+
                 foreach (var part in parts)
                 {
                     rows.Add(RowOf(fileName, part, conflict));
@@ -648,69 +633,147 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         ChangedImportState();
     }
 
-    // What one account of one file gives, read against the stored data.
-    private RowPart PartOf(VaultSession session, BankFile file, AccountPreview preview, AccountKey key, List<ImportRow> groupRows)
+    // What one account of one file gives, read against the stored data and the earlier files of the
+    // pick. The additions stay out of the account's state until the whole file is known to stop
+    // nowhere, because a stopped file saves nothing.
+    private RowPart PartOf(VaultSession session, BankFile file, AccountPreview preview, AccountKey key, List<ImportRow> groupRows, Dictionary<object, AccountState> states)
     {
         var period = string.Create(CultureInfo.InvariantCulture,
             $"{DateText(groupRows.Min(row => row.BookingDate))} - {DateText(groupRows.Max(row => row.BookingDate))}");
-        var accountName = preview.IsNew ? string.Format(Texts.NewAccountName, preview.NewName) : preview.KnownAs!;
-        if (preview.IsNew)
+        var target = TargetOf(session, preview, key);
+        var state = StateOf(session, states, preview, key, target, file.Bank);
+        var part = new RowPart
         {
-            // A new account has no stored rows: every row is new, and the check reads the file's own rows.
-            var own = groupRows.Select((row, index) => BalanceRowOf(row, index + 1)).ToList();
-            var (text, kind) = file.Bank == Bank.TradeRepublic
-                ? (Texts.NotInThisFile, ImportTableRow.BalanceKind.None)
-                : GapText(BalanceCheck.FindGaps(own));
-            return new RowPart(preview, accountName, period, groupRows.Count, 0, EffectiveLevel(preview) == AccountLevel.BalancesOnly, text, kind, null);
-        }
-
-        var account = session.FindAccount(key.Iban, key.Currency)!;
-        var existing = session.ListTransactions(account.Id)
-            .ToDictionary(transaction => transaction.DedupKey, transaction => transaction.ContentHash);
-        // At the level that saves no payments the account holds no rows, and the check reads the
-        // file's own rows, as the import does.
-        var stored = file.Bank == Bank.TradeRepublic || account.Level == AccountLevel.BalancesOnly
-            ? new List<BalanceRow>()
-            : session.ListBalanceRows(account).ToList();
-        var nextId = stored.Count == 0 ? 1 : stored.Max(row => row.Id) + 1;
-        var keyed = ImportKey.Assign(groupRows, account.Level);
-        var newCount = 0;
-        var knownCount = 0;
-        var added = new List<BalanceRow>();
-        DateOnly? conflict = null;
+            Preview = preview,
+            AccountName = target is null ? string.Format(Texts.NewAccountName, preview.NewName) : target.DisplayName(),
+            PeriodText = period,
+            State = state,
+            NoPaymentsSaved = !state.SavesPayments,
+        };
+        var keyed = ImportKey.Assign(groupRows, state.Level);
         foreach (var item in keyed)
         {
-            if (!existing.TryGetValue(item.DedupKey, out var hash))
+            state.Hashes.TryGetValue(item.DedupKey, out var hash);
+            var match = BankImporter.Match(hash, item, state.Level);
+            if (match == BankImporter.RowMatch.New)
             {
-                newCount++;
-                added.Add(BalanceRowOf(item.Row, nextId++));
+                part.New++;
+                if (state.SavesPayments)
+                {
+                    part.AddedHashes.Add(new KeyValuePair<string, string>(item.DedupKey, item.ContentHash));
+                    part.AddedBalances.Add(BankImporter.BalanceRowOf(item.Row, state.NextId++));
+                }
             }
-            else if (hash == item.ContentHash)
+            else if (match == BankImporter.RowMatch.FillIn)
             {
-                knownCount++;
+                // The wider level fills in what it saves again; the dates and amounts stay.
+                part.New++;
+                if (state.SavesPayments)
+                {
+                    part.AddedHashes.Add(new KeyValuePair<string, string>(item.DedupKey, item.ContentHash));
+                }
             }
-            else if (account.Level == AccountLevel.Everything && hash == ImportKey.ContentHashOf(item.Row, AccountLevel.AmountsAndCategories))
+            else if (match == BankImporter.RowMatch.Known)
             {
-                // Saved at the stricter level, and the wider level fills in what it saves again.
-                newCount++;
+                part.Known++;
+                // At the level that hides the texts the import computes the saved category again.
+                part.Recategorizes |= state.Level == AccountLevel.AmountsAndCategories;
             }
             else
             {
-                conflict ??= item.Row.BookingDate;
+                part.Conflict ??= item.Row.BookingDate;
             }
         }
 
-        if (file.Bank == Bank.TradeRepublic)
+        if (!state.SavesPayments)
         {
-            return new RowPart(preview, accountName, period, newCount, knownCount, account.Level == AccountLevel.BalancesOnly, Texts.NotInThisFile, ImportTableRow.BalanceKind.None, conflict);
+            // The level that saves no payments leaves no stored rows, so the check reads this
+            // file's own rows, as the import does.
+            part.OwnBalances.AddRange(keyed.Select((item, index) => BankImporter.BalanceRowOf(item.Row, index)));
         }
 
-        var (balanceText, balanceKind) = GapText(BalanceCheck.FindGaps(stored.Concat(added).ToList()));
-        return new RowPart(preview, accountName, period, newCount, knownCount, account.Level == AccountLevel.BalancesOnly, balanceText, balanceKind, conflict);
+        return part;
     }
 
-    private static BalanceRow BalanceRowOf(ImportRow row, long id) =>
-        new(row.BookingDate, row.AmountCents, row.BalanceAfterCents, BalanceRow.SequenceOf(row.Volgnr), id);
+    // The account a preview's rows belong to: the one that holds them, or the chosen owner's own
+    // Trade Republic account when the file joins it. Null while the account is new.
+    private static Account? TargetOf(VaultSession session, AccountPreview preview, AccountKey key)
+    {
+        if (preview.KnownAccount is { } known)
+        {
+            return known;
+        }
+
+        if (preview.TradeRepublicPath is not null && preview.Owner is { } owner && preview.OwnersWithAccount.Contains(owner))
+        {
+            return session.ListAccounts().FirstOrDefault(account =>
+                account.Bank == Bank.TradeRepublic && account.Currency == key.Currency && account.Owner == owner);
+        }
+
+        return null;
+    }
+
+    // The state of the account a preview's rows belong to, loaded once per pick.
+    private AccountState StateOf(VaultSession session, Dictionary<object, AccountState> states, AccountPreview preview, AccountKey key, Account? target, Bank bank)
+    {
+        var stateKey = StateKeyOf(preview, key, target);
+        if (states.TryGetValue(stateKey, out var state))
+        {
+            return state;
+        }
+
+        var level = target?.Level ?? EffectiveLevel(preview);
+        var balances = target is null || bank == Bank.TradeRepublic || level == AccountLevel.BalancesOnly
+            ? new List<BalanceRow>()
+            : session.ListBalanceRows(target).ToList();
+        state = new AccountState
+        {
+            Hashes = target is null
+                ? new Dictionary<string, string>()
+                : session.ListTransactions(target.Id).ToDictionary(transaction => transaction.DedupKey, transaction => transaction.ContentHash),
+            Balances = balances,
+            Level = level,
+            SumsAllRows = bank == Bank.TradeRepublic,
+            SavesPayments = level != AccountLevel.BalancesOnly,
+            NextId = balances.Count == 0 ? 1 : balances.Max(row => row.Id) + 1,
+        };
+        states.Add(stateKey, state);
+        return state;
+    }
+
+    // The key of the account a preview's rows belong to: the account itself when there is one, else
+    // the new account the import would make. A Rabobank file finds its account by IBAN, a Trade
+    // Republic file by its holder or its owner, so two files that land on one account share its state.
+    private static object StateKeyOf(AccountPreview preview, AccountKey key, Account? target)
+    {
+        if (target is not null)
+        {
+            return target.Id;
+        }
+
+        if (preview.TradeRepublicPath is null)
+        {
+            return key;
+        }
+
+        return (key, preview.Owner);
+    }
+
+    // The balance check of one row, read after the file's additions are in: over everything the
+    // account holds then, or over the file's own rows at the level that saves no payments.
+    private void SetBalanceText(RowPart part)
+    {
+        if (part.State.SumsAllRows)
+        {
+            part.BalanceText = Texts.NotInThisFile;
+            part.Kind = ImportTableRow.BalanceKind.None;
+            return;
+        }
+
+        var (text, kind) = GapText(BalanceCheck.FindGaps(part.State.SavesPayments ? part.State.Balances : part.OwnBalances));
+        part.BalanceText = text;
+        part.Kind = kind;
+    }
 
     private (string Text, ImportTableRow.BalanceKind Kind) GapText(IReadOnlyList<DateOnly> gaps) =>
         gaps.Count == 0
@@ -755,6 +818,20 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         var entries = new List<LookAtEntry>();
         var totalNew = 0;
         var sumsAllRows = false;
+        // The gaps and the missing IBAN are read once per account, from its last report: the import
+        // checks the whole account after each file, so an earlier file's gap may be closed already.
+        var lastByAccount = new Dictionary<AccountKey, AccountImportReport>();
+        foreach (var report in reports)
+        {
+            if (!report.Stopped)
+            {
+                foreach (var account in report.Accounts)
+                {
+                    lastByAccount[account.Account] = account;
+                }
+            }
+        }
+
         foreach (var report in reports)
         {
             if (report.Stopped)
@@ -797,6 +874,11 @@ public sealed class ImportViewModel : INotifyPropertyChanged
                     BalanceText = balanceText,
                     Kind = balanceKind,
                 });
+                if (!ReferenceEquals(lastByAccount[account.Account], account))
+                {
+                    continue;
+                }
+
                 foreach (var gap in account.BalanceGaps)
                 {
                     entries.Add(new LookAtEntry
@@ -922,15 +1004,66 @@ public sealed class ImportViewModel : INotifyPropertyChanged
 
     private void Changed(string property) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
 
-    // One account of one file, as the ready table reads it before the row is built.
-    private sealed record RowPart(
-        AccountPreview Preview,
-        string AccountName,
-        string PeriodText,
-        int New,
-        int Known,
-        bool NoPaymentsSaved,
-        string BalanceText,
-        ImportTableRow.BalanceKind Kind,
-        DateOnly? Conflict);
+    // The stored rows of one target account, plus what the earlier files of this pick add to them.
+    private sealed class AccountState
+    {
+        public required Dictionary<string, string> Hashes { get; init; }
+
+        public required List<BalanceRow> Balances { get; init; }
+
+        public required AccountLevel Level { get; init; }
+
+        /// <summary>Trade Republic gives no balance: the check reads the sum of all rows.</summary>
+        public required bool SumsAllRows { get; init; }
+
+        /// <summary>Whether the level saves payments; below it only month balances are saved.</summary>
+        public required bool SavesPayments { get; init; }
+
+        public long NextId { get; set; }
+    }
+
+    // One account of one file, as the ready table reads it before the row is built. Commit adds what
+    // the file saves to the account's state; it runs only when no row of the file conflicts, because
+    // a stopped file saves nothing.
+    private sealed class RowPart
+    {
+        public required AccountPreview Preview { get; init; }
+
+        public required string AccountName { get; init; }
+
+        public required string PeriodText { get; init; }
+
+        public required AccountState State { get; init; }
+
+        public int New { get; set; }
+
+        public int Known { get; set; }
+
+        public bool NoPaymentsSaved { get; set; }
+
+        public bool Recategorizes { get; set; }
+
+        public DateOnly? Conflict { get; set; }
+
+        public string BalanceText { get; set; } = "";
+
+        public ImportTableRow.BalanceKind Kind { get; set; }
+
+        public List<KeyValuePair<string, string>> AddedHashes { get; } = [];
+
+        public List<BalanceRow> AddedBalances { get; } = [];
+
+        /// <summary>This file's rows as balance rows, for the check at the level that saves no payments.</summary>
+        public List<BalanceRow> OwnBalances { get; } = [];
+
+        public void Commit()
+        {
+            foreach (var added in AddedHashes)
+            {
+                State.Hashes[added.Key] = added.Value;
+            }
+
+            State.Balances.AddRange(AddedBalances);
+        }
+    }
 }

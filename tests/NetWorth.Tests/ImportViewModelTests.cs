@@ -50,7 +50,6 @@ public sealed class ImportViewModelTests : IDisposable
         var preview = Assert.Single(model.Accounts);
         Assert.True(preview.IsNew);
         Assert.Equal("NL00TEST0000000001", preview.Account.Iban);
-        Assert.Equal(["rabobank.csv"], model.FileNames);
         // The ready table: one row, all new, and the balance adds up over the file's own rows.
         var row = Assert.Single(model.ReadyRows);
         Assert.Equal("rabobank.csv", row.FileName);
@@ -97,7 +96,6 @@ public sealed class ImportViewModelTests : IDisposable
 
         Assert.NotNull(model.Error);
         Assert.False(model.CanImport);
-        Assert.Empty(model.FileNames);
         Assert.Empty(model.Accounts);
         Assert.Empty(model.ReadyRows);
     }
@@ -127,7 +125,7 @@ public sealed class ImportViewModelTests : IDisposable
         model.UseFiles([CopyOf("rabobank.csv"), UnknownFile()]);
 
         Assert.Null(model.Error);
-        Assert.Equal(["rabobank.csv"], model.FileNames);
+        Assert.Equal(["rabobank.csv", "unknown.csv"], model.ReadyRows.Select(row => row.FileName).ToList());
         Assert.Equal(2, model.ReadyRows.Count);
         var refused = model.ReadyRows[1];
         Assert.Equal("unknown.csv", refused.FileName);
@@ -299,7 +297,8 @@ public sealed class ImportViewModelTests : IDisposable
 
         preview.LevelIndex = (int)AccountLevel.Everything;
 
-        Assert.Equal("5", row.NewText);
+        // The rows are read again, so the count cells show the count again.
+        Assert.Equal("5", Assert.Single(model.ReadyRows).NewText);
         Assert.Equal(string.Format(model.Texts.ImportCount, "5"), model.ImportButtonText);
     }
 
@@ -412,4 +411,145 @@ public sealed class ImportViewModelTests : IDisposable
         Assert.False(model.CanImport);
         Assert.Equal(string.Format(model.Texts.ChooseOwnerFirst, "NL00 TEST 0000 0000 09"), model.ImportHint);
     }
+
+    [Fact]
+    public void Import_AgainAtTheLevelThatHidesTheTexts_UpdatesTheSavedCategory()
+    {
+        var model = NewModel();
+        var path = CopyOf("rabobank-two-accounts.csv");
+        model.UseFiles([path]);
+        foreach (var preview in model.Accounts)
+        {
+            preview.ChooseOwner(AccountOwner.Me);
+            preview.LevelIndex = (int)AccountLevel.AmountsAndCategories;
+        }
+
+        model.Import();
+
+        var account = Session.FindAccount("NL00TEST0000000001", "EUR")!;
+        var shop = Session.ListTransactions(account.Id).Single(row => row.AmountCents == -1000);
+        Assert.NotEqual(Category.OwnTransfer, shop.SavedCategory);
+        // The IBAN of the shop is typed in under Household, so its payments become own transfers.
+        Session.AddOwnIban(new OwnIban("NL00TEST0000000005", ""));
+
+        model.UseFiles([path]);
+
+        // Every row is known, but the import recomputes the saved categories, so Import stays on.
+        Assert.All(model.ReadyRows, row => Assert.Equal(0, row.New));
+        Assert.True(model.CanImport);
+        Assert.Equal(model.Texts.NothingNewToImport, model.ImportHint);
+
+        model.Import();
+
+        Assert.Equal(Category.OwnTransfer, Session.ListTransactions(account.Id).Single(row => row.Id == shop.Id).SavedCategory);
+    }
+
+    [Fact]
+    public void UseFiles_TwoExportsOfOneNewAccount_TheSecondSeesTheFirst()
+    {
+        var model = NewModel();
+        var lines = File.ReadAllLines(TestFiles.PathOf("rabobank.csv"));
+        var year = _temp.PathTo("year.csv");
+        File.WriteAllLines(year, [.. lines, MonthRow(lines, "6", "2026-02-02", "+100,00", "+925,75")]);
+        var month = _temp.PathTo("month.csv");
+        File.WriteAllLines(month, [lines[0], lines[1], lines[2]]);
+
+        model.UseFiles([year, month]);
+
+        // The month's rows are in the year's too, so the import adds them once.
+        Assert.Equal((6, 0), (model.ReadyRows[0].New, model.ReadyRows[0].Known));
+        Assert.Equal((0, 2), (model.ReadyRows[1].New, model.ReadyRows[1].Known));
+        Assert.Equal(6, model.TotalNew);
+
+        model.Accounts[0].ChooseOwner(AccountOwner.Me);
+        model.Import();
+
+        Assert.Equal((6, 0), (model.ReportRows[0].New, model.ReportRows[0].Known));
+        Assert.Equal((0, 2), (model.ReportRows[1].New, model.ReportRows[1].Known));
+    }
+
+    [Fact]
+    public void UseFiles_MonthsAfterASavedMonth_TheBalanceCheckSeesTheEarlierFile()
+    {
+        var model = NewModel();
+        var lines = File.ReadAllLines(TestFiles.PathOf("rabobank.csv"));
+        var january = CopyOf("rabobank.csv");
+        new BankImporter().ImportFile(Session, january, new Dictionary<AccountKey, NewAccountChoice>());
+        var february = _temp.PathTo("february.csv");
+        File.WriteAllLines(february, [lines[0], MonthRow(lines, "6", "2026-02-02", "+100,00", "+925,75")]);
+        var march = _temp.PathTo("march.csv");
+        File.WriteAllLines(march, [lines[0], MonthRow(lines, "7", "2026-03-02", "+50,00", "+975,75")]);
+
+        model.UseFiles([february, march]);
+
+        // March continues the balance February brings, so there is no gap between them.
+        Assert.Equal(model.Texts.AddsUpAllRows, model.ReadyRows[0].BalanceText);
+        Assert.Equal(model.Texts.AddsUpAllRows, model.ReadyRows[1].BalanceText);
+
+        model.Import();
+
+        Assert.All(model.ReportRows, row => Assert.Equal(model.Texts.AddsUpAllRows, row.BalanceText));
+        Assert.Empty(model.LookAtEntries);
+    }
+
+    [Fact]
+    public void Import_FilesWithAMissingMonth_ReportTheGapOnce()
+    {
+        var model = NewModel();
+        var lines = File.ReadAllLines(TestFiles.PathOf("rabobank.csv"));
+        var january = CopyOf("rabobank.csv");
+        var march = _temp.PathTo("march.csv");
+        File.WriteAllLines(march, [lines[0], MonthRow(lines, "7", "2026-03-02", "+50,00", "+975,75")]);
+        var april = _temp.PathTo("april.csv");
+        File.WriteAllLines(april, [lines[0], MonthRow(lines, "8", "2026-04-02", "+25,00", "+1000,75")]);
+        model.UseFiles([january, march, april]);
+        model.Accounts[0].ChooseOwner(AccountOwner.Me);
+
+        model.Import();
+
+        // February is missing: March and April both leave the same gap, reported once.
+        var entry = Assert.Single(model.LookAtEntries);
+        Assert.Equal(string.Format(model.Texts.GapEntryTitle, "Rabobank ··0001", "2 Mar"), entry.Title);
+    }
+
+    [Fact]
+    public void Import_AFileThatClosesTheGap_ReportsNoGap()
+    {
+        var model = NewModel();
+        var lines = File.ReadAllLines(TestFiles.PathOf("rabobank.csv"));
+        var january = CopyOf("rabobank.csv");
+        var march = _temp.PathTo("march.csv");
+        File.WriteAllLines(march, [lines[0], MonthRow(lines, "7", "2026-03-02", "+50,00", "+975,75")]);
+        var february = _temp.PathTo("february.csv");
+        File.WriteAllLines(february, [lines[0], MonthRow(lines, "6", "2026-02-02", "+100,00", "+925,75")]);
+        model.UseFiles([january, march, february]);
+        model.Accounts[0].ChooseOwner(AccountOwner.Me);
+
+        model.Import();
+
+        // February closes the gap March left, so the last word of the account has no gap.
+        Assert.Empty(model.LookAtEntries);
+    }
+
+    [Fact]
+    public void ImportButton_WithAKnownFileAndARefusedFile_WaitsWithTheReason()
+    {
+        var model = NewModel();
+        var path = CopyOf("rabobank.csv");
+        new BankImporter().ImportFile(Session, path, new Dictionary<AccountKey, NewAccountChoice>());
+
+        model.UseFiles([path, UnknownFile()]);
+
+        Assert.Equal((0, 5), (model.ReadyRows[0].New, model.ReadyRows[0].Known));
+        Assert.True(model.ReadyRows[1].Stopped);
+        // The refused file saves nothing either way, so it is not a reason to keep Import on.
+        Assert.False(model.CanImport);
+        Assert.Equal(model.Texts.NothingNewToImport, model.ImportHint);
+        Assert.Equal(model.Texts.ImportButton, model.ImportButtonText);
+    }
+
+    // One row that continues the balance of the fixture's January, with its own Volgnr and month.
+    private static string MonthRow(string[] lines, string volgnr, string date, string amount, string balance) =>
+        lines[1].Replace("\"1\",\"2026-01-02\"", $"\"{volgnr}\",\"{date}\"", StringComparison.Ordinal)
+            .Replace("\"+1000,00\",\"+1000,00\"", $"\"{amount}\",\"{balance}\"", StringComparison.Ordinal);
 }

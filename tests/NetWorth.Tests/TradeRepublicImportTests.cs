@@ -438,4 +438,50 @@ public sealed class TradeRepublicImportTests : IDisposable
             [("EUR", AccountOwner.Me), ("USD", AccountOwner.Partner)],
             _session.ListAccounts().Select(account => (account.Currency, account.Owner)).Order().ToList());
     }
+
+    [Fact]
+    public void Preview_OfTheSecondOwnersFileAgain_ReadsHerOwnAccount()
+    {
+        Import(File("mine.csv", Deposit(1, January)));
+        Import(File("hers.csv", Deposit(2, January)), AccountOwner.Partner);
+        // The first account saves no payments; hers does, so the level tells the accounts apart.
+        var mine = _session.ListAccounts().First(account => account.Owner == AccountOwner.Me);
+        _session.UpdateAccount(new Account { Id = mine.Id, Iban = mine.Iban, Currency = mine.Currency, Owner = mine.Owner, Level = AccountLevel.BalancesOnly, Bank = mine.Bank });
+        var model = new ImportViewModel(() => _session, () => _texts);
+
+        model.UseFiles([File("hers-again.csv", Deposit(2, January), Deposit(3, February))]);
+
+        // Her file holds one of her rows, so it reads her account, not the first one named alike.
+        var row = Assert.Single(model.ReadyRows);
+        Assert.Equal("Trade Republic 2", row.AccountName);
+        Assert.Equal((1, 1), (row.New, row.Known));
+        Assert.False(row.NoPaymentsSaved);
+    }
+
+    [Fact]
+    public void Preview_JoiningAnOwnersAccount_UsesThatAccountsNameAndLevel()
+    {
+        Import(File("hers.csv", Deposit(1, January)), AccountOwner.Partner, AccountLevel.BalancesOnly);
+        var model = new ImportViewModel(() => _session, () => _texts);
+        model.UseFiles([File("other.csv", Deposit(2, February))]);
+        var preview = Assert.Single(model.Accounts);
+        Assert.True(preview.IsNew);
+
+        preview.ChooseOwner(AccountOwner.Partner);
+
+        // Her account saves no payments, so the row shows its name and level, not a new account.
+        var row = Assert.Single(model.ReadyRows);
+        Assert.Equal("Trade Republic", row.AccountName);
+        Assert.True(row.NoPaymentsSaved);
+        Assert.Equal("-", row.NewText);
+        Assert.True(model.CanImport);
+
+        preview.ChooseOwner(AccountOwner.Me);
+
+        // The other owner has no account, so the file makes a new one at its own level.
+        row = Assert.Single(model.ReadyRows);
+        Assert.Equal(string.Format(_texts.NewAccountName, "Trade Republic"), row.AccountName);
+        Assert.False(row.NoPaymentsSaved);
+        Assert.Equal(1, row.New);
+    }
 }
