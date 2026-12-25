@@ -34,10 +34,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
     private List<NoticeRow> _accountsStop = [];
 
     // The bands of the chart, bottom to top: house, savings, current, investments. The month table
-    // holds one column per band.
-    private const int BandColumns = 4;
-
-    // The bands of the net worth chart, bottom to top.
+    // holds one column per band, so its column count follows this enum.
     private enum NetWorthGroup
     {
         House,
@@ -45,6 +42,11 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         Current,
         Investments,
     }
+
+    private static readonly int BandColumns = Enum.GetValues<NetWorthGroup>().Length;
+
+    // The band headings before the first read and after an error: one empty cell per band.
+    private static IReadOnlyList<string> EmptyBandHeaders() => Enumerable.Range(0, BandColumns).Select(_ => "").ToList();
 
     public OverviewViewModel(Func<VaultSession?> session, Func<Texts> texts, FiltersViewModel filters, TimeProvider? clock = null)
     {
@@ -88,7 +90,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
     public IReadOnlyList<OverviewMonthRow> Months { get; private set; } = [];
 
     /// <summary>The names of the chart's bands as table headings, one cell per band; an absent band is empty.</summary>
-    public IReadOnlyList<string> BandHeaders { get; private set; } = ["", "", "", ""];
+    public IReadOnlyList<string> BandHeaders { get; private set; } = EmptyBandHeaders();
 
     public IReadOnlyList<OverviewAccountRow> Accounts { get; private set; } = [];
 
@@ -216,7 +218,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
             In12MonthsText = "-";
             Series = [];
             Bands = [];
-            BandHeaders = ["", "", "", ""];
+            BandHeaders = EmptyBandHeaders();
             Months = [];
             Accounts = [];
             _flows = null;
