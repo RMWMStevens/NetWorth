@@ -8,7 +8,7 @@ using NetWorth.Lib;
 
 namespace NetWorth.Tests;
 
-/// <summary>The chart's own math and pixels: the month-label interval and the open line.</summary>
+/// <summary>The chart's own math and pixels: the month-label interval, the round steps and the stacked bands.</summary>
 public class NetWorthChartTests
 {
     // Under three years the months are named; from there on only the years, and on a narrow plot
@@ -62,13 +62,31 @@ public class NetWorthChartTests
         Assert.Equal(expected, ChartParts.LabelInterval(pointCount, plotWidth));
     }
 
-    [AvaloniaFact]
-    public void Chart_WithBalancesAboveZero_DrawsNoAccentAlongTheZeroLine()
+    // A round step near a quarter of the range: 1, 2, 2.5 or 5 times a power of ten; a tie takes
+    // the larger step.
+    [Theory]
+    [InlineData(2_400_000, 500_000)]
+    [InlineData(3_000_000, 1_000_000)]
+    [InlineData(1_200_000, 250_000)]
+    [InlineData(100, 25)]
+    [InlineData(4, 1)]
+    public void RoundStep_IsARoundNumberNearAQuarterOfTheRange(long range, long expected)
     {
-        var points = Enumerable.Range(0, 12)
-            .Select(index => new MonthBalance($"2025-{index + 1:00}", 100_00L + index * 10_00L))
-            .ToList();
-        var chart = new NetWorthChart { Points = points };
+        Assert.Equal(expected, ChartParts.RoundStep(range));
+    }
+
+    [AvaloniaFact]
+    public void Chart_StacksTheBandsFromTheZeroLineUp()
+    {
+        var months = Enumerable.Range(0, 12).Select(index => $"2025-{index + 1:00}").ToList();
+        var chart = new NetWorthChart
+        {
+            Bands =
+            [
+                new NetWorthBand("House", "€ 100", "Warn", months.Select(month => new MonthBalance(month, 100_00)).ToList()),
+                new NetWorthBand("Current", "€ 50", "Accent", months.Select(month => new MonthBalance(month, 50_00)).ToList()),
+            ],
+        };
         var window = new Window { Width = 800, Height = 300, Content = chart };
         try
         {
@@ -79,26 +97,58 @@ public class NetWorthChartTests
             using var frame = window.CaptureRenderedFrame();
             Assert.NotNull(frame);
 
+            var origin = chart.TranslatePoint(new Point(0, 0), window)!.Value;
             var bounds = chart.Bounds;
-            Assert.True(bounds.Width > 100 && bounds.Height > 100, $"the chart is {bounds.Width}x{bounds.Height}");
-            var origin = chart.TranslatePoint(new Point(0, 0), window);
-            Assert.NotNull(origin);
+            var plotWidth = bounds.Width - ChartParts.LabelWidth - NetWorthChart.BandLabelWidth;
+            var plotHeight = bounds.Height - ChartParts.TopPadding - ChartParts.LabelHeight;
+            // The house band (100 of the 150) takes the lower two thirds, the current band the upper third.
+            var middleX = origin.X + ChartParts.LabelWidth + (plotWidth / 2);
+            var house = new Rect(middleX - 5, origin.Y + ChartParts.TopPadding + (plotHeight / 2), 10, (plotHeight / 2) - 10);
+            var current = new Rect(middleX - 5, origin.Y + ChartParts.TopPadding + 5, 10, (plotHeight / 3) - 10);
+            Assert.True(FramePixels.Count(frame, house, FramePixels.ColorOf("Warn")) > 100, "the house band did not draw in its colour");
+            Assert.True(FramePixels.Count(frame, current, FramePixels.AccentColor()) > 100, "the current band did not draw above the house band");
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
 
-            // The render ran: the month line leaves Accent pixels inside the chart.
-            var accent = FramePixels.AccentColor();
-            var inChart = FramePixels.Count(frame, new Rect(origin.Value, bounds.Size), accent);
-            Assert.True(inChart > 20, $"only {inChart} accent pixels inside the chart, so the line did not draw");
+    [AvaloniaFact]
+    public void Chart_HangsANegativeBandUnderTheZeroLine()
+    {
+        var months = Enumerable.Range(0, 12).Select(index => $"2025-{index + 1:00}").ToList();
+        var points = months.Select((month, index) => new MonthBalance(month, index < 6 ? 100_00 : -50_00)).ToList();
+        var chart = new NetWorthChart { Bands = [new NetWorthBand("Current", "-€ 50", "Accent", points)] };
+        var window = new Window { Width = 800, Height = 300, Content = chart };
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+            using var frame = window.CaptureRenderedFrame();
+            Assert.NotNull(frame);
 
-            // Every balance is above zero, so the zero line is the plot's bottom edge; the open
-            // line draws nothing along it.
-            var zeroY = bounds.Height - ChartParts.LabelHeight;
-            var band = new Rect(
-                origin.Value.X + ChartParts.LabelWidth + 16,
-                origin.Value.Y + zeroY - 3,
-                bounds.Width - ChartParts.LabelWidth - ChartParts.RightPadding - 32,
-                6);
-            var onZeroLine = FramePixels.Count(frame, band, accent);
-            Assert.Equal(0, onZeroLine);
+            var origin = chart.TranslatePoint(new Point(0, 0), window)!.Value;
+            var bounds = chart.Bounds;
+            var plotWidth = bounds.Width - ChartParts.LabelWidth - NetWorthChart.BandLabelWidth;
+            var plotHeight = bounds.Height - ChartParts.TopPadding - ChartParts.LabelHeight;
+            // The range runs from -50 to 100, so zero sits at two thirds of the plot height.
+            var zeroY = origin.Y + ChartParts.TopPadding + (plotHeight * 100_00 / 150_00);
+            var above = new Rect(
+                origin.X + ChartParts.LabelWidth + 5,
+                origin.Y + ChartParts.TopPadding + 5,
+                plotWidth * 0.40,
+                zeroY - origin.Y - ChartParts.TopPadding - 10);
+            var below = new Rect(
+                origin.X + ChartParts.LabelWidth + (plotWidth * 0.60),
+                zeroY + 5,
+                plotWidth * 0.35,
+                origin.Y + ChartParts.TopPadding + plotHeight - zeroY - 10);
+            Assert.True(FramePixels.Count(frame, above, FramePixels.AccentColor()) > 100, "the positive months did not draw above the zero line");
+            Assert.True(FramePixels.Count(frame, below, FramePixels.AccentColor()) > 100, "the negative months did not hang under the zero line");
         }
         finally
         {

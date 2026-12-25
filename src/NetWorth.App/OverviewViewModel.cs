@@ -30,6 +30,16 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
     private bool _isForecastTableVisible;
     private MonthlyFlows? _flows;
     private IReadOnlyList<(FixedCost Cost, CategorizedPayment Latest)> _fixedCosts = [];
+    private List<NoticeRow> _accountsStop = [];
+
+    // The bands of the net worth chart, bottom to top.
+    private enum NetWorthGroup
+    {
+        House,
+        Savings,
+        Current,
+        Investments,
+    }
 
     public OverviewViewModel(Func<VaultSession?> session, Func<Texts> texts, FiltersViewModel filters, TimeProvider? clock = null)
     {
@@ -66,6 +76,9 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
     public string In12MonthsText { get; private set; } = "-";
 
     public IReadOnlyList<MonthBalance> Series { get; private set; } = [];
+
+    /// <summary>The stacked bands of the chart: house, savings, current, investments, bottom to top.</summary>
+    public IReadOnlyList<NetWorthBand> Bands { get; private set; } = [];
 
     public IReadOnlyList<MonthRow> Months { get; private set; } = [];
 
@@ -191,10 +204,12 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
             NetWorthText = "-";
             In12MonthsText = "-";
             Series = [];
+            Bands = [];
             Months = [];
             Accounts = [];
             _flows = null;
             _fixedCosts = [];
+            _accountsStop = [];
             Forecast = ForecastPanel.Empty;
             WaitingCount = 0;
             HasPayments = false;
@@ -209,6 +224,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         Changed(nameof(NetWorthText));
         Changed(nameof(In12MonthsText));
         Changed(nameof(Series));
+        Changed(nameof(Bands));
         Changed(nameof(Months));
         Changed(nameof(Accounts));
         Changed(nameof(Error));
@@ -229,6 +245,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         var session = _session();
         var accounts = session?.ListAccounts() ?? [];
         HasAccounts = accounts.Count > 0;
+        _accountsStop = [];
 
         var today = DateOnly.FromDateTime(_clock.GetLocalNow().DateTime);
         var currentMonth = BalanceSeries.MonthOf(today);
@@ -240,6 +257,10 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         var series = new List<AccountSeries>();
         var rows = new List<OverviewAccountRow>();
         var balancesNow = new List<ForecastAccount>();
+        // The accounts and typed values grouped by what they are for, for the bands of the chart.
+        var groups = new Dictionary<NetWorthGroup, List<AccountSeries>>();
+        var rowData = new List<(string Name, string OwnerName, DateOnly? UpTo, string Balance)>();
+        var accountDates = new List<(AccountOwner Owner, DateOnly UpTo)>();
         foreach (var account in accounts)
         {
             var share = _filters.ShareOf(account);
@@ -254,7 +275,9 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
             // account stays in the list, with its own currency on its balance.
             if (account.Currency == "EUR")
             {
-                series.Add(new AccountSeries(carried, share));
+                var accountSeries = new AccountSeries(carried, share);
+                series.Add(accountSeries);
+                AddToGroup(groups, GroupOf(account), accountSeries);
                 if (balances.Count > 0 && dataUpTo is { } upTo)
                 {
                     var ibanKeys = CategorizationInputs.IbanKeysOf(account).ToList();
@@ -262,15 +285,31 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
                 }
             }
 
+            if (dataUpTo is { } dated)
+            {
+                accountDates.Add((account.Owner, dated));
+            }
+
             var balance = carried.Count > 0
                 ? AmountText.InCurrency(account.Currency, (long)Math.Round(share * carried[^1].BalanceCents, MidpointRounding.AwayFromZero), withCents: true)
                 : "-";
-            rows.Add(new OverviewAccountRow(
-                account.DisplayName(),
-                account.Owner.NameIn(Texts),
-                dataUpTo is { } last ? DisplayText.Date(last, today) : "-",
-                balance));
+            rowData.Add((account.DisplayName(), account.Owner.NameIn(Texts), dataUpTo, balance));
         }
+
+        // An account whose data stops more than 14 days before the newest one shows its date amber,
+        // and its owner gets a line to look at.
+        var newest = accountDates.Count == 0 ? (DateOnly?)null : accountDates.Max(dated => dated.UpTo);
+        foreach (var (name, ownerName, upTo, balance) in rowData)
+        {
+            rows.Add(new OverviewAccountRow(
+                name,
+                ownerName,
+                upTo is { } last ? DisplayText.Date(last, today) : "-",
+                balance,
+                IsBehind: upTo is { } date && newest is { } fresh && date < fresh.AddDays(-14)));
+        }
+
+        _accountsStop = BuildAccountsStop(accountDates, newest, today);
 
         // Values typed by hand belong to no account, so a picked account leaves them out. A pension
         // is an amount per year and never counts.
@@ -294,7 +333,9 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
             foreach (var item in items)
             {
                 var carried = BalanceSeries.CarryForward(HandValues.PerMonth(item), firstMonth, currentMonth);
-                series.Add(new AccountSeries(carried, share));
+                var typedSeries = new AccountSeries(carried, share);
+                series.Add(typedSeries);
+                AddToGroup(groups, GroupOf(item.Key), typedSeries);
                 last += carried[^1].BalanceCents;
             }
 
@@ -315,6 +356,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
 
         var chart = totals.Where(row => string.CompareOrdinal(row.Month, chartFirst) >= 0).ToList();
         Series = chart;
+        Bands = BuildBands(groups, chart, firstMonth, currentMonth);
         Months = chart.Select(row => new MonthRow(SpendingPanels.MonthName(row.Month), AmountText.Euros(row.BalanceCents))).ToList();
         Accounts = rows;
 
@@ -336,6 +378,85 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         BuildFlows();
     }
 
+    // What an account is for, as a band of the chart: a Trade Republic account is investments.
+    private static NetWorthGroup GroupOf(Account account) =>
+        account.Bank == Bank.TradeRepublic ? NetWorthGroup.Investments
+        : account.Kind == AccountKind.Savings ? NetWorthGroup.Savings
+        : NetWorthGroup.Current;
+
+    // What a value typed by hand is for, as a band of the chart; a mortgage belongs to its house.
+    private static NetWorthGroup GroupOf(HandValueKind kind) =>
+        kind is HandValueKind.House or HandValueKind.Mortgage ? NetWorthGroup.House
+        : kind == HandValueKind.Investments ? NetWorthGroup.Investments
+        : NetWorthGroup.Savings;
+
+    private static void AddToGroup(Dictionary<NetWorthGroup, List<AccountSeries>> groups, NetWorthGroup group, AccountSeries series)
+    {
+        if (!groups.TryGetValue(group, out var list))
+        {
+            list = [];
+            groups[group] = list;
+        }
+
+        list.Add(series);
+    }
+
+    // The bands of the chart, bottom to top: house, savings, current, investments. A group without
+    // accounts or values gives no band. Every band's points sit on the chart's months; a month
+    // before the group's first balance counts as zero, the group was not there yet.
+    private List<NetWorthBand> BuildBands(Dictionary<NetWorthGroup, List<AccountSeries>> groups, List<MonthBalance> chart, string firstMonth, string currentMonth)
+    {
+        var bands = new List<NetWorthBand>();
+        if (chart.Count == 0)
+        {
+            return bands;
+        }
+
+        foreach (var (group, name, colorKey) in new[]
+        {
+            (NetWorthGroup.House, Texts.ValueHouse, "Warn"),
+            (NetWorthGroup.Savings, Texts.KindSavings, "Good"),
+            (NetWorthGroup.Current, Texts.KindCurrent, "Accent"),
+            (NetWorthGroup.Investments, Texts.KindInvestments, "Violet"),
+        })
+        {
+            if (!groups.TryGetValue(group, out var groupSeries) || groupSeries.Count == 0)
+            {
+                continue;
+            }
+
+            var byMonth = NetWorthSeries.TotalPerMonth(groupSeries, firstMonth, currentMonth)
+                .ToDictionary(row => row.Month, row => row.BalanceCents);
+            var points = chart
+                .Select(row => new MonthBalance(row.Month, byMonth.TryGetValue(row.Month, out var cents) ? cents : 0))
+                .ToList();
+            bands.Add(new NetWorthBand(name, AmountText.Euros(points[^1].BalanceCents), colorKey, points));
+        }
+
+        return bands;
+    }
+
+    // One line to look at per owner whose accounts stop behind the newest, with the month to import.
+    private List<NoticeRow> BuildAccountsStop(List<(AccountOwner Owner, DateOnly UpTo)> accountDates, DateOnly? newest, DateOnly today)
+    {
+        var notices = new List<NoticeRow>();
+        if (newest is not { } fresh)
+        {
+            return notices;
+        }
+
+        foreach (var owner in accountDates.Where(dated => dated.UpTo < fresh.AddDays(-14)).GroupBy(dated => dated.Owner))
+        {
+            var stop = owner.Min(dated => dated.UpTo);
+            var nextMonth = BalanceSeries.DateOf(BalanceSeries.NextMonth(BalanceSeries.MonthOf(stop)));
+            notices.Add(new NoticeRow(
+                string.Format(Texts.AccountsStopAt, owner.Key.NameIn(Texts), DisplayText.Date(stop, today)),
+                string.Format(Texts.AccountsStopDetail, nextMonth.ToString("MMMM", CultureInfo.CurrentCulture))));
+        }
+
+        return notices;
+    }
+
     // The strip numbers, the income and spending months and the spending per category.
     private void BuildFlows()
     {
@@ -352,7 +473,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
             SpendingTitle = string.Format(Texts.SpendingIn, SpendingPanels.MonthName(month));
             SpendingRows = [];
             FixedCostsText = "-";
-            Notices = [];
+            Notices = _accountsStop;
             MoreNoticesText = null;
             return;
         }
@@ -399,6 +520,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
             .. spikes.Take(listedSpikes).Select(spike => new NoticeRow(
                 string.Format(Texts.HigherThanUsual, CategoryNames.Of(Texts, spike.Category)),
                 string.Format(Texts.HigherThanUsualDetail, AmountText.Euros(spike.MoreCents), SpendingPanels.MonthName(month)))),
+            .. _accountsStop,
         ];
 
         List<string> more = [];

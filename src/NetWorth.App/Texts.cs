@@ -327,7 +327,11 @@ public sealed record Texts(
     string NoBackupYet,
     string NoInternet,
     string HideAmounts,
-    string ShowAmounts)
+    string ShowAmounts,
+    string CategoryToShow,
+    string Part,
+    string AccountsStopAt,
+    string AccountsStopDetail)
 {
     private static readonly Texts English = new(
         Overview: "Overview",
@@ -650,7 +654,11 @@ public sealed record Texts(
         NoBackupYet: "No backup yet.",
         NoInternet: "The app sends nothing over the internet.",
         HideAmounts: "Hide amounts",
-        ShowAmounts: "Show amounts");
+        ShowAmounts: "Show amounts",
+        CategoryToShow: "Category to show",
+        Part: "Part",
+        AccountsStopAt: "{0}'s accounts stop at {1}",
+        AccountsStopDetail: "Import {0} to complete the household.");
 
     private static readonly Texts Dutch = new(
         Overview: "Overzicht",
@@ -973,7 +981,11 @@ public sealed record Texts(
         NoBackupYet: "Nog geen back-up.",
         NoInternet: "De app verstuurt niets over het internet.",
         HideAmounts: "Bedragen verbergen",
-        ShowAmounts: "Bedragen tonen");
+        ShowAmounts: "Bedragen tonen",
+        CategoryToShow: "Categorie om te tonen",
+        Part: "Aandeel",
+        AccountsStopAt: "Rekeningen van {0} lopen tot {1}",
+        AccountsStopDetail: "Importeer {0} om het huishouden compleet te maken.");
 
     public static Texts For(Language language) => language == Lib.Language.Dutch ? Dutch : English;
 

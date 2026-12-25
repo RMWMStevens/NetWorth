@@ -203,13 +203,16 @@ public class OverviewWindowTests
                 Assert.True(block.Bounds.Width + 1 >= needed, $"'{block.Text}' needs {needed:0} px but its cell has {block.Bounds.Width:0} px");
             }
 
-            // The strip wraps: none of its visible numbers falls off the window. A hidden line,
-            // such as the moved one without such a payment, has no bounds to check.
-            foreach (var block in Find<WrapPanel>(overview, "Strip").GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible))
+            // The strip lays its cells out for the width: none of its visible numbers falls off
+            // the window, and no unwrapped text is clipped.
+            foreach (var block in Find<Grid>(overview, "Strip").GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible))
             {
                 var end = block.TranslatePoint(new Point(block.Bounds.Width, 0), overview)!.Value.X;
                 Assert.True(end <= overview.Bounds.Width, $"'{block.Text}' ends at {end:0} px in a view of {overview.Bounds.Width:0} px");
-                Assert.True(block.Bounds.Width + 1 >= TextWidth(block), $"'{block.Text}' is clipped");
+                if (block.TextWrapping == TextWrapping.NoWrap)
+                {
+                    Assert.True(block.Bounds.Width + 1 >= TextWidth(block), $"'{block.Text}' is clipped");
+                }
             }
 
             // The header and the rows share their column widths, so the columns line up.

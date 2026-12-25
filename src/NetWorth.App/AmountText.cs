@@ -42,6 +42,26 @@ public static class AmountText
         return !Hidden && Math.Round(cents / 100.0, MidpointRounding.ToEven) > 0 ? $"+{text}" : text;
     }
 
+    /// <summary>
+    /// An amount on a chart axis: from 10.000 euro on in thousands ("€ 22,5k"), below that in full
+    /// euros ("€ 9.000"), and under one euro with its cents. Hidden amounts show dots, as everywhere.
+    /// </summary>
+    public static string Axis(long cents)
+    {
+        if (Hidden)
+            return Euros(cents);
+
+        var euros = cents / 100.0;
+        if (Math.Abs(euros) >= 10_000)
+        {
+            var thousands = (Math.Abs(euros) / 1000.0).ToString("0.#", Dutch);
+            var sign = euros < 0 ? "-" : "";
+            return $"{sign}{SymbolOf("EUR")} {thousands}k";
+        }
+
+        return cents % 100 == 0 ? Euros(cents) : Euros(cents, withCents: true);
+    }
+
     private static string SymbolOf(string currency) => currency switch
     {
         "EUR" => "€",

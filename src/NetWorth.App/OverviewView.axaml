@@ -4,277 +4,286 @@
              x:Class="NetWorth.App.OverviewView"
              x:DataType="local:OverviewViewModel">
 
+  <UserControl.Styles>
+    <!-- A cell of the strip: a line on its left, set by the code-behind, and room for the text. -->
+    <Style Selector="Border.stripcell">
+      <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+      <Setter Property="Padding" Value="12,0,0,0" />
+    </Style>
+  </UserControl.Styles>
+
   <Panel>
     <ScrollViewer IsVisible="{Binding HasAccounts}">
       <StackPanel Spacing="12">
-        <!-- The strip: the main numbers. -->
+        <!-- The strip: the main numbers. The code-behind lays the cells out in one row of equal
+             columns with a line between, or in two columns on a narrow window. -->
         <Border Classes="panel">
-          <!-- A wrap panel, so the strip wraps instead of clipping on a narrow window. -->
-          <WrapPanel x:Name="Strip">
-            <StackPanel Spacing="2" Margin="0,0,40,0">
-              <TextBlock Text="{Binding Texts.NetWorth}" Foreground="{StaticResource Muted}" />
-              <TextBlock Text="{Binding NetWorthText}" FontSize="24" FontWeight="Bold" />
-            </StackPanel>
-            <StackPanel Spacing="2" Margin="0,0,40,0">
-              <TextBlock Text="{Binding Texts.In12Months}" Foreground="{StaticResource Muted}" />
-              <TextBlock Text="{Binding In12MonthsText}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Bottom" />
-            </StackPanel>
-            <StackPanel Spacing="2" Margin="0,0,40,0">
-              <TextBlock Text="{Binding LeftOverLabel}" Foreground="{StaticResource Muted}" />
-              <TextBlock Text="{Binding LeftOverText}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Bottom" />
-            </StackPanel>
-            <StackPanel Spacing="2" Margin="0,0,40,0" IsVisible="{Binding HasMoved}">
-              <TextBlock Text="{Binding MovedLabel}" Foreground="{StaticResource Muted}" />
-              <TextBlock Text="{Binding MovedText}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Bottom" />
-            </StackPanel>
-            <StackPanel Spacing="2" Margin="0,0,40,0">
-              <TextBlock Text="{Binding Texts.SavingsRate}" Foreground="{StaticResource Muted}" />
-              <TextBlock Text="{Binding SavingsRateText}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Bottom" />
-            </StackPanel>
-            <StackPanel Spacing="2" Margin="0,0,40,0">
-              <TextBlock Text="{Binding Texts.FixedCostsPerMonth}" Foreground="{StaticResource Muted}" />
-              <TextBlock Text="{Binding FixedCostsText}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Bottom" />
-            </StackPanel>
-            <StackPanel Spacing="2">
-              <TextBlock Text="{Binding Texts.ExpectedBeforeSalary}" Foreground="{StaticResource Muted}" />
-              <TextBlock Text="{Binding Forecast.ExpectedText}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Bottom" />
-            </StackPanel>
-          </WrapPanel>
+          <Grid x:Name="Strip">
+            <Border x:Name="StripNetWorth" Classes="stripcell">
+              <Grid RowDefinitions="Auto,*">
+                <TextBlock Text="{Binding Texts.NetWorth}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" />
+                <TextBlock Grid.Row="1" Text="{Binding NetWorthText}" FontSize="24" FontWeight="Bold" VerticalAlignment="Bottom" />
+              </Grid>
+            </Border>
+            <Border x:Name="StripIn12" Classes="stripcell">
+              <Grid RowDefinitions="Auto,*">
+                <TextBlock Text="{Binding Texts.In12Months}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" />
+                <TextBlock Grid.Row="1" Text="{Binding In12MonthsText}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Bottom" />
+              </Grid>
+            </Border>
+            <Border x:Name="StripLeftOver" Classes="stripcell">
+              <Grid RowDefinitions="Auto,*">
+                <TextBlock Text="{Binding LeftOverLabel}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" />
+                <TextBlock Grid.Row="1" Text="{Binding LeftOverText}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Bottom" />
+              </Grid>
+            </Border>
+            <Border x:Name="StripMoved" Classes="stripcell" IsVisible="{Binding HasMoved}">
+              <Grid RowDefinitions="Auto,*">
+                <TextBlock Text="{Binding MovedLabel}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" />
+                <TextBlock Grid.Row="1" Text="{Binding MovedText}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Bottom" />
+              </Grid>
+            </Border>
+            <Border x:Name="StripSavings" Classes="stripcell">
+              <Grid RowDefinitions="Auto,*">
+                <TextBlock Text="{Binding Texts.SavingsRate}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" />
+                <TextBlock Grid.Row="1" Text="{Binding SavingsRateText}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Bottom" />
+              </Grid>
+            </Border>
+            <Border x:Name="StripFixed" Classes="stripcell">
+              <Grid RowDefinitions="Auto,*">
+                <TextBlock Text="{Binding Texts.FixedCostsPerMonth}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" />
+                <TextBlock Grid.Row="1" Text="{Binding FixedCostsText}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Bottom" />
+              </Grid>
+            </Border>
+            <Border x:Name="StripExpected" Classes="stripcell">
+              <Grid RowDefinitions="Auto,*">
+                <TextBlock Text="{Binding Texts.ExpectedBeforeSalary}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" />
+                <TextBlock Grid.Row="1" Text="{Binding Forecast.ExpectedText}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Bottom" />
+              </Grid>
+            </Border>
+          </Grid>
         </Border>
 
-        <Grid x:Name="ChartsAndAccounts" ColumnDefinitions="3*,2*" ColumnSpacing="12" RowSpacing="12">
-          <!-- Two columns of their own height, so the whole overview fits on one screen. -->
-          <StackPanel x:Name="ChartsColumn" Grid.Column="0" Spacing="12">
-            <!-- The forecast sits next to the net worth chart, so it adds no height; on a narrow
-                 column the code-behind puts it under it. -->
-            <Grid x:Name="ChartAndForecast" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
-              <!-- The chart, with its table behind a button. -->
-              <Border x:Name="ChartPanel" Classes="panel" VerticalAlignment="Top">
-                <StackPanel Spacing="8">
-                  <TextBlock Classes="title" Text="{Binding Texts.NetWorthPerMonth}" AutomationProperties.HeadingLevel="2" />
-                  <local:NetWorthChart Points="{Binding Series}"
-                                       MinHeight="220"
-                                       AutomationProperties.Name="{Binding Texts.NetWorthPerMonth}" />
-                  <Button Content="{Binding TableButtonText}"
-                          Click="ToggleTableClick"
-                          HorizontalAlignment="Left" />
-                  <Border x:Name="MonthTable" IsVisible="{Binding IsTableVisible}">
-                    <StackPanel>
-                      <Border Classes="row">
-                        <Grid ColumnDefinitions="2*,*" ColumnSpacing="12">
-                          <TextBlock Classes="cell head" Text="{Binding Texts.Month}" />
-                          <TextBlock Grid.Column="1" Classes="cell head" Text="{Binding Texts.Balance}" HorizontalAlignment="Right" />
-                        </Grid>
-                      </Border>
-                      <ItemsControl ItemsSource="{Binding Months}" AutomationProperties.Name="{Binding Texts.NetWorthPerMonth}">
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate x:DataType="local:MonthRow">
-                            <Border Classes="row">
-                              <Grid ColumnDefinitions="2*,*" ColumnSpacing="12">
-                                <TextBlock Classes="cell" Text="{Binding Month}" />
-                                <TextBlock Grid.Column="1" Classes="cell" Text="{Binding Amount}" HorizontalAlignment="Right" />
-                              </Grid>
-                            </Border>
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
-                    </StackPanel>
-                  </Border>
-                </StackPanel>
-              </Border>
-
-              <!-- The expected balance until the next salary, or why there is none. -->
-              <Border x:Name="ForecastBox"
-                      Classes="panel"
-                      Grid.Column="1"
-                      Width="360"
-                      Margin="12,0,0,0"
-                      VerticalAlignment="Top"
-                      IsVisible="{Binding HasPayments}">
-                <StackPanel Spacing="8">
-                  <TextBlock Classes="title" Text="{Binding Texts.UntilNextSalary}" AutomationProperties.HeadingLevel="2" />
-                  <local:ForecastChart Days="{Binding Forecast.Days}"
-                                       Height="110"
-                                       IsVisible="{Binding HasForecast}"
-                                       AutomationProperties.Name="{Binding Texts.UntilNextSalary}" />
-                  <TextBlock Classes="muted" Text="{Binding Forecast.Text}" />
-                  <Button Content="{Binding ForecastTableButtonText}"
-                          Click="ToggleForecastTableClick"
-                          IsVisible="{Binding HasForecast}"
-                          HorizontalAlignment="Left" />
-                  <StackPanel x:Name="ForecastTable" IsVisible="{Binding IsForecastTableVisible}">
-                    <Border Classes="row">
-                      <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                        <TextBlock Classes="cell head" Text="{Binding Texts.Date}" />
-                        <TextBlock Grid.Column="1" Classes="cell head" Text="{Binding Texts.Balance}" HorizontalAlignment="Right" />
-                      </Grid>
-                    </Border>
-                    <ItemsControl ItemsSource="{Binding Forecast.Rows}" AutomationProperties.Name="{Binding Texts.UntilNextSalary}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="local:ForecastRow">
-                          <Border Classes="row">
-                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                              <TextBlock Classes="cell" Text="{Binding Date}" />
-                              <TextBlock Grid.Column="1" Classes="cell" Text="{Binding Balance}" HorizontalAlignment="Right" />
-                            </Grid>
-                          </Border>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </StackPanel>
-                </StackPanel>
-              </Border>
-            </Grid>
-
-            <!-- What to look at sits next to income against spending, so it adds no height; on a
-                 narrow column the code-behind puts it under it. -->
-            <Grid x:Name="FlowsAndNotices" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
-              <!-- Income against spending over the last twelve full months, with its table. -->
-              <Border x:Name="FlowsPanel" Classes="panel" IsVisible="{Binding HasPayments}">
-                <StackPanel Spacing="8">
-                  <TextBlock Classes="title" Text="{Binding Texts.IncomeAgainstSpending}" AutomationProperties.HeadingLevel="2" />
-                  <!-- The outline is income, the filled bar spending, as the chart draws them. -->
-                  <StackPanel Orientation="Horizontal" Spacing="16">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                      <Border Width="12" Height="12" BorderBrush="{StaticResource Good}" BorderThickness="2" VerticalAlignment="Center" />
-                      <TextBlock Text="{Binding Texts.CategoryIncome}" />
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                      <Border Width="12" Height="12" Background="{StaticResource Accent}" VerticalAlignment="Center" />
-                      <TextBlock Text="{Binding Texts.Spending}" />
-                    </StackPanel>
-                  </StackPanel>
-                  <local:MonthBarsChart Bars="{Binding FlowBars}"
-                                        MinHeight="200"
-                                        AutomationProperties.Name="{Binding Texts.IncomeAgainstSpending}" />
-                  <Button Content="{Binding FlowTableButtonText}"
-                          Click="ToggleFlowTableClick"
-                          HorizontalAlignment="Left" />
-                  <StackPanel x:Name="FlowTable" IsVisible="{Binding IsFlowTableVisible}">
-                    <Border Classes="row">
-                      <Grid ColumnDefinitions="2*,*,*" ColumnSpacing="12">
-                        <TextBlock Classes="cell head" Text="{Binding Texts.Month}" />
-                        <TextBlock Grid.Column="1" Classes="cell head" Text="{Binding Texts.CategoryIncome}" HorizontalAlignment="Right" />
-                        <TextBlock Grid.Column="2" Classes="cell head" Text="{Binding Texts.Spending}" HorizontalAlignment="Right" />
-                      </Grid>
-                    </Border>
-                    <ItemsControl ItemsSource="{Binding FlowRows}" AutomationProperties.Name="{Binding Texts.IncomeAgainstSpending}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="local:FlowMonthRow">
-                          <Border Classes="row">
-                            <Grid ColumnDefinitions="2*,*,*" ColumnSpacing="12">
-                              <TextBlock Classes="cell" Text="{Binding Month}" />
-                              <TextBlock Grid.Column="1" Classes="cell" Text="{Binding Income}" HorizontalAlignment="Right" />
-                              <TextBlock Grid.Column="2" Classes="cell" Text="{Binding Spending}" HorizontalAlignment="Right" />
-                            </Grid>
-                          </Border>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </StackPanel>
-                </StackPanel>
-              </Border>
-
-              <!-- Waiting payments, price rises and categories far above usual; not there when there are none. -->
-              <Border x:Name="NoticesPanel"
-                      Classes="panel"
-                      Grid.Column="1"
-                      Width="300"
-                      Margin="12,0,0,0"
-                      IsVisible="{Binding HasNotices}">
-                <StackPanel Spacing="8">
-                  <TextBlock Classes="title" Text="{Binding Texts.ToLookAt}" AutomationProperties.HeadingLevel="2" />
-                  <ItemsControl ItemsSource="{Binding Notices}" AutomationProperties.Name="{Binding Texts.ToLookAt}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="local:NoticeRow">
-                        <StackPanel Margin="0,0,0,6">
-                          <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                          <TextBlock Classes="muted" Text="{Binding Detail}" />
-                        </StackPanel>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                  <TextBlock Classes="muted"
-                             Text="{Binding MoreNoticesText}"
-                             IsVisible="{Binding HasMoreNotices}" />
-                </StackPanel>
-              </Border>
-            </Grid>
-          </StackPanel>
-
-          <StackPanel x:Name="ListsColumn" Grid.Column="1" Spacing="12">
-            <!-- The accounts with their balances. On a narrow window the code-behind stacks this
-                 column under the charts. -->
-            <Border x:Name="AccountsPanel" Classes="panel">
-              <StackPanel Spacing="8">
-                <TextBlock Classes="title" Text="{Binding Texts.Accounts}" AutomationProperties.HeadingLevel="2" />
-                <StackPanel Grid.IsSharedSizeScope="True">
+        <!-- Three charts in a row; on a narrow window the code-behind stacks them. -->
+        <Grid x:Name="ChartsRow" ColumnDefinitions="2*,*,*" RowDefinitions="Auto" ColumnSpacing="12" RowSpacing="12">
+          <!-- The net worth chart, with its table behind a button. -->
+          <Border x:Name="ChartPanel" Classes="panel" Grid.Column="0" VerticalAlignment="Top">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="title" Text="{Binding Texts.NetWorthPerMonth}" AutomationProperties.HeadingLevel="2" />
+              <local:NetWorthChart Bands="{Binding Bands}"
+                                   MinHeight="220"
+                                   AutomationProperties.Name="{Binding Texts.NetWorthPerMonth}" />
+              <Button Content="{Binding TableButtonText}"
+                      Click="ToggleTableClick"
+                      HorizontalAlignment="Left" />
+              <Border x:Name="MonthTable" IsVisible="{Binding IsTableVisible}">
+                <StackPanel>
                   <Border Classes="row">
-                    <Grid ColumnSpacing="12">
-                      <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="4*" />
-                        <ColumnDefinition Width="2*" />
-                        <ColumnDefinition Width="Auto" SharedSizeGroup="DataUpTo" />
-                        <ColumnDefinition Width="Auto" SharedSizeGroup="Balance" />
-                      </Grid.ColumnDefinitions>
-                      <TextBlock Classes="cell head" Text="{Binding Texts.Account}" />
-                      <TextBlock Grid.Column="1" Classes="cell head" Text="{Binding Texts.Of}" />
-                      <TextBlock Grid.Column="2" Classes="cell head" Text="{Binding Texts.DataUpTo}" />
-                      <TextBlock Grid.Column="3" Classes="cell head" Text="{Binding Texts.Balance}" HorizontalAlignment="Right" />
+                    <Grid ColumnDefinitions="2*,*" ColumnSpacing="12">
+                      <TextBlock Classes="cell head" Text="{Binding Texts.Month}" />
+                      <TextBlock Grid.Column="1" Classes="cell head" Text="{Binding Texts.Balance}" HorizontalAlignment="Right" />
                     </Grid>
                   </Border>
-                  <ItemsControl ItemsSource="{Binding Accounts}" AutomationProperties.Name="{Binding Texts.Accounts}">
+                  <ItemsControl ItemsSource="{Binding Months}" AutomationProperties.Name="{Binding Texts.NetWorthPerMonth}">
                     <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="local:OverviewAccountRow">
+                      <DataTemplate x:DataType="local:MonthRow">
                         <Border Classes="row">
-                          <Grid ColumnSpacing="12">
-                            <Grid.ColumnDefinitions>
-                              <ColumnDefinition Width="4*" />
-                              <ColumnDefinition Width="2*" />
-                              <ColumnDefinition Width="Auto" SharedSizeGroup="DataUpTo" />
-                              <ColumnDefinition Width="Auto" SharedSizeGroup="Balance" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Classes="cell" Text="{Binding Name}" />
-                            <TextBlock Grid.Column="1" Classes="cell" Text="{Binding OwnerName}" />
-                            <TextBlock Grid.Column="2" Classes="cell" Text="{Binding DataUpTo}" />
-                            <TextBlock Grid.Column="3" Classes="cell" Text="{Binding Balance}" HorizontalAlignment="Right" />
+                          <Grid ColumnDefinitions="2*,*" ColumnSpacing="12">
+                            <TextBlock Classes="cell" Text="{Binding Month}" />
+                            <TextBlock Grid.Column="1" Classes="cell" Text="{Binding Amount}" HorizontalAlignment="Right" />
                           </Grid>
                         </Border>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
                 </StackPanel>
-              </StackPanel>
-            </Border>
+              </Border>
+            </StackPanel>
+          </Border>
 
-            <!-- The spending of the last full month per category. -->
-            <Border x:Name="SpendingPanel" Classes="panel" IsVisible="{Binding HasPayments}">
-              <StackPanel Spacing="8">
-                <TextBlock Classes="title" Text="{Binding SpendingTitle}" AutomationProperties.HeadingLevel="2" />
-                <TextBlock Classes="muted"
-                           Text="{Binding DataUpToNote}"
-                           IsVisible="{Binding HasDataUpToNote}" />
-                <TextBlock Classes="muted"
-                           Text="{Binding BalancesOnlyNote}"
-                           IsVisible="{Binding HasBalancesOnlyNote}" />
-                <TextBlock Classes="muted"
-                           Text="{Binding Texts.NoSpending}"
-                           IsVisible="{Binding HasNoSpending}" />
-                <StackPanel Grid.IsSharedSizeScope="True">
-                  <Border Classes="row">
-                    <TextBlock Classes="cell head" Text="{Binding Texts.CategoryBarHeader}" TextWrapping="Wrap" />
-                  </Border>
-                  <ItemsControl ItemsSource="{Binding SpendingRows}" AutomationProperties.Name="{Binding SpendingTitle}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="local:CategorySpendingRow">
-                        <local:CategorySpendingRowView />
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
+          <!-- Income against spending over the last twelve full months, with its table. -->
+          <Border x:Name="FlowsPanel" Classes="panel" Grid.Column="1" VerticalAlignment="Top" IsVisible="{Binding HasPayments}">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="title" Text="{Binding Texts.IncomeAgainstSpending}" AutomationProperties.HeadingLevel="2" />
+              <!-- The outline is income, the filled bar spending, as the chart draws them. -->
+              <StackPanel Orientation="Horizontal" Spacing="16">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <Border Width="12" Height="12" BorderBrush="{StaticResource Good}" BorderThickness="2" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding Texts.CategoryIncome}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <Border Width="12" Height="12" Background="{StaticResource Accent}" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding Texts.Spending}" />
                 </StackPanel>
               </StackPanel>
-            </Border>
-          </StackPanel>
+              <local:MonthBarsChart Bars="{Binding FlowBars}"
+                                    MinHeight="200"
+                                    AutomationProperties.Name="{Binding Texts.IncomeAgainstSpending}" />
+              <Button Content="{Binding FlowTableButtonText}"
+                      Click="ToggleFlowTableClick"
+                      HorizontalAlignment="Left" />
+              <StackPanel x:Name="FlowTable" IsVisible="{Binding IsFlowTableVisible}">
+                <Border Classes="row">
+                  <Grid ColumnDefinitions="2*,*,*" ColumnSpacing="12">
+                    <TextBlock Classes="cell head" Text="{Binding Texts.Month}" />
+                    <TextBlock Grid.Column="1" Classes="cell head" Text="{Binding Texts.CategoryIncome}" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="2" Classes="cell head" Text="{Binding Texts.Spending}" HorizontalAlignment="Right" />
+                  </Grid>
+                </Border>
+                <ItemsControl ItemsSource="{Binding FlowRows}" AutomationProperties.Name="{Binding Texts.IncomeAgainstSpending}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="local:FlowMonthRow">
+                      <Border Classes="row">
+                        <Grid ColumnDefinitions="2*,*,*" ColumnSpacing="12">
+                          <TextBlock Classes="cell" Text="{Binding Month}" />
+                          <TextBlock Grid.Column="1" Classes="cell" Text="{Binding Income}" HorizontalAlignment="Right" />
+                          <TextBlock Grid.Column="2" Classes="cell" Text="{Binding Spending}" HorizontalAlignment="Right" />
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <!-- The expected balance until the next salary, or why there is none. -->
+          <Border x:Name="ForecastBox"
+                  Classes="panel"
+                  Grid.Column="2"
+                  VerticalAlignment="Top"
+                  IsVisible="{Binding HasPayments}">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="title" Text="{Binding Texts.UntilNextSalary}" AutomationProperties.HeadingLevel="2" />
+              <local:ForecastChart Days="{Binding Forecast.Days}"
+                                   Height="110"
+                                   IsVisible="{Binding HasForecast}"
+                                   AutomationProperties.Name="{Binding Texts.UntilNextSalary}" />
+              <TextBlock Classes="muted" Text="{Binding Forecast.Text}" />
+              <Button Content="{Binding ForecastTableButtonText}"
+                      Click="ToggleForecastTableClick"
+                      IsVisible="{Binding HasForecast}"
+                      HorizontalAlignment="Left" />
+              <StackPanel x:Name="ForecastTable" IsVisible="{Binding IsForecastTableVisible}">
+                <Border Classes="row">
+                  <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                    <TextBlock Classes="cell head" Text="{Binding Texts.Date}" />
+                    <TextBlock Grid.Column="1" Classes="cell head" Text="{Binding Texts.Balance}" HorizontalAlignment="Right" />
+                  </Grid>
+                </Border>
+                <ItemsControl ItemsSource="{Binding Forecast.Rows}" AutomationProperties.Name="{Binding Texts.UntilNextSalary}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="local:ForecastRow">
+                      <Border Classes="row">
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                          <TextBlock Classes="cell" Text="{Binding Date}" />
+                          <TextBlock Grid.Column="1" Classes="cell" Text="{Binding Balance}" HorizontalAlignment="Right" />
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </Grid>
+
+        <!-- Three lists under the charts; on a narrow window the code-behind stacks them. -->
+        <Grid x:Name="ListsRow" ColumnDefinitions="*,*,*" RowDefinitions="Auto" ColumnSpacing="12" RowSpacing="12">
+          <!-- The accounts with their balances. A date more than 14 days behind the newest is amber. -->
+          <Border x:Name="AccountsPanel" Classes="panel" Grid.Column="0" VerticalAlignment="Top">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="title" Text="{Binding Texts.Accounts}" AutomationProperties.HeadingLevel="2" />
+              <StackPanel Grid.IsSharedSizeScope="True">
+                <Border Classes="row">
+                  <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="OverviewOwner" />
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="DataUpTo" />
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="Balance" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Classes="cell head" Text="{Binding Texts.Account}" />
+                    <TextBlock Grid.Column="1" Classes="cell head" Text="{Binding Texts.Of}" />
+                    <TextBlock Grid.Column="2" Classes="cell head" Text="{Binding Texts.DataUpTo}" />
+                    <TextBlock Grid.Column="3" Classes="cell head" Text="{Binding Texts.Balance}" HorizontalAlignment="Right" />
+                  </Grid>
+                </Border>
+                <ItemsControl ItemsSource="{Binding Accounts}" AutomationProperties.Name="{Binding Texts.Accounts}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="local:OverviewAccountRow">
+                      <Border Classes="row">
+                        <Grid ColumnSpacing="12">
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="OverviewOwner" />
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="DataUpTo" />
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="Balance" />
+                          </Grid.ColumnDefinitions>
+                          <TextBlock Classes="cell" Text="{Binding Name}" />
+                          <TextBlock Grid.Column="1" Classes="cell" Text="{Binding OwnerName}" />
+                          <TextBlock Grid.Column="2" Classes="cell" Classes.warn="{Binding IsBehind}" Text="{Binding DataUpTo}" />
+                          <TextBlock Grid.Column="3" Classes="cell" Text="{Binding Balance}" HorizontalAlignment="Right" />
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <!-- The spending of the last full month per category. -->
+          <Border x:Name="SpendingPanel" Classes="panel" Grid.Column="1" VerticalAlignment="Top" IsVisible="{Binding HasPayments}">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="title" Text="{Binding SpendingTitle}" AutomationProperties.HeadingLevel="2" />
+              <TextBlock Classes="muted"
+                         Text="{Binding DataUpToNote}"
+                         IsVisible="{Binding HasDataUpToNote}" />
+              <TextBlock Classes="muted"
+                         Text="{Binding BalancesOnlyNote}"
+                         IsVisible="{Binding HasBalancesOnlyNote}" />
+              <TextBlock Classes="muted"
+                         Text="{Binding Texts.NoSpending}"
+                         IsVisible="{Binding HasNoSpending}" />
+              <StackPanel Grid.IsSharedSizeScope="True">
+                <Border Classes="row">
+                  <TextBlock Classes="cell head" Text="{Binding Texts.CategoryBarHeader}" TextWrapping="Wrap" />
+                </Border>
+                <ItemsControl ItemsSource="{Binding SpendingRows}" AutomationProperties.Name="{Binding SpendingTitle}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="local:CategorySpendingRow">
+                      <local:CategorySpendingRowView />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <!-- Waiting payments, price rises, categories far above usual and accounts behind. -->
+          <Border x:Name="NoticesPanel"
+                  Classes="panel"
+                  Grid.Column="2"
+                  VerticalAlignment="Top"
+                  IsVisible="{Binding HasNotices}">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="title" Text="{Binding Texts.ToLookAt}" AutomationProperties.HeadingLevel="2" />
+              <ItemsControl ItemsSource="{Binding Notices}" AutomationProperties.Name="{Binding Texts.ToLookAt}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="local:NoticeRow">
+                    <StackPanel Margin="0,0,0,6">
+                      <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                      <TextBlock Classes="muted" Text="{Binding Detail}" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Classes="muted"
+                         Text="{Binding MoreNoticesText}"
+                         IsVisible="{Binding HasMoreNotices}" />
+            </StackPanel>
+          </Border>
         </Grid>
       </StackPanel>
     </ScrollViewer>

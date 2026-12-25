@@ -209,8 +209,14 @@
       <Setter Property="CornerRadius" Value="0" />
     </Style>
 
-    <!-- The count in the menu, and the why of a row that is only a suggestion. -->
-    <Style Selector="TextBlock.count, TextBlock.suggestion">
+    <!-- The why of a row: grey, unless the row is only a suggestion. This rule stands before the
+         suggestion rule below, so the amber of a suggestion wins over the grey. -->
+    <Style Selector="TextBlock.why">
+      <Setter Property="Foreground" Value="{StaticResource Muted}" />
+    </Style>
+
+    <!-- The count in the menu, the why of a row that is only a suggestion, and a price rise. -->
+    <Style Selector="TextBlock.count, TextBlock.suggestion, TextBlock.rise">
       <Setter Property="Background" Value="{StaticResource WarnSoft}" />
       <Setter Property="Foreground" Value="{StaticResource Warn}" />
       <Setter Property="Padding" Value="6,1" />
