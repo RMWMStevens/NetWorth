@@ -170,7 +170,7 @@ public sealed class SharedAccountViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Refresh_SaysWhatMakesTheNumbersIncomplete()
+    public void Refresh_WithIncompleteData_SaysWhatIsMissing()
     {
         var joint = Session.AddAccount(3, AccountOwner.Both);
         Session.AddAccount(4, AccountOwner.Both, AccountLevel.BalancesOnly);
@@ -205,7 +205,7 @@ public sealed class SharedAccountViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Refresh_LeavesOutAJointAccountInAnotherCurrency()
+    public void Refresh_WithAJointAccountInAnotherCurrency_LeavesItOut()
     {
         var dollars = new Account { Iban = FakeData.Account(5), Currency = "USD", Owner = AccountOwner.Both, Level = AccountLevel.Everything };
         Session.AddAccount(dollars);
@@ -217,7 +217,7 @@ public sealed class SharedAccountViewModelTests : IDisposable
 
     // The typed list can hold an IBAN whose file was imported later; the account then says whose it is.
     [Fact]
-    public void Refresh_TakesTheOwnerOfAnImportedAccountOverTheTypedList()
+    public void Refresh_WhenAnImportedAccountIsAlsoOnTheTypedList_TakesTheAccountsOwner()
     {
         var joint = Session.AddAccount(3, AccountOwner.Both);
         var partner = Session.AddAccount(2, AccountOwner.Partner);
