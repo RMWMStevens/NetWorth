@@ -208,7 +208,8 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         {
             try
             {
-                var tradeRepublic = Accounts.FirstOrDefault(preview => preview.TradeRepublicPath == path);
+                // A file can hold a known account and a new one: the choice is of the new one.
+                var tradeRepublic = Accounts.FirstOrDefault(preview => preview.TradeRepublicPath == path && preview.IsNew);
                 reports.Add(_importer.ImportFile(session, path, choices, tradeRepublic is null ? null : TradeRepublicChoiceOf(tradeRepublic)));
             }
             catch (Exception error)
@@ -268,7 +269,8 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         }
     }
 
-    private static NewAccountChoice ChoiceOf(AccountPreview preview) => new(preview.Owner, preview.Level);
+    // Only for a new account, which has an owner once Import runs.
+    private static NewAccountChoice ChoiceOf(AccountPreview preview) => new(preview.Owner!.Value, preview.Level);
 
     // Files without shared rows go to one account per owner, so its level is the one its first file
     // asked. That file may fail, and then a later one makes the account.
@@ -280,7 +282,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         var asked = new HashSet<AccountOwner>();
         foreach (var preview in Accounts.Where(preview => preview.IsNew && preview.TradeRepublicPath is not null))
         {
-            preview.LevelAskedAbove = preview.OwnerChosen && !asked.Add(preview.Owner);
+            preview.LevelAskedAbove = preview.Owner is { } owner && !asked.Add(owner);
         }
     }
 
@@ -347,11 +349,21 @@ public sealed class ImportViewModel : INotifyPropertyChanged
             }
 
             _linked.Add(group);
-            var proven = group.Select(member => member.Proof).FirstOrDefault(proof => proof?.Owner is not null);
+            // A proof by IBAN goes before one by name, whichever file holds it. A member without a
+            // proof for that owner takes it over, so it shows the reason.
+            var proven = group.Select(member => member.Proof)
+                .Where(proof => proof?.Owner is not null)
+                .OrderBy(proof => proof!.Iban is null)
+                .FirstOrDefault();
             if (proven?.Owner is { } owner)
             {
                 foreach (var member in group)
                 {
+                    if (member.Proof?.Owner != owner)
+                    {
+                        member.Proof = proven;
+                    }
+
                     member.ChooseOwner(owner);
                 }
             }
@@ -378,7 +390,6 @@ public sealed class ImportViewModel : INotifyPropertyChanged
             IsNew = !held,
             TradeRepublicPath = path,
             OwnersWithAccount = owners.ToHashSet(),
-            HeldByAccount = held,
         };
         if (!held)
         {
@@ -431,24 +442,26 @@ public sealed class ImportViewModel : INotifyPropertyChanged
             return;
         }
 
-        if (preview.TradeRepublicPath is not null && preview.OwnerChosen && !preview.HeldByAccount
-            && preview.OwnersWithAccount.Contains(preview.Owner))
+        var tradeRepublic = preview.TradeRepublicPath is not null;
+        if (tradeRepublic && preview.Owner is { } chosen && preview.OwnersWithAccount.Contains(chosen))
         {
-            preview.Note = string.Format(Texts.OwnerAddedToAccount, preview.Owner.NameIn(Texts));
+            preview.Note = string.Format(Texts.OwnerAddedToAccount, chosen.NameIn(Texts));
             return;
         }
 
+        // The names of a Trade Republic file come from its transfers, those of a Rabobank account
+        // from payments to its IBAN.
         var proof = preview.Proof;
         preview.Note = proof is null
             ? null
             : proof.Owner is { } proven
-                ? preview.OwnerChosen && preview.Owner == proven
+                ? preview.Owner == proven
                     ? proof.Iban is not null
                         ? string.Format(Texts.OwnerProvenByIban, proof.Iban, proven.NameIn(Texts))
-                        : string.Format(Texts.OwnerProvenByName, proof.Name, proven.NameIn(Texts))
+                        : string.Format(tradeRepublic ? Texts.OwnerProvenByName : Texts.OwnerProvenByPayments, proof.Name, proven.NameIn(Texts))
                     : null
                 : proof.Name is not null
-                    ? string.Format(Texts.OwnerUnknownNameFound, proof.Name)
+                    ? string.Format(tradeRepublic ? Texts.OwnerUnknownNameFound : Texts.OwnerUnknownPaymentsName, proof.Name)
                     : null;
     }
 

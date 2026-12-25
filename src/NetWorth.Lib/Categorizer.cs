@@ -46,35 +46,10 @@ public static class Categorizer
         return new Categorization(null, null);
     }
 
-    // Within one kind a rule with a payee name wins over one learned without a name, which wins
-    // over a rule from before the payee name existed; within a pass the insertion order decides,
-    // as before. Name and keyword rules keep a null payee name, so for them this is one pass.
-    private static IEnumerable<CategoryRule> InMatchOrder(IReadOnlyList<CategoryRule> rules, RuleKind kind)
-    {
-        foreach (var rule in rules)
-        {
-            if (rule.Kind == kind && rule.PayeeName is { Length: > 0 })
-            {
-                yield return rule;
-            }
-        }
-
-        foreach (var rule in rules)
-        {
-            if (rule.Kind == kind && rule.PayeeName is { Length: 0 })
-            {
-                yield return rule;
-            }
-        }
-
-        foreach (var rule in rules)
-        {
-            if (rule.Kind == kind && rule.PayeeName is null)
-            {
-                yield return rule;
-            }
-        }
-    }
+    // Within one kind a rule that holds a payee name, also an empty one, wins over a rule without
+    // one; then the insertion order decides.
+    private static IEnumerable<CategoryRule> InMatchOrder(IReadOnlyList<CategoryRule> rules, RuleKind kind) =>
+        rules.Where(rule => rule.Kind == kind).OrderBy(rule => rule.PayeeName is null);
 
     // A processor payment never matches an IBAN or creditor ID rule: one processor IBAN serves many
     // shops and one creditor ID collects for all of them, so such a rule would catch every shop.
@@ -84,20 +59,18 @@ public static class Categorizer
             && RuleKey.IsSame(kind, rule.Key, fields.CreditorId) && PayeeMatches(rule.PayeeName, fields.CounterpartyName),
         RuleKind.Iban => !processor && fields.CounterpartyIban is not null
             && RuleKey.IsSame(kind, rule.Key, fields.CounterpartyIban) && PayeeMatches(rule.PayeeName, fields.CounterpartyName),
+        // A name key can be the whole payee name or the shop part of "{shop} via {service}".
         RuleKind.Name => fields.CounterpartyName is not null
-            && RuleKey.IsSame(kind, rule.Key, RuleKey.NameToMatch(fields.CounterpartyName)),
-        RuleKind.Keyword => fields.Description is not null && fields.Description.Contains(rule.Key, StringComparison.OrdinalIgnoreCase),
+            && (RuleKey.IsSame(kind, rule.Key, fields.CounterpartyName)
+                || RuleKey.IsSame(kind, rule.Key, RuleKey.NameToMatch(fields.CounterpartyName))),
+        RuleKind.Keyword => fields.Description is not null && RuleKey.KeywordMatches(rule.Key, fields.Description),
         _ => false,
     };
 
-    // A rule from before the payee name existed matches as before; one learned without a name
-    // matches only payments without one; a named rule matches only payments with that name.
+    // A rule without a payee name matches any payee; one with an empty name only payments without
+    // one; else only payments with that name.
     private static bool PayeeMatches(string? payeeName, string? counterpartyName) =>
-        payeeName is null
-            ? true
-            : payeeName.Length == 0
-                ? string.IsNullOrEmpty(counterpartyName)
-                : string.Equals(payeeName, counterpartyName, StringComparison.OrdinalIgnoreCase);
+        payeeName is null || string.Equals(payeeName, counterpartyName ?? "", StringComparison.OrdinalIgnoreCase);
 
     private static CategoryWhy WhyOf(RuleKind kind) => kind switch
     {

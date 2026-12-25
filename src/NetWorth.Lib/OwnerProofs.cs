@@ -44,32 +44,29 @@ public static class OwnerProofs
     }
 
     /// <summary>
-    /// The proof from the rows of one Trade Republic file. <paramref name="ownerByIbanKey"/> holds
-    /// the household IBANs without the joint ones; <paramref name="ownersByNameKey"/> the names known
-    /// for a person, by <see cref="NameKey"/>.
+    /// The proof from the transfers of one Trade Republic file. <paramref name="ownerByIbanKey"/>
+    /// holds the household IBANs without the joint ones; <paramref name="ownersByNameKey"/> the names
+    /// known for a person, by <see cref="NameKey"/>.
     /// </summary>
     public static OwnerProof OfRows(
         IReadOnlyList<ImportRow> rows,
         IReadOnlyDictionary<string, AccountOwner> ownerByIbanKey,
         IReadOnlyDictionary<string, HashSet<AccountOwner>> ownersByNameKey)
     {
-        var ibanKeys = rows
-            .SelectMany(row => IbanKeysIn(row.CounterpartyIban).Concat(IbanKeysIn(row.Description)))
+        var transfers = rows.Where(row => TradeRepublicCsvReader.IsTransfer(row.Description)).ToList();
+        var ibanKeys = transfers
+            .SelectMany(row => IbanKeysIn(row.Description)
+                .Concat(row.CounterpartyIban is { } iban ? [Ibans.KeyOf(iban)] : []))
             .ToHashSet();
         var owners = ibanKeys.Where(ownerByIbanKey.ContainsKey).Select(key => ownerByIbanKey[key]).Distinct().ToList();
-        AccountOwner? owner = owners.Count == 1 ? owners[0] : null;
-        var provingIban = owner is null
-            ? null
-            : ibanKeys.First(key => ownerByIbanKey.TryGetValue(key, out var found) && found == owner);
-
-        var mostUsed = MostUsedName(rows.Select(row => row.CounterpartyName));
-        if (owner is null && mostUsed is not null
-            && ownersByNameKey.TryGetValue(NameKey(mostUsed), out var known) && known.Count == 1)
+        var byName = OfPaymentsTo(transfers.Select(row => row.CounterpartyName), ownersByNameKey);
+        if (owners.Count != 1)
         {
-            owner = known.First();
+            return byName;
         }
 
-        return new OwnerProof(owner, provingIban, mostUsed);
+        var provingIban = ibanKeys.First(key => ownerByIbanKey.TryGetValue(key, out var found) && found == owners[0]);
+        return byName with { Owner = owners[0], Iban = provingIban };
     }
 
     /// <summary>

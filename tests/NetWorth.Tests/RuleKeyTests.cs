@@ -119,6 +119,9 @@ public sealed class RuleKeyTests
     {
         Assert.Equal("Cryptobeurs Voorbeeld storting", RuleKey.KeywordDefault("84120077 Cryptobeurs Voorbeeld storting 9F2C"));
         Assert.Equal("iDEAL via", RuleKey.KeywordDefault("iDEAL via Mollie, order 123"));
+        // A service's name of several words is left out too.
+        Assert.Equal("Winkel Voorbeeld", RuleKey.KeywordDefault("Online  Payment Platform 8412 Winkel Voorbeeld"));
+        Assert.Equal("Winkel Voorbeeld", RuleKey.KeywordDefault("Online Payment Platform Winkel Voorbeeld"));
         Assert.Equal("", RuleKey.KeywordDefault("123 456"));
         Assert.Equal("", RuleKey.KeywordDefault(null));
     }

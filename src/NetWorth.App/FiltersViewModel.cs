@@ -112,7 +112,7 @@ public sealed class FiltersViewModel : INotifyPropertyChanged
 
     public int PeriodMonths => Periods[_periodIndex];
 
-    /// <summary>The category filter lines: the groups with their categories, then income and own transfer.</summary>
+    /// <summary>The category filter lines: the groups with their categories, then income, own transfer and Moved.</summary>
     public IReadOnlyList<CategoryFilterItem> CategoryItems { get; private set; }
 
     public int CategoryIndex

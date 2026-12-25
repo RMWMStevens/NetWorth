@@ -27,6 +27,19 @@ public sealed class FixedCostsTests
         FixedCosts.Find(_payments, new Dictionary<long, DateOnly> { [Account] = upTo ?? UpTo });
 
     [Fact]
+    public void Find_AServiceWithAnotherNumberEachTime_GroupsByItsIban()
+    {
+        // The payee is only the service, so a rule keys on the description with its own number.
+        for (var month = 6; month <= 11; month++)
+        {
+            var fields = new PaymentFields("NL00TEST0000000009", "PayPal Europe", null, $"{month}4711 Abonnement");
+            _payments.Add(new CostPayment(month, Account, fields, new DateOnly(2026, month, 2), 999));
+        }
+
+        Assert.Equal(999, Assert.Single(Find()).AmountCents);
+    }
+
+    [Fact]
     public void Find_APriceRise_StaysOneCostWithTheAmountOfAYearAgo()
     {
         for (var back = 13; back >= 2; back--)

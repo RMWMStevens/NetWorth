@@ -388,4 +388,21 @@ public sealed class SpendingViewModelTests : IDisposable
             ["Cryptobeurs Voorbeeld storting", "Indexfonds Voorbeeld", _texts.NoPayeeSaved, _texts.Total],
             model.MovedRows.Select(row => row.Platform).ToList());
     }
+
+    [Fact]
+    public void MovedRows_PutOnePlatformInOneRow_AndShowADashForAMonthNotReached()
+    {
+        var account = Session.AddAccount(1);
+        Session.Pay(account, new DateOnly(2026, 9, 5), -30_000, Category.Moved, "Beurs Voorbeeld via Mollie");
+        Session.Pay(account, new DateOnly(2026, 9, 20), 10_000, Category.Moved, "BEURS VOORBEELD");
+
+        var (model, _) = NewModel();
+
+        var row = model.MovedRows[0];
+        Assert.Equal(2, model.MovedRows.Count);
+        Assert.Equal("Beurs Voorbeeld", row.Platform, ignoreCase: true);
+        Assert.Equal("-", row.MonthOut);
+        Assert.Equal(AmountText.Euros(30_000), row.YearOut);
+        Assert.Equal(AmountText.Euros(10_000), row.YearBack);
+    }
 }

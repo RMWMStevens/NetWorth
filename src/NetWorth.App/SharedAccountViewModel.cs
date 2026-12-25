@@ -178,7 +178,7 @@ public sealed class SharedAccountViewModel : INotifyPropertyChanged
             return;
         }
 
-        var owners = OwnersByIban(session);
+        var owners = CategorizationInputs.OwnersByIban(session);
         var unsaid = new HashSet<string>(StringComparer.Ordinal);
         var split = new SharedSplit(onJoint.Select(payment =>
         {
@@ -221,22 +221,6 @@ public sealed class SharedAccountViewModel : INotifyPropertyChanged
         }
 
         Rows = RowsOf(split, paid, months, mine, partner, notes);
-    }
-
-    // Whose each of the household's IBANs is. An account with a bank file says so itself and comes
-    // after the typed list, so it wins.
-    private static Dictionary<string, AccountOwner?> OwnersByIban(VaultSession session)
-    {
-        var owners = session.ListOwnIbans().ToDictionary(own => own.Iban, own => own.Owner, StringComparer.Ordinal);
-        foreach (var account in session.ListAccounts())
-        {
-            foreach (var key in CategorizationInputs.IbanKeysOf(account))
-            {
-                owners[key] = account.Owner;
-            }
-        }
-
-        return owners;
     }
 
     // Money that went back to a person can make their part negative; the bar then gives them none.

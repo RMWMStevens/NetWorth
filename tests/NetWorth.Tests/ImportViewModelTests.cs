@@ -212,7 +212,7 @@ public sealed class ImportViewModelTests : IDisposable
         Assert.True(preview.OwnerChosen);
         Assert.Equal(AccountOwner.Partner, preview.Owner);
         Assert.Equal(
-            string.Format(model.Texts.OwnerProvenByName, "Partner Voorbeeld", model.Texts.OwnerPartner),
+            string.Format(model.Texts.OwnerProvenByPayments, "Partner Voorbeeld", model.Texts.OwnerPartner),
             preview.Note);
         Assert.True(model.CanImport);
     }

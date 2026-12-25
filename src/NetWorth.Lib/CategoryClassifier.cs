@@ -116,7 +116,7 @@ public sealed class CategoryClassifier
             AddWords(words, payee);
         }
 
-        AddWords(words, fields.Description);
+        AddWords(words, fields.Description is { } description ? RuleKey.MaskProcessors(description) : null);
         return words;
     }
 
@@ -137,11 +137,7 @@ public sealed class CategoryClassifier
 
             if (index - start >= MinWordLength)
             {
-                var word = text[start..index];
-                if (!RuleKey.ContainsProcessor(word))
-                {
-                    words.Add(word);
-                }
+                words.Add(text[start..index]);
             }
 
             start = index + 1;

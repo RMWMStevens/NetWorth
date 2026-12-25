@@ -39,9 +39,6 @@ public sealed class AccountPreview : INotifyPropertyChanged
     /// <summary>Who has a Trade Republic account already; its level is kept.</summary>
     public IReadOnlySet<AccountOwner> OwnersWithAccount { get; init; } = new HashSet<AccountOwner>();
 
-    /// <summary>Whether a stored account already holds a row of this Trade Republic file.</summary>
-    public bool HeldByAccount { get; init; }
-
     /// <summary>What the file proves about its owner, read from its content; null for a Rabobank account that exists already.</summary>
     public OwnerProof? Proof { get; set; }
 
@@ -65,7 +62,7 @@ public sealed class AccountPreview : INotifyPropertyChanged
     /// <summary>The file name or IBAN that names this preview in a text.</summary>
     public string PreviewName => TradeRepublicPath is { } path ? Path.GetFileName(path) : Account.Iban;
 
-    public bool AsksLevel => IsNew && OwnerChosen && !LevelAskedAbove && !OwnersWithAccount.Contains(Owner);
+    public bool AsksLevel => IsNew && Owner is { } owner && !LevelAskedAbove && !OwnersWithAccount.Contains(owner);
 
     /// <summary>Whether an earlier file of the pick asks the level of this owner's new Trade Republic account.</summary>
     public bool LevelAskedAbove
@@ -117,8 +114,8 @@ public sealed class AccountPreview : INotifyPropertyChanged
     /// <summary>Whether an owner is chosen; index 0 is the "choose" line, not an owner.</summary>
     public bool OwnerChosen => _ownerIndex > 0;
 
-    /// <summary>The chosen owner; valid only when <see cref="OwnerChosen"/> is true.</summary>
-    public AccountOwner Owner => (AccountOwner)(_ownerIndex - 1);
+    /// <summary>The chosen owner, or null while none is chosen.</summary>
+    public AccountOwner? Owner => OwnerChosen ? (AccountOwner)(_ownerIndex - 1) : null;
 
     /// <summary>Chooses an owner, the way the combo box does.</summary>
     public void ChooseOwner(AccountOwner owner) => OwnerIndex = (int)owner + 1;
@@ -149,7 +146,6 @@ public sealed class AccountPreview : INotifyPropertyChanged
         Changed(nameof(LevelNames));
         Changed(nameof(OwnerBoxName));
         Changed(nameof(LevelBoxName));
-        Changed(nameof(PreviewName));
         // The new name lists clear the combo boxes; push the kept indices back into them.
         Changed(nameof(OwnerIndex));
         Changed(nameof(LevelIndex));

@@ -17,7 +17,8 @@ internal static class TradeRepublicFile
         string name = "",
         string counterpartyIban = "",
         string counterpartyName = "",
-        string description = "") =>
+        string description = "",
+        string currency = "EUR") =>
         Line(
             $"{date:yyyy-MM-dd}T12:00:00Z",
             $"{date:yyyy-MM-dd}",
@@ -26,7 +27,7 @@ internal static class TradeRepublicFile
             amount,
             "",
             "",
-            "EUR",
+            currency,
             $"made-up-{id}",
             name,
             counterpartyIban,

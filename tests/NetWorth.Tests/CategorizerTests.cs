@@ -77,6 +77,26 @@ public sealed class CategorizerTests
     }
 
     [Fact]
+    public void Of_WithAKeywordRule_IgnoresTheNumberOfSpaces()
+    {
+        var rules = new List<CategoryRule> { new(1, 1, RuleKind.Keyword, "Cryptobeurs Voorbeeld storting", Category.Moved) };
+
+        var result = Categorizer.Of(Fields(description: "Cryptobeurs  Voorbeeld storting"), Household, rules, null, null);
+
+        Assert.Equal(Category.Moved, result.Category);
+    }
+
+    [Fact]
+    public void Of_WithANameRuleThatHoldsTheService_MatchesItsOwnPayee()
+    {
+        var rules = new List<CategoryRule> { new(1, 1, RuleKind.Name, "Winkel Voorbeeld via Klarna", Category.Leisure) };
+
+        var result = Categorizer.Of(Fields(name: "Winkel Voorbeeld via Klarna"), Household, rules, null, null);
+
+        Assert.Equal(Category.Leisure, result.Category);
+    }
+
+    [Fact]
     public void Of_WithAnIbanRule_AProcessorPaymentSkipsIt()
     {
         // The IBAN rule was made from a payment whose texts do not name the processor; it may not

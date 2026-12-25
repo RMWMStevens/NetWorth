@@ -16,24 +16,11 @@ internal static class ImportOwners
     public static Dictionary<string, AccountOwner> OwnerByIbanKey(VaultSession session)
     {
         var map = new Dictionary<string, AccountOwner>();
-        foreach (var account in session.ListAccounts())
+        foreach (var (key, said) in CategorizationInputs.OwnersByIban(session))
         {
-            if (account.Owner == AccountOwner.Both)
+            if (said is { } owner && owner != AccountOwner.Both)
             {
-                continue;
-            }
-
-            foreach (var key in CategorizationInputs.IbanKeysOf(account))
-            {
-                map.TryAdd(key, account.Owner);
-            }
-        }
-
-        foreach (var own in session.ListOwnIbans())
-        {
-            if (own.Owner is { } owner && owner != AccountOwner.Both)
-            {
-                map.TryAdd(Ibans.KeyOf(own.Iban), owner);
+                map.Add(key, owner);
             }
         }
 
@@ -69,7 +56,10 @@ internal static class ImportOwners
         {
             foreach (var transaction in session.ListTransactions(account.Id))
             {
-                Add(transaction.CounterpartyName, account.Owner);
+                if (TradeRepublicCsvReader.IsTransfer(transaction.Description))
+                {
+                    Add(transaction.CounterpartyName, account.Owner);
+                }
             }
         }
 

@@ -350,4 +350,95 @@ public sealed class TradeRepublicImportTests : IDisposable
         var account = Assert.Single(_session.ListAccounts());
         Assert.Equal(2, _session.ListTransactions(account.Id).Count);
     }
+
+    [Fact]
+    public void UseFiles_AFundBoughtInBothFiles_ProvesNothing()
+    {
+        static string Buy(int id) =>
+            TradeRepublicFile.Row(id, January, "BUY", "-50.00", category: "TRADING", name: "Fonds Voorbeeld");
+        Import(File("mine.csv", Buy(1)));
+        var model = new ImportViewModel(() => _session, () => _texts);
+
+        model.UseFiles([File("hers.csv", Buy(2), Buy(3))]);
+
+        var preview = Assert.Single(model.Accounts);
+        Assert.False(preview.OwnerChosen);
+        Assert.False(model.CanImport);
+        Assert.Null(preview.Note);
+    }
+
+    [Fact]
+    public void UseFiles_WithoutProof_ShowsTheNameFoundAndWaitsForAChoice()
+    {
+        var model = new ImportViewModel(() => _session, () => _texts);
+
+        model.UseFiles([File("other.csv",
+            TradeRepublicFile.Row(1, January, "TRANSFER_INBOUND", "50.00", counterpartyName: "Onbekend Voorbeeld"))]);
+
+        var preview = Assert.Single(model.Accounts);
+        Assert.False(preview.OwnerChosen);
+        Assert.False(model.CanImport);
+        Assert.Equal(string.Format(_texts.OwnerUnknownNameFound, "Onbekend Voorbeeld"), preview.Note);
+    }
+
+    [Fact]
+    public void UseFiles_AnAccountNamedInTheSamePick_IsProvenByThePaymentsToIt()
+    {
+        // The name is known for the partner from a payment to their stored account.
+        var mine = _session.AddAccount(1);
+        _session.AddAccount(2, AccountOwner.Partner);
+        _session.Pay(mine, new DateOnly(2026, 1, 5), -1_000, null, "S. Voorbeeld", FakeData.Account(2));
+        var model = new ImportViewModel(() => _session, () => _texts);
+
+        // The fixture's second account is new here, and the first one pays to it in the same pick.
+        var path = _temp.PathTo("new-account.csv");
+        var lines = System.IO.File.ReadAllLines(TestFiles.PathOf("rabobank-two-accounts.csv"));
+        var newIban = FakeData.Account(7);
+        System.IO.File.WriteAllLines(path, lines.Select(line => line
+            .Replace(FakeData.Account(2), newIban, StringComparison.Ordinal)
+            .Replace(FakeData.Account(4), newIban, StringComparison.Ordinal)
+            .Replace("Vriend Voorbeeld", "S. Voorbeeld", StringComparison.Ordinal)));
+        model.UseFiles([path]);
+
+        var preview = model.Accounts.Single(account => account.Account.Iban == newIban);
+        Assert.Equal(AccountOwner.Partner, preview.Owner);
+        Assert.Equal(string.Format(_texts.OwnerProvenByPayments, "S. Voorbeeld", _texts.OwnerPartner), preview.Note);
+    }
+
+    [Fact]
+    public void UseFiles_TwoFilesThatShareAPayment_TheProofWithAnIbanFillsBoth()
+    {
+        _session.AddAccount(1);
+        var model = new ImportViewModel(() => _session, () => _texts);
+
+        model.UseFiles([
+            File("Transaction export.csv", Deposit(1, January)),
+            File("Transaction export(1).csv",
+                Deposit(1, January),
+                TradeRepublicFile.Row(2, February, "TRANSFER_INBOUND", "100.00", counterpartyIban: FakeData.Account(1)))]);
+
+        var reason = string.Format(_texts.OwnerProvenByIban, Ibans.KeyOf(FakeData.Account(1)), _texts.OwnerMe);
+        Assert.All(model.Accounts, preview =>
+        {
+            Assert.Equal(AccountOwner.Me, preview.Owner);
+            Assert.Equal(reason, preview.Note);
+        });
+    }
+
+    [Fact]
+    public void Import_AFileWithAKnownAccountAndANewOne_SavesTheChosenOwnerOfTheNewOne()
+    {
+        Import(File("first.csv", Deposit(1, January)));
+        var model = new ImportViewModel(() => _session, () => _texts);
+        model.UseFiles([File("both.csv",
+            Deposit(1, January),
+            TradeRepublicFile.Row(2, February, "TRANSFER_INBOUND", "10.00", currency: "USD"))]);
+
+        model.Accounts.Single(preview => preview.IsNew).ChooseOwner(AccountOwner.Partner);
+        model.Import();
+
+        Assert.Equal(
+            [("EUR", AccountOwner.Me), ("USD", AccountOwner.Partner)],
+            _session.ListAccounts().Select(account => (account.Currency, account.Owner)).Order().ToList());
+    }
 }

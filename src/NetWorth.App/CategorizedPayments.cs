@@ -41,7 +41,7 @@ internal static class CategorizedPayments
             }
 
             // Only money going out gets a guess, and only of a spending category, so a guess never
-            // moves money between income, spending and own transfers. Only euro accounts count on
+            // moves money between income, spending, own transfers and Moved. Only euro accounts count on
             // the overview, so only their payments wait.
             var guess = categorization.Category is null && transaction.AmountCents < 0 && account.Currency == "EUR"
                 ? classifier.Guess(fields)
@@ -52,6 +52,6 @@ internal static class CategorizedPayments
         }
     }
 
-    // Income and own transfer sit outside the category tree; the rest is spending.
+    // Income, own transfer and Moved sit outside the category tree; the rest is spending.
     private static bool IsSpending(Category category) => Categories.GroupOf(category) is not null;
 }

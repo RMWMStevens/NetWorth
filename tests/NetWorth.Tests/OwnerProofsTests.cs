@@ -7,7 +7,7 @@ public sealed class OwnerProofsTests
 {
     private static readonly Dictionary<string, AccountOwner> OnePerson = new() { [Ibans.KeyOf(FakeData.Account(1))] = AccountOwner.Me };
 
-    private static ImportRow Row(string? counterpartyIban = null, string? counterpartyName = null, string? description = null) =>
+    private static ImportRow Row(string? counterpartyIban = null, string? counterpartyName = null, string description = "TRANSFER_INBOUND") =>
         new()
         {
             Iban = TradeRepublicCsvReader.AccountName,
@@ -106,6 +106,33 @@ public sealed class OwnerProofsTests
 
         Assert.Null(proof.Owner);
         Assert.Equal("Onbekend Voorbeeld", proof.Name);
+    }
+
+    [Fact]
+    public void OfRows_ReadsOnlyTransfers()
+    {
+        // A trade names its fund, a direct debit its creditor: neither is a holder of an account.
+        var knownNames = new Dictionary<string, HashSet<AccountOwner>> { [OwnerProofs.NameKey("Fonds Voorbeeld")] = [AccountOwner.Me] };
+
+        var proof = OwnerProofs.OfRows(
+            [
+                Row(counterpartyName: "Fonds Voorbeeld", description: "BUY: Fonds Voorbeeld"),
+                Row(counterpartyIban: FakeData.Account(1), description: "TRANSFER_DIRECT_DEBIT_INBOUND"),
+            ],
+            OnePerson,
+            knownNames);
+
+        Assert.Equal(new OwnerProof(null, null, null), proof);
+    }
+
+    [Fact]
+    public void OfRows_WithASpacedIbanColumn_ProvesThatPerson()
+    {
+        var spaced = string.Join(' ', FakeData.Account(1).Chunk(4).Select(part => new string(part)));
+
+        var proof = OwnerProofs.OfRows([Row(counterpartyIban: spaced)], OnePerson, new Dictionary<string, HashSet<AccountOwner>>());
+
+        Assert.Equal(AccountOwner.Me, proof.Owner);
     }
 
     [Fact]

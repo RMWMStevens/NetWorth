@@ -9,9 +9,8 @@ namespace NetWorth.Lib;
 /// </summary>
 public static class RuleKey
 {
-    // The processors the app knows by name, longest first so a "via"/"by" suffix takes the longest
-    // match. Real IBANs stay out of the repo (the data guard refuses them), so the name in the
-    // counterparty or the description is what gives a processor payment away.
+    // The processors the app knows by name. Real IBANs stay out of the repo (the data guard refuses
+    // them), so the name in the counterparty or the description is what gives a processor payment away.
     private static readonly string[] ProcessorNames =
     [
         "online payment platform", "multisafepay", "gocardless", "targetpay", "digiwallet",
@@ -32,9 +31,7 @@ public static class RuleKey
 
     /// <summary>Whether two payee names of a rule are the same: null equals null, else the case is ignored.</summary>
     public static bool IsSamePayee(string? a, string? b) =>
-        a is null || b is null
-            ? a is null && b is null
-            : string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+        string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The kind, key and payee name for a new rule, or null when the payment holds nothing a rule can key on.</summary>
     public static RuleKeyMatch? For(PaymentFields fields)
@@ -119,8 +116,41 @@ public static class RuleKey
     public static string NameToMatch(string counterpartyName) => ShopNameOf(counterpartyName) ?? counterpartyName;
 
     /// <summary>Whether the text holds the name of a payment processor, as a whole word: "Stripes" is not Stripe.</summary>
-    public static bool ContainsProcessor(string? text) =>
-        text is not null && ProcessorNames.Any(name => ContainsWholeWord(text, name));
+    public static bool ContainsProcessor(string? text)
+    {
+        if (text is null)
+        {
+            return false;
+        }
+
+        var normalized = Normalized(text);
+        return ProcessorNames.Any(name => WholeWordsAt(normalized, name).Any());
+    }
+
+    /// <summary>
+    /// The text with zeros where a processor's name stands, so what is left of a name reads as a
+    /// number, not as words. A name of several words is found too: runs of whitespace count as one.
+    /// </summary>
+    public static string MaskProcessors(string text)
+    {
+        var normalized = Normalized(text);
+        var masked = normalized.ToCharArray();
+        foreach (var name in ProcessorNames)
+        {
+            foreach (var at in WholeWordsAt(normalized, name))
+            {
+                for (var index = at; index < at + name.Length; index++)
+                {
+                    if (masked[index] != ' ')
+                    {
+                        masked[index] = '0';
+                    }
+                }
+            }
+        }
+
+        return new string(masked);
+    }
 
     /// <summary>
     /// The words a keyword rule starts with: the longest run of words in the description without
@@ -130,9 +160,9 @@ public static class RuleKey
     {
         var best = "";
         var run = new List<string>();
-        foreach (var token in WordsOf(description))
+        foreach (var token in WordsOf(description is null ? null : MaskProcessors(description)))
         {
-            if (token.Any(char.IsDigit) || ContainsProcessor(token))
+            if (token.Any(char.IsDigit))
             {
                 best = LongerOf(best, run);
                 run.Clear();
@@ -159,28 +189,47 @@ public static class RuleKey
         text is not null
         && description is not null
         && text.Count(char.IsLetterOrDigit) >= 3
-        && Normalized(description).Contains(Normalized(text), StringComparison.OrdinalIgnoreCase);
+        && KeywordMatches(text, description);
 
-    // Whitespace runs count as one space, so a text typed with single spaces still matches.
-    private static string Normalized(string text) => string.Join(' ', WordsOf(text));
+    /// <summary>Whether a description holds the words of a keyword rule: the case and the number of spaces are ignored.</summary>
+    public static bool KeywordMatches(string keyword, string description) =>
+        Normalized(description).Contains(Normalized(keyword), StringComparison.OrdinalIgnoreCase);
+
+    // Whitespace runs count as one space, so a text typed with single spaces still matches. Most
+    // texts are like that already, and matching runs for every payment and rule, so those are
+    // returned as they are.
+    private static string Normalized(string text) => IsNormalized(text) ? text : string.Join(' ', WordsOf(text));
+
+    private static bool IsNormalized(string text)
+    {
+        var afterSpace = true;
+        foreach (var c in text)
+        {
+            if (char.IsWhiteSpace(c) && (c != ' ' || afterSpace))
+            {
+                return false;
+            }
+
+            afterSpace = c == ' ';
+        }
+
+        return text.Length == 0 || !afterSpace;
+    }
 
     private static string[] WordsOf(string? text) =>
         text is null ? [] : text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
 
-    private static bool ContainsWholeWord(string text, string word)
+    // Where the text holds the word as a whole word.
+    private static IEnumerable<int> WholeWordsAt(string text, string word)
     {
         for (var at = text.IndexOf(word, StringComparison.OrdinalIgnoreCase); at >= 0; at = text.IndexOf(word, at + 1, StringComparison.OrdinalIgnoreCase))
         {
             var before = at == 0 ? '\0' : text[at - 1];
             var after = at + word.Length >= text.Length ? '\0' : text[at + word.Length];
-            if (!IsWordChar(before) && !IsWordChar(after))
+            if (!char.IsLetterOrDigit(before) && !char.IsLetterOrDigit(after))
             {
-                return true;
+                yield return at;
             }
         }
-
-        return false;
     }
-
-    private static bool IsWordChar(char c) => char.IsLetterOrDigit(c);
 }

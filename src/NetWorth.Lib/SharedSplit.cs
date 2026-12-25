@@ -16,7 +16,8 @@ public readonly record struct SplitParts(long Mine, long Partner);
 /// move between two joint accounts counts for nothing.</item>
 /// <item>Any other payment counts as on the Spending screen: a cost, where money back lowers it, or
 /// money in, which is paid in by neither. A move to or from an own account without a said owner is
-/// no cost; what it brings in is paid in by neither.</item>
+/// no cost; what it brings in is paid in by neither. Money in the category Moved is no cost either,
+/// and what comes back from a platform is paid in by neither.</item>
 /// </list>
 /// </summary>
 public sealed class SharedSplit

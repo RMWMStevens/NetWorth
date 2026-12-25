@@ -409,6 +409,18 @@ public class MainWindowTests
             var always = view.GetVisualDescendants().OfType<Button>().First(control => control.Name == "AlwaysButton");
             Assert.Equal(model.Texts.AlwaysForWords, always.Content);
             Assert.True(always.IsEnabled);
+
+            // Typing goes on in the box: the panel around it does not take the focus away.
+            box.Focus();
+            box.SelectAll();
+            foreach (var letter in new[] { "r", "e", "k" })
+            {
+                window.KeyTextInput(letter);
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            Assert.Equal("rek", model.KeywordText);
+            Assert.True(box.IsFocused);
         }
         finally
         {

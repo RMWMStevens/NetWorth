@@ -24,7 +24,7 @@ internal static class MovedPanels
     public static string PlatformOf(Texts texts, CategorizedPayment payment) =>
         payment.Categorization.Why == CategoryWhy.RuleKeyword && payment.Categorization.MatchedRuleKey is { Length: > 0 } words
             ? words
-            : payment.Fields.CounterpartyName ?? texts.NoPayeeSaved;
+            : payment.Fields.CounterpartyName is { } payee ? RuleKey.NameToMatch(payee) : texts.NoPayeeSaved;
 
     /// <summary>What went out in a month over the given payments, as a positive amount.</summary>
     public static long OutInMonth(IEnumerable<CategorizedPayment> moved, string month) =>
@@ -41,6 +41,8 @@ internal static class MovedPanels
     /// </summary>
     public static IReadOnlyList<MovedRow> Rows(Texts texts, IReadOnlyList<CategorizedPayment> payments, string month, int yearMonths)
     {
+        // A month the payments do not reach shows a dash, as in the rest of the screen.
+        var reached = SpendingPanels.FlowsOf(payments).Known([month]).Count > 0;
         var moved = payments.Where(payment => payment.Categorization.Category == Category.Moved).ToList();
         if (moved.Count == 0)
         {
@@ -49,7 +51,7 @@ internal static class MovedPanels
 
         var year = BalanceSeries.MonthsUpTo(month, yearMonths).ToHashSet(StringComparer.Ordinal);
         var rows = moved
-            .GroupBy(payment => PlatformOf(texts, payment))
+            .GroupBy(payment => PlatformOf(texts, payment), StringComparer.OrdinalIgnoreCase)
             .OrderBy(group => group.Key, StringComparer.CurrentCultureIgnoreCase)
             .Select(group => RowOf(group.Key, group.ToList(), false))
             .ToList();
@@ -64,7 +66,7 @@ internal static class MovedPanels
             bool InYear(CategorizedPayment payment) => year.Contains(BalanceSeries.MonthOf(payment.Transaction.BookingDate));
             return new MovedRow(
                 name,
-                AmountText.Euros(Out(InMonth)),
+                reached ? AmountText.Euros(Out(InMonth)) : "-",
                 AmountText.Euros(Out(InYear)),
                 AmountText.Euros(Back(InYear)),
                 AmountText.Euros(Out(_ => true)),
