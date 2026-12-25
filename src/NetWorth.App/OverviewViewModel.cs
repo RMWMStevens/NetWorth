@@ -464,8 +464,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
     private void BuildFlows()
     {
         var month = SpendingPanels.LastFullMonth(_clock);
-        // The heading of the amount column is the month alone; the title above the list has the year.
-        MonthHeader = BalanceSeries.DateOf(month).ToString("MMMM", CultureInfo.CurrentCulture);
+        MonthHeader = SpendingPanels.MonthHeading(month);
         LeftOverLabel = string.Format(Texts.LeftOverIn, SpendingPanels.MonthName(month));
         var flows = _flows;
         DataUpToNote = flows is null ? null : SpendingPanels.PaymentsUpToNote(Texts, flows, month, _clock);

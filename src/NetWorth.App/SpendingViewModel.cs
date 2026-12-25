@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Globalization;
 using NetWorth.DAL;
 using NetWorth.Lib;
 
@@ -233,8 +232,7 @@ public sealed class SpendingViewModel : INotifyPropertyChanged
         var month = SpendingPanels.LastFullMonth(_clock);
         var filter = _filters.SelectedCategoryFilter;
         var flows = HasPayments ? _flows : null;
-        // The column is narrow and the title above it has the year, so the heading is the month alone.
-        MonthHeader = BalanceSeries.DateOf(month).ToString("MMMM", CultureInfo.CurrentCulture);
+        MonthHeader = SpendingPanels.MonthHeading(month);
         Title = string.Format(Texts.SpendingIn, SpendingPanels.MonthName(month));
         TotalText = flows is null ? "-" : SpendingPanels.TotalText(flows, month, filter);
         DataUpToNote = flows is null ? null : SpendingPanels.PaymentsUpToNote(Texts, flows, month, _clock);

@@ -41,6 +41,10 @@ internal static class SpendingPanels
     public static string MonthName(string month) =>
         BalanceSeries.DateOf(month).ToString("MMMM yyyy", CultureInfo.CurrentCulture);
 
+    /// <summary>The month alone, without the year, as the heading of a month column; the title above the list has the year.</summary>
+    public static string MonthHeading(string month) =>
+        BalanceSeries.DateOf(month).ToString("MMMM", CultureInfo.CurrentCulture);
+
     public static string NameOf(Texts texts, Category? category) =>
         category is { } named ? CategoryNames.Of(texts, named) : texts.NoCategory;
 
