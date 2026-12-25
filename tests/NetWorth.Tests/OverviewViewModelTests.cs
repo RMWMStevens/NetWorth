@@ -9,7 +9,6 @@ namespace NetWorth.Tests;
 public sealed class OverviewViewModelTests : IDisposable
 {
     private readonly TempFolder _temp = new();
-    private readonly FakeKeyProtector _protector = new();
     private readonly Texts _texts = Texts.For(Language.English);
     private VaultSession? _session;
 
@@ -31,9 +30,7 @@ public sealed class OverviewViewModelTests : IDisposable
         {
             if (_session is null)
             {
-                var vault = new Vault(_temp.PathTo("data"), _protector);
-                vault.Create(RecoveryKey.Generate());
-                _session = vault.OpenWithWindowsKey();
+                _session = MemoryDatabase.Open();
             }
 
             return _session;
@@ -297,8 +294,7 @@ public sealed class OverviewViewModelTests : IDisposable
     public void Refresh_WithADamagedDataPage_ShowsTheErrorAndKeepsTheScreenEmpty()
     {
         ImportRabobank();
-        var vault = new Vault(_temp.PathTo("data"), _protector);
-        _session = DamagedDatabase.ReopenWithTableDamaged(vault, Session, _temp.PathTo("data/networth.db"), "Transactions");
+        _session = MemoryDatabase.DamageTable(Session, "Transactions");
         var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
 
         Assert.True(model.HasError);

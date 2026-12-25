@@ -18,9 +18,7 @@ public sealed class ValuesViewModelTests : IDisposable
 
     public ValuesViewModelTests()
     {
-        var vault = new Vault(_temp.PathTo("data"), new FakeKeyProtector());
-        vault.Create(RecoveryKey.Generate());
-        _session = vault.OpenWithWindowsKey();
+        _session = MemoryDatabase.Open();
         _filters = new FiltersViewModel(() => _session, () => _texts);
     }
 

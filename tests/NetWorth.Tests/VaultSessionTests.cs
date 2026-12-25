@@ -4,22 +4,13 @@ using NetWorth.Lib;
 
 namespace NetWorth.Tests;
 
-/// <summary>The queries of an open session, through the real encrypted database.</summary>
-public sealed class VaultSessionTests : IDisposable
+/// <summary>The queries of an open session, on the real schema.</summary>
+public sealed class VaultSessionTests
 {
-    private readonly TempFolder _temp = new();
-    private readonly FakeKeyProtector _protector = new();
-
-    public void Dispose() => _temp.Dispose();
-
-    private Vault NewVault() => new(_temp.PathTo("data"), _protector);
-
     [Fact]
     public void AddMetaValue_ThenFindMetaValue_ReadsBackWhatWasWritten()
     {
-        var vault = NewVault();
-        vault.Create(RecoveryKey.Generate());
-        using var session = vault.OpenWithWindowsKey();
+        using var session = MemoryDatabase.Open();
 
         // Quotes in the key and the value: they go in as parameters, never glued into the SQL text.
         session.AddMetaValue(new MetaValue { Key = "mark's", Value = "Jane \"Example\" O'Brien" });
@@ -30,9 +21,7 @@ public sealed class VaultSessionTests : IDisposable
     [Fact]
     public void FindMetaValue_WithoutAMatch_ReturnsNull()
     {
-        var vault = NewVault();
-        vault.Create(RecoveryKey.Generate());
-        using var session = vault.OpenWithWindowsKey();
+        using var session = MemoryDatabase.Open();
 
         Assert.Null(session.FindMetaValue("missing"));
     }
@@ -40,9 +29,7 @@ public sealed class VaultSessionTests : IDisposable
     [Fact]
     public void Account_RoundTrip_ReadsBackWhatWasWritten()
     {
-        var vault = NewVault();
-        vault.Create(RecoveryKey.Generate());
-        using var session = vault.OpenWithWindowsKey();
+        using var session = MemoryDatabase.Open();
         var account = new Account { Iban = "NL00TEST0000000001", Currency = "EUR", Owner = AccountOwner.Partner, Level = AccountLevel.AmountsAndCategories };
 
         session.AddAccount(account);
@@ -60,9 +47,7 @@ public sealed class VaultSessionTests : IDisposable
     [Fact]
     public void Transaction_RoundTrip_KeepsQuotesAndNulls()
     {
-        var vault = NewVault();
-        vault.Create(RecoveryKey.Generate());
-        using var session = vault.OpenWithWindowsKey();
+        using var session = MemoryDatabase.Open();
         var account = new Account { Iban = "NL00TEST0000000001", Currency = "EUR" };
         session.AddAccount(account);
         var transaction = new Transaction
@@ -89,9 +74,7 @@ public sealed class VaultSessionTests : IDisposable
     [Fact]
     public void AddTransaction_SameKeyTwice_RefusesTheSecond()
     {
-        var vault = NewVault();
-        vault.Create(RecoveryKey.Generate());
-        using var session = vault.OpenWithWindowsKey();
+        using var session = MemoryDatabase.Open();
         var account = new Account { Iban = "NL00TEST0000000001", Currency = "EUR" };
         session.AddAccount(account);
         var transaction = new Transaction { AccountId = account.Id, DedupKey = "V:1", ContentHash = "abc", BookingDate = new DateOnly(2026, 1, 2), AmountCents = 1 };
@@ -105,9 +88,7 @@ public sealed class VaultSessionTests : IDisposable
     {
         // Guards the default: the app's SQLite package reports foreign_keys = 1 on a plain
         // connection, so no PRAGMA is needed and a payment cannot point at a missing account.
-        var vault = NewVault();
-        vault.Create(RecoveryKey.Generate());
-        using var session = vault.OpenWithWindowsKey();
+        using var session = MemoryDatabase.Open();
         var transaction = new Transaction { AccountId = 999, DedupKey = "V:1", ContentHash = "abc", BookingDate = new DateOnly(2026, 1, 2), AmountCents = 1 };
 
         Assert.Throws<SqliteException>(() => session.AddTransaction(transaction));
@@ -116,9 +97,7 @@ public sealed class VaultSessionTests : IDisposable
     [Fact]
     public void BeginTransaction_WithoutCommit_RollsBack()
     {
-        var vault = NewVault();
-        vault.Create(RecoveryKey.Generate());
-        using var session = vault.OpenWithWindowsKey();
+        using var session = MemoryDatabase.Open();
 
         using (var transaction = session.BeginTransaction())
         {
@@ -131,9 +110,7 @@ public sealed class VaultSessionTests : IDisposable
     [Fact]
     public void SetMonthlyBalance_WithALaterDate_Wins()
     {
-        var vault = NewVault();
-        vault.Create(RecoveryKey.Generate());
-        using var session = vault.OpenWithWindowsKey();
+        using var session = MemoryDatabase.Open();
         var account = new Account { Iban = "NL00TEST0000000001", Currency = "EUR" };
         session.AddAccount(account);
         session.SetMonthlyBalance(new MonthlyBalance { AccountId = account.Id, Month = "2026-01", BalanceDate = new DateOnly(2026, 1, 15), BalanceCents = 100 });
@@ -149,9 +126,7 @@ public sealed class VaultSessionTests : IDisposable
     [Fact]
     public void ListBalanceRows_WithPayments_ReadsDateAmountAndBalance()
     {
-        var vault = NewVault();
-        vault.Create(RecoveryKey.Generate());
-        using var session = vault.OpenWithWindowsKey();
+        using var session = MemoryDatabase.Open();
         var account = new Account { Iban = "NL00TEST0000000001", Currency = "EUR" };
         session.AddAccount(account);
         session.AddTransaction(new Transaction { AccountId = account.Id, DedupKey = "V:1", ContentHash = "abc", BookingDate = new DateOnly(2026, 1, 2), AmountCents = 100000, BalanceAfterCents = 100000, Volgnr = "1" });
@@ -172,9 +147,7 @@ public sealed class VaultSessionTests : IDisposable
     [Fact]
     public void ClearHiddenDetailsAndDeleteTransactions_TouchOnlyTheChosenAccount()
     {
-        var vault = NewVault();
-        vault.Create(RecoveryKey.Generate());
-        using var session = vault.OpenWithWindowsKey();
+        using var session = MemoryDatabase.Open();
         var one = new Account { Iban = "NL00TEST0000000001", Currency = "EUR" };
         var two = new Account { Iban = "NL00TEST0000000002", Currency = "EUR" };
         session.AddAccount(one);

@@ -37,4 +37,17 @@
     <PackageReference Include="Avalonia.BuildServices" ExcludeAssets="all" PrivateAssets="all" />
   </ItemGroup>
 
+  <!--
+    A build without -r copies the native libraries of every system a package has, with debug files
+    of 100 MB among them. Only those of the system that builds are needed to run and test (Windows
+    on the PC, Linux in CI), so the rest stays in the package cache, to spare the SSD. A publish
+    with -r picks its files another way and does not change. The item is the SDK's own, and
+    removing from it is not a documented switch: BuildOutputTests fails when an SDK renames it.
+  -->
+  <Target Name="KeepOwnNativeLibraries" AfterTargets="ResolvePackageAssets">
+    <ItemGroup>
+      <RuntimeTargetsCopyLocalItems Remove="@(RuntimeTargetsCopyLocalItems)" Condition="'%(AssetType)' == 'native' And ('%(RuntimeIdentifier)' != '$(NETCoreSdkPortableRuntimeIdentifier)' Or '%(Extension)' == '.pdb')" />
+    </ItemGroup>
+  </Target>
+
 </Project>

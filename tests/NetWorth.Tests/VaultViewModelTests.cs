@@ -14,7 +14,7 @@ public sealed class VaultViewModelTests : IDisposable
 
     public void Dispose() => _temp.Dispose();
 
-    private Vault NewVault() => new(_temp.PathTo("data"), _protector);
+    private Vault NewVault() => FileVault.At(_temp.PathTo("data"), _protector);
 
     [Fact]
     public void Continue_WithoutConfirmation_DoesNotOpen()

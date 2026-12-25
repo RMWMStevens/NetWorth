@@ -13,7 +13,7 @@ public sealed class AppTests : IDisposable
 
     public void Dispose() => _temp.Dispose();
 
-    private Vault NewVault() => new(_temp.PathTo("data"), new FakeKeyProtector());
+    private Vault NewVault() => FileVault.At(_temp.PathTo("data"), new FakeKeyProtector());
 
     [Fact]
     public void ChooseStart_WithoutADatabase_PicksTheFirstRunWindow()

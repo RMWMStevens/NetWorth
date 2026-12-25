@@ -23,6 +23,12 @@ public sealed class Vault
         _protector = protector;
     }
 
+    /// <summary>
+    /// For tests only, so a test run writes less to the SSD: the database does not wait for the disk
+    /// and keeps its journal in memory. A crash can then damage it. Internal, so the app cannot set it.
+    /// </summary>
+    internal bool UnsafeFastWrites { get; init; }
+
     /// <summary>The default data folder. LocalApplicationData is not roamed or synced to another PC.</summary>
     public static string DefaultFolder => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NetWorth", "data");
@@ -243,7 +249,7 @@ public sealed class Vault
         }
     }
 
-    private static VaultSession Open(string databasePath, byte[] databaseKey)
+    private VaultSession Open(string databasePath, byte[] databaseKey)
     {
         var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = databasePath, Pooling = false }.ToString());
         try
@@ -255,6 +261,13 @@ public sealed class Vault
             {
                 command.CommandText = "SELECT count(*) FROM sqlite_master";
                 command.ExecuteScalar();
+            }
+
+            if (UnsafeFastWrites)
+            {
+                using var command = connection.CreateCommand();
+                command.CommandText = "PRAGMA synchronous = OFF; PRAGMA journal_mode = MEMORY";
+                command.ExecuteNonQuery();
             }
 
             Schema.Apply(connection);

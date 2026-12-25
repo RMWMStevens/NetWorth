@@ -8,7 +8,6 @@ namespace NetWorth.Tests;
 public sealed class TransactionsViewModelTests : IDisposable
 {
     private readonly TempFolder _temp = new();
-    private readonly FakeKeyProtector _protector = new();
     private Texts _texts = Texts.For(Language.English);
     private VaultSession? _session;
 
@@ -24,9 +23,7 @@ public sealed class TransactionsViewModelTests : IDisposable
         {
             if (_session is null)
             {
-                var vault = new Vault(_temp.PathTo("data"), _protector);
-                vault.Create(RecoveryKey.Generate());
-                _session = vault.OpenWithWindowsKey();
+                _session = MemoryDatabase.Open();
             }
 
             return _session;
@@ -457,8 +454,7 @@ public sealed class TransactionsViewModelTests : IDisposable
         model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000001");
         model.CategoryIndex = PickerIndex(model, _texts.CategoryGroceries);
         var other = model.Rows.First(row => row.Account == "NL00TEST0000000002");
-        var vault = new Vault(_temp.PathTo("data"), _protector);
-        _session = DamagedDatabase.ReopenWithTableDamaged(vault, Session, _temp.PathTo("data/networth.db"), "Transactions");
+        _session = MemoryDatabase.DamageTable(Session, "Transactions");
 
         model.ApplyOnlyThisOne();
 
@@ -480,8 +476,7 @@ public sealed class TransactionsViewModelTests : IDisposable
         var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
         model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000001");
         model.CategoryIndex = PickerIndex(model, _texts.CategoryGroceries);
-        var vault = new Vault(_temp.PathTo("data"), _protector);
-        _session = DamagedDatabase.ReopenWithTableDamaged(vault, Session, _temp.PathTo("data/networth.db"), "CategoryRules");
+        _session = MemoryDatabase.DamageTable(Session, "CategoryRules");
 
         model.ApplyAlways();
 
@@ -559,8 +554,7 @@ public sealed class TransactionsViewModelTests : IDisposable
         Assert.True(model.CanAlways);
 
         // The database breaks after the rows were read; the preview count reads every account.
-        var vault = new Vault(_temp.PathTo("data"), _protector);
-        _session = DamagedDatabase.ReopenWithTableDamaged(vault, Session, _temp.PathTo("data/networth.db"), "Transactions");
+        _session = MemoryDatabase.DamageTable(Session, "Transactions");
 
         model.CategoryIndex = PickerIndex(model, _texts.CategoryTransport);
 
@@ -580,16 +574,13 @@ public sealed class TransactionsViewModelTests : IDisposable
         model.CategoryIndex = PickerIndex(model, _texts.CategoryGroceries);
 
         // The database breaks; the count reads every account and fails.
-        var vault = new Vault(_temp.PathTo("data"), _protector);
-        _session = DamagedDatabase.ReopenWithTableDamaged(vault, Session, _temp.PathTo("data/networth.db"), "Transactions");
+        _session = MemoryDatabase.DamageTable(Session, "Transactions");
         model.CategoryIndex = PickerIndex(model, _texts.CategoryTransport);
         Assert.True(model.HasError);
 
         // A healthy database answers the next count, so the old error goes with the fresh preview.
-        var healthy = new Vault(_temp.PathTo("healthy"), _protector);
-        healthy.Create(RecoveryKey.Generate());
         _session.Dispose();
-        _session = healthy.OpenWithWindowsKey();
+        _session = MemoryDatabase.Open();
         var path = _temp.PathTo("healthy.csv");
         File.Copy(TestFiles.PathOf("rabobank-two-accounts.csv"), path);
         var choices = new Dictionary<AccountKey, NewAccountChoice>
@@ -623,8 +614,7 @@ public sealed class TransactionsViewModelTests : IDisposable
         model.CategoryIndex = PickerIndex(model, _texts.CategoryGroceries);
 
         // The database breaks; the count fails.
-        var vault = new Vault(_temp.PathTo("data"), _protector);
-        _session = DamagedDatabase.ReopenWithTableDamaged(vault, Session, _temp.PathTo("data/networth.db"), "Transactions");
+        _session = MemoryDatabase.DamageTable(Session, "Transactions");
         model.CategoryIndex = PickerIndex(model, _texts.CategoryTransport);
         Assert.True(model.HasError);
 
@@ -649,8 +639,7 @@ public sealed class TransactionsViewModelTests : IDisposable
         model.ApplyAlways();
         model.Selected = null;
         // The database breaks after the read; a category pick may not read again, only re-filter.
-        var vault = new Vault(_temp.PathTo("data"), _protector);
-        _session = DamagedDatabase.ReopenWithTableDamaged(vault, Session, _temp.PathTo("data/networth.db"), "Transactions");
+        _session = MemoryDatabase.DamageTable(Session, "Transactions");
 
         filters.CategoryIndex = filters.CategoryItems.ToList().FindIndex(item => item.Filter.Category == Category.Groceries);
 
@@ -673,8 +662,7 @@ public sealed class TransactionsViewModelTests : IDisposable
         overview.Refresh();
         transactions.Refresh();
         // The database breaks; a person pick may only make the shown screen read.
-        var vault = new Vault(_temp.PathTo("data"), _protector);
-        _session = DamagedDatabase.ReopenWithTableDamaged(vault, Session, _temp.PathTo("data/networth.db"), "Transactions");
+        _session = MemoryDatabase.DamageTable(Session, "Transactions");
 
         filters.PersonIndex = (int)PersonFilter.Me;
 
@@ -687,8 +675,7 @@ public sealed class TransactionsViewModelTests : IDisposable
     public void Refresh_WithADamagedDataPage_ShowsTheReadErrorAndKeepsTheScreenEmpty()
     {
         ImportTwoAccounts();
-        var vault = new Vault(_temp.PathTo("data"), _protector);
-        _session = DamagedDatabase.ReopenWithTableDamaged(vault, Session, _temp.PathTo("data/networth.db"), "Transactions");
+        _session = MemoryDatabase.DamageTable(Session, "Transactions");
         var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
 
         Assert.True(model.HasReadError);

@@ -21,8 +21,7 @@ public class SharedAccountWindowTests
     {
         using var temp = new TempFolder();
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
-        vault.Create(RecoveryKey.Generate());
-        using var session = vault.OpenWithWindowsKey();
+        using var session = MemoryDatabase.Open();
         var today = DateOnly.FromDateTime(DateTime.Today);
         var lastMonth = new DateOnly(today.Year, today.Month, 1).AddMonths(-1);
         var mine = session.AddAccount(1);
