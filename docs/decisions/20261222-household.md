@@ -1,6 +1,6 @@
 # Household
 
-Source: the first design of the app, and the build of the Shared account screen. Only the owner's decisions are here.
+Source: the first design of the app, the build of the Shared account screen, and the look and feel of the app. Only the owner's decisions are here.
 
 ## 1. What does the household see of a second person's account?
 
@@ -84,5 +84,25 @@ The second person can pick another level per account. **Why:** not recorded. **U
 **Alternatives**
 - **File names decide nothing (chosen).**
 - Not recorded.
+
+**Why:** not recorded. **Undo:** easy.
+
+## 9. Where does the period "All" start for the household?
+
+**Decision:** at the date from which both people have payments, counting own accounts only (the owner, 2026-12-25).
+
+**Alternatives**
+- **Both people, own accounts (chosen).**
+- A payment on the joint account counts for both: longer, but the first years miss the partner's own account.
+
+**Why:** else the total jumps when the partner's account starts. **Undo:** easy.
+
+## 10. And while only one person has payments?
+
+**Decision:** "All" starts at that person's first payment (the owner, 2026-12-25).
+
+**Alternatives**
+- **From that person's first payment (chosen).**
+- At most 24 months until both have payments.
 
 **Why:** not recorded. **Undo:** easy.
