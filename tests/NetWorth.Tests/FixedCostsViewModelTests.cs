@@ -221,4 +221,30 @@ public sealed class FixedCostsViewModelTests : IDisposable
         Assert.Equal(["Dienst 5 went up", "Dienst 4 went up"], model.Notices.Select(notice => notice.Title));
         Assert.Equal("More price rises on the Fixed costs screen: 3", model.MoreNoticesText);
     }
+
+    [Theory]
+    [InlineData(false, 2)]
+    [InlineData(true, 1)]
+    public void Overview_ThreeCategoriesFarAboveUsual_ListsOneFewerWhilePaymentsWait(bool waiting, int listed)
+    {
+        var account = Session.AddAccount(1);
+        (Category Category, string Payee)[] spiking = [(Category.Groceries, "Markt"), (Category.Gifts, "Cadeau"), (Category.Transport, "Vervoer")];
+        foreach (var (category, payee) in spiking)
+        {
+            for (var back = 0; back <= 3; back++)
+            {
+                Session.Pay(account, new DateOnly(2026, 11, 5).AddMonths(-back), back == 0 ? -30_000 : -10_000, category, $"{payee} {back}");
+            }
+        }
+
+        if (waiting)
+        {
+            Session.Pay(account, new DateOnly(2026, 11, 6), -100, payee: "Cadeau Nieuw");
+        }
+
+        var model = NewOverview();
+
+        Assert.Equal(listed, model.Notices.Count(notice => notice.Title.EndsWith("is higher than usual", StringComparison.Ordinal)));
+        Assert.Equal(string.Format(_texts.MoreHigherCategories, 3 - listed), model.MoreNoticesText);
+    }
 }
