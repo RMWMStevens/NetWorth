@@ -40,7 +40,7 @@ internal static class ChartParts
 
     /// <summary>
     /// A round step near a quarter of the range: 1, 2, 2.5 or 5 times a power of ten, whichever is
-    /// nearest; a tie takes the larger step, so a range keeps at most five lines.
+    /// nearest; a tie takes the larger step.
     /// </summary>
     public static long RoundStep(long range)
     {

@@ -4,8 +4,8 @@ namespace NetWorth.App;
 
 /// <summary>
 /// Amounts as text, in the Dutch notation in both languages: a dot for the thousands, a comma for
-/// the cents. The account rows show whole cents; the strip, the month table and the chart round to
-/// whole euros.
+/// the cents. The account rows show whole cents; the strip and the month table round to whole euros,
+/// and the chart axes write thousands from 10.000 euro up.
 /// </summary>
 public static class AmountText
 {
@@ -44,7 +44,8 @@ public static class AmountText
 
     /// <summary>
     /// An amount on a chart axis: from 10.000 euro on in thousands ("€ 22,5k"), below that in full
-    /// euros ("€ 9.000"), and under one euro with its cents. Hidden amounts show dots, as everywhere.
+    /// euros ("€ 9.000"), with cents when the amount is not whole euros. Hidden amounts show dots,
+    /// as everywhere.
     /// </summary>
     public static string Axis(long cents)
     {

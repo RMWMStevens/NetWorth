@@ -9,8 +9,9 @@ namespace NetWorth.App;
 /// The Overview screen: the net worth now and against 12 months ago, the net worth per month as a
 /// chart with its table, the accounts and typed values with their balances, what was left over in
 /// the last full month, the savings rate, the fixed costs per month, income against spending, that
-/// month's spending per category, what to look at (payments that wait for a category, price rises
-/// and categories far above usual) and the expected balance until the next salary.
+/// month's spending per category, what to look at (payments that wait for a category, price rises,
+/// categories far above usual and accounts whose data stops behind) and the expected balance until
+/// the next salary.
 /// The filters decide what counts and for how much; the month math is in NetWorth.Lib.
 /// </summary>
 public sealed class OverviewViewModel : INotifyPropertyChanged
@@ -132,7 +133,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
     /// <summary>Shows or hides the table next to the forecast chart.</summary>
     public void ToggleForecastTable() => IsForecastTableVisible = !IsForecastTableVisible;
 
-    /// <summary>What to look at: payments that wait for a category, price rises in fixed costs, then categories far above their average.</summary>
+    /// <summary>What to look at: payments that wait for a category, price rises in fixed costs, categories far above their average, then accounts whose data stops behind the newest.</summary>
     public IReadOnlyList<NoticeRow> Notices { get; private set; } = [];
 
     public bool HasNotices => Notices.Count > 0;

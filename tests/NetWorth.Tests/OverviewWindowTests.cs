@@ -266,7 +266,7 @@ public class OverviewWindowTests
     [AvaloniaTheory]
     [InlineData(1920, 1080)]
     [InlineData(1360, 800)]
-    public void Overview_AndItsChart_RenderWithTheAccentLine(int width, int height)
+    public void Overview_AndItsChart_RenderWithTheAccentBand(int width, int height)
     {
         using var temp = new TempFolder();
         var (vault, session) = OpenWithData(temp);
@@ -283,7 +283,7 @@ public class OverviewWindowTests
             using var frame = window.CaptureRenderedFrame();
             Assert.NotNull(frame);
 
-            // The chart must actually draw: the accent line leaves its colour inside the chart.
+            // The chart must actually draw: the accent band leaves its colour inside the chart.
             var chart = Find<OverviewView>(window, "OverviewView").GetVisualDescendants().OfType<NetWorthChart>().Single();
             var origin = chart.TranslatePoint(new Point(0, 0), window);
             Assert.NotNull(origin);
