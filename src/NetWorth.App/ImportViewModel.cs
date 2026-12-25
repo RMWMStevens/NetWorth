@@ -721,8 +721,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
 
         if (preview.TradeRepublicPath is not null && preview.Owner is { } owner && preview.OwnersWithAccount.Contains(owner))
         {
-            return session.ListAccounts().FirstOrDefault(account =>
-                account.Bank == Bank.TradeRepublic && account.Currency == key.Currency && account.Owner == owner);
+            return BankImporter.FindOwnAccount(session, key.Currency, owner);
         }
 
         return null;

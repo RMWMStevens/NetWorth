@@ -38,6 +38,14 @@ internal sealed class BankImporter
     }
 
     /// <summary>
+    /// The owner's own Trade Republic account in one currency, when he has one. The preview reads
+    /// the same account, so the two cannot drift apart.
+    /// </summary>
+    internal static Account? FindOwnAccount(VaultSession session, string currency, AccountOwner owner) =>
+        session.ListAccounts().FirstOrDefault(account =>
+            account.Bank == Bank.TradeRepublic && account.Currency == currency && account.Owner == owner);
+
+    /// <summary>
     /// <paramref name="newAccounts"/> holds the choice per new Rabobank account.
     /// <paramref name="tradeRepublic"/> says whose Trade Republic account a file is, when no row of
     /// it is there yet, and the level when that person has none.
@@ -189,9 +197,7 @@ internal sealed class BankImporter
             return holder;
         }
 
-        var own = session.ListAccounts().FirstOrDefault(account =>
-            account.Bank == Bank.TradeRepublic && account.Currency == currency && account.Owner == choice.Owner);
-        if (own is not null)
+        if (FindOwnAccount(session, currency, choice.Owner) is { } own)
         {
             return own;
         }
