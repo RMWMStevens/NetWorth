@@ -1,3 +1,4 @@
+using System.Globalization;
 using NetWorth.App;
 using NetWorth.DAL;
 using NetWorth.Lib;
@@ -11,6 +12,9 @@ public sealed class ForecastPanelTests : IDisposable
 
     private readonly Texts _texts = Texts.For(Language.English);
     private readonly VaultSession _session = MemoryDatabase.Open();
+
+    // Dates follow the culture of the language, like MainViewModel sets it.
+    public ForecastPanelTests() => CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-GB");
 
     public void Dispose() => _session.Dispose();
 
@@ -70,7 +74,7 @@ public sealed class ForecastPanelTests : IDisposable
 
         var panel = Panel(today: new DateOnly(2026, 12, 3));
 
-        Assert.Equal(string.Format(_texts.SalaryOverdue, "Werkgever Voorbeeld", "24-11-2026"), panel.Text);
+        Assert.Equal(string.Format(_texts.SalaryOverdue, "Werkgever Voorbeeld", "24 Nov"), panel.Text);
         Assert.Empty(panel.Rows);
     }
 
@@ -85,14 +89,14 @@ public sealed class ForecastPanelTests : IDisposable
 
         var panel = Panel();
 
-        Assert.Contains(string.Format(_texts.ForecastAccounts, FakeData.Account(1)), panel.Text, StringComparison.Ordinal);
-        Assert.Contains(string.Format(_texts.ForecastLeftOut, FakeData.Account(2)), panel.Text, StringComparison.Ordinal);
+        Assert.Contains(string.Format(_texts.ForecastAccounts, "Rabobank ··0001"), panel.Text, StringComparison.Ordinal);
+        Assert.Contains(string.Format(_texts.ForecastLeftOut, "Rabobank ··0002"), panel.Text, StringComparison.Ordinal);
         Assert.Contains(string.Format(_texts.ForecastNoPayee, 1), panel.Text, StringComparison.Ordinal);
     }
 
     [Theory]
-    [InlineData(PersonFilter.Me, "24-11-2026", 1)]
-    [InlineData(PersonFilter.Partner, "20-11-2026", 2)]
+    [InlineData(PersonFilter.Me, "24 Nov", 1)]
+    [InlineData(PersonFilter.Partner, "20 Nov", 2)]
     public void Text_WithOnePersonPicked_RunsToTheirSalary(PersonFilter person, string date, int number)
     {
         Salary(Account(1), 24);
@@ -101,7 +105,7 @@ public sealed class ForecastPanelTests : IDisposable
         var panel = Panel((int)person);
 
         Assert.Contains(string.Format(_texts.ForecastSalary, "Werkgever Voorbeeld", date), panel.Text, StringComparison.Ordinal);
-        Assert.Contains(string.Format(_texts.ForecastAccounts, FakeData.Account(number)), panel.Text, StringComparison.Ordinal);
+        Assert.Contains(string.Format(_texts.ForecastAccounts, $"Rabobank ··000{number}"), panel.Text, StringComparison.Ordinal);
     }
 
     [Fact]

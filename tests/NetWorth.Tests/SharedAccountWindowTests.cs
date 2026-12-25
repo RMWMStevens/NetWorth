@@ -57,7 +57,7 @@ public class SharedAccountWindowTests
             var drawn = view.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text).ToList();
             Assert.All(model.Rows, row => Assert.Contains(row.Mine, drawn));
             Assert.All(model.Costs, cost => Assert.Contains(cost.Name, drawn));
-            Assert.All(Find<ItemsControl>(view, "SplitRows").GetVisualDescendants().OfType<Grid>(), row => Assert.True(row.Bounds.Height >= 30, $"a row is {row.Bounds.Height} high"));
+            Assert.All(Find<ItemsControl>(view, "SplitRows").GetVisualDescendants().OfType<Border>(), row => Assert.True(row.Bounds.Height >= 30, $"a row is {row.Bounds.Height} high"));
             var bar = Find<SplitBar>(view, "PaidBar");
             Assert.True(bar.Bounds.Width > 100, $"the bar is {bar.Bounds.Width} wide");
             var peer = ControlAutomationPeer.CreatePeerForElement(bar);

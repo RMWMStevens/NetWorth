@@ -76,7 +76,7 @@ public sealed class OwnTransfersTests : IDisposable
     }
 
     private static TransactionRow ShopRow(TransactionsViewModel model) =>
-        model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "NL00TEST0000000001");
+        model.Rows.First(row => row.Payee == "Winkel Voorbeeld" && row.Account == "Rabobank ··0001");
 
     private int PickerIndex(TransactionsViewModel model) => model.PickerNames.ToList().IndexOf(_texts.CategoryOwnTransfer);
 
@@ -160,7 +160,7 @@ public sealed class OwnTransfersTests : IDisposable
         Add(model, "NL00TEST0000000099");
 
         Assert.Equal(["0, check the IBAN", "2"], model.OwnIbans.Select(row => row.Payments));
-        Assert.Equal("Spaarrekening, NL00TEST0000000005, Whose: Not said, Payments: 2", model.OwnIbans[1].AutomationName);
+        Assert.Equal("Spaarrekening, NL00 TEST 0000 0000 05, Owner: Not said, Payments: 2", model.OwnIbans[1].AutomationName);
     }
 
     [Fact]
@@ -299,9 +299,9 @@ public sealed class OwnTransfersTests : IDisposable
         var path = Import();
         using (var command = Session.Connection.CreateCommand())
         {
-            // A database of the version before: no table for the IBANs, no payee name column, and
+            // A database from before the list: no table for the IBANs, none of the later columns, and
             // ten scripts run.
-            command.CommandText = "ALTER TABLE CategoryRules DROP COLUMN PayeeName; DROP TABLE OwnIbans; PRAGMA user_version = 10";
+            command.CommandText = "ALTER TABLE Accounts DROP COLUMN Name; ALTER TABLE Accounts DROP COLUMN Kind; ALTER TABLE CategoryRules DROP COLUMN PayeeName; DROP TABLE OwnIbans; PRAGMA user_version = 10";
             command.ExecuteNonQuery();
         }
 

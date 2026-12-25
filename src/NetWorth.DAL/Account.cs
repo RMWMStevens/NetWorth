@@ -22,4 +22,9 @@ public sealed class Account
     /// transfer to it counts as an own transfer. Null when not typed in.
     /// </summary>
     public string? TransferIban { get; set; }
+
+    /// <summary>The name the user gave the account, or null. Screens show it instead of the IBAN.</summary>
+    public string? Name { get; set; }
+
+    public AccountKind Kind { get; set; }
 }

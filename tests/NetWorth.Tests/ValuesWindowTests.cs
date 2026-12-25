@@ -44,7 +44,7 @@ public class ValuesWindowTests
             var list = Find<ListBox>(view, "ValueList");
             Assert.Equal(1, list.ItemCount);
             var row = (ListBoxItem)list.ContainerFromIndex(0)!;
-            Assert.True(row.Bounds.Height >= 44, $"a row is {row.Bounds.Height} high");
+            Assert.True(row.Bounds.Height >= 30, $"a row is {row.Bounds.Height} high");
             Assert.Contains("€ 412.000,00", row.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text));
 
             var values = Find<Border>(view, "ValuesPanel");

@@ -4,167 +4,212 @@
              x:Class="NetWorth.App.HouseholdView"
              x:DataType="local:HouseholdViewModel">
 
-  <!-- The two panels scroll as one page. -->
+  <!-- The panels scroll as one page. -->
   <ScrollViewer x:Name="PageScroller" HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Spacing="12">
-      <Border Background="{StaticResource Surface}"
-              BorderBrush="{StaticResource Line}"
-              BorderThickness="1"
-              CornerRadius="5"
-              Padding="16,12">
-        <StackPanel Spacing="12">
-          <TextBlock Text="{Binding Texts.AccountsFromFiles}" FontSize="16" FontWeight="SemiBold" AutomationProperties.HeadingLevel="2" TextWrapping="Wrap" />
-          <!-- The note and the error stay above the form: a warning shows before Save is pressed. -->
-          <StackPanel Spacing="8">
-            <Button x:Name="SaveButton" Content="{Binding Texts.SaveButton}" Click="SaveClick" IsEnabled="{Binding HasSelection}" HorizontalAlignment="Left" />
-            <TextBlock x:Name="NoteText"
-                       Text="{Binding Note}"
-                       IsVisible="{Binding HasNote}"
-                       TextWrapping="Wrap"
-                       Foreground="{StaticResource Muted}"
-                       AutomationProperties.LiveSetting="Polite" />
-            <TextBlock Text="{Binding Error}"
-                       IsVisible="{Binding HasError}"
-                       TextWrapping="Wrap"
-                       Foreground="{StaticResource Muted}"
-                       AutomationProperties.LiveSetting="Polite" />
-          </StackPanel>
+    <Grid x:Name="Layout" ColumnDefinitions="2*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="12">
 
-          <Grid ColumnDefinitions="360,*">
-            <ListBox VerticalAlignment="Top"
-                     Background="Transparent"
-                     ItemsSource="{Binding Accounts}"
-                     SelectedItem="{Binding Selected}"
-                     AutomationProperties.Name="{Binding Texts.Household}">
-              <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="local:AccountRow">
-                  <TextBlock Text="{Binding DisplayLine}" TextTrimming="CharacterEllipsis" />
-                </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
-
-            <StackPanel x:Name="AccountForm" Grid.Column="1" Margin="16,0,0,0" Spacing="8" VerticalAlignment="Top" IsVisible="{Binding HasSelection}">
-              <Label Content="{Binding Texts.OwnerLabel}" Target="OwnerBox" Foreground="{StaticResource Muted}" />
-              <ComboBox x:Name="OwnerBox"
-                        MinHeight="44"
-                        HorizontalAlignment="Left" MinWidth="240"
-                        ItemsSource="{Binding OwnerNames}"
-                        SelectedIndex="{Binding OwnerIndex}"
-                        AutomationProperties.Name="{Binding Texts.OwnerLabel}" />
-              <Label Content="{Binding Texts.LevelLabel}" Target="LevelBox" Foreground="{StaticResource Muted}" />
-              <ComboBox x:Name="LevelBox"
-                        MinHeight="44"
-                        HorizontalAlignment="Left" MinWidth="240"
-                        ItemsSource="{Binding LevelNames}"
-                        SelectedIndex="{Binding LevelIndex}"
-                        AutomationProperties.Name="{Binding Texts.LevelLabel}" />
-              <StackPanel Spacing="8" IsVisible="{Binding AsksTransferIban}">
-                <Label Content="{Binding Texts.TransferIbanLabel}" Target="IbanBox" Foreground="{StaticResource Muted}" />
-                <!-- The box comes last: Tab scrolls to the focused control, so the note is then in view too. -->
-                <TextBlock x:Name="IbanNoteText"
-                           Text="{Binding Texts.TransferIbanNote}"
-                           TextWrapping="Wrap"
-                           Foreground="{StaticResource Muted}" />
-                <TextBox x:Name="IbanBox"
-                         MinHeight="44"
-                         HorizontalAlignment="Left" MinWidth="240"
-                         Text="{Binding TransferIban}"
-                         AutomationProperties.Name="{Binding Texts.TransferIbanLabel}" />
-              </StackPanel>
+      <Border x:Name="AccountsPanel" Classes="panel">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="title" Text="{Binding Texts.AccountsFromFiles}" AutomationProperties.HeadingLevel="2" />
+          <!-- A narrow window scrolls the table sideways instead of cutting its texts. Focusable, so
+               the arrow keys reach the columns it cuts off. -->
+          <ScrollViewer x:Name="AccountScroll"
+                        HorizontalScrollBarVisibility="Auto"
+                        VerticalScrollBarVisibility="Disabled"
+                        Focusable="True"
+                        local:SidewaysScroll.ArrowKeys="True"
+                        AutomationProperties.Name="{Binding Texts.AccountsFromFiles}">
+            <ScrollViewer.FocusAdorner>
+              <FocusAdornerTemplate>
+                <Border BorderBrush="{StaticResource Accent}" BorderThickness="2" />
+              </FocusAdornerTemplate>
+            </ScrollViewer.FocusAdorner>
+            <StackPanel MinWidth="940">
+              <Border Classes="row">
+                <Grid Margin="9,0,6,0" ColumnDefinitions="139*,215*,120*,115*,97*,170*,104*,100*" ColumnSpacing="12">
+                  <TextBlock Classes="head" Text="{Binding Texts.Account}" />
+                  <TextBlock Grid.Column="1" Classes="head" Text="{Binding Texts.OwnIbanLabel}" />
+                  <TextBlock Grid.Column="2" Classes="head" Text="{Binding Texts.BankColumn}" />
+                  <TextBlock Grid.Column="3" Classes="head" Text="{Binding Texts.KindLabel}" />
+                  <TextBlock Grid.Column="4" Classes="head" Text="{Binding Texts.OwnerLabel}" />
+                  <TextBlock Grid.Column="5" Classes="head" Text="{Binding Texts.LevelLabel}" />
+                  <TextBlock Grid.Column="6" Classes="head" Text="{Binding Texts.DataFrom}" />
+                  <TextBlock Grid.Column="7" Classes="head" Text="{Binding Texts.DataUpTo}" />
+                </Grid>
+              </Border>
+              <ListBox x:Name="AccountList"
+                       Classes="table"
+                       ItemsSource="{Binding Accounts}"
+                       SelectedItem="{Binding Selected}"
+                       AutomationProperties.Name="{Binding Texts.AccountsFromFiles}">
+                <ListBox.Styles>
+                  <!-- A screen reader announces this name for a row, not the type's ToString. -->
+                  <Style Selector="ListBoxItem" x:DataType="local:AccountRow">
+                    <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}" />
+                  </Style>
+                </ListBox.Styles>
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="local:AccountRow">
+                    <Border Classes="row">
+                      <Grid ColumnDefinitions="139*,215*,120*,115*,97*,170*,104*,100*" ColumnSpacing="12">
+                        <TextBlock Classes="cell" Text="{Binding Name}" />
+                        <TextBlock Grid.Column="1" Classes="cell" Text="{Binding Iban}" />
+                        <TextBlock Grid.Column="2" Classes="cell" Text="{Binding BankName}" />
+                        <TextBlock Grid.Column="3" Classes="cell" Text="{Binding KindName}" />
+                        <TextBlock Grid.Column="4" Classes="cell" Text="{Binding OwnerName}" />
+                        <TextBlock Grid.Column="5" Classes="cell" Text="{Binding LevelName}" />
+                        <TextBlock Grid.Column="6" Classes="cell" Text="{Binding DataFrom}" />
+                        <TextBlock Grid.Column="7" Classes="cell" Text="{Binding DataUpTo}" />
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
             </StackPanel>
-          </Grid>
+          </ScrollViewer>
+        </StackPanel>
+      </Border>
+
+      <Border x:Name="ChangePanel" Grid.Column="1" Classes="panel">
+        <StackPanel x:Name="AccountForm" Spacing="6">
+          <TextBlock Classes="title" Text="{Binding Texts.ChangeAccount}" AutomationProperties.HeadingLevel="2" />
+          <Label Content="{Binding Texts.Account}" Target="AccountPick" />
+          <ComboBox x:Name="AccountPick"
+                    HorizontalAlignment="Stretch" MinHeight="44"
+                    ItemsSource="{Binding Accounts}"
+                    SelectedItem="{Binding Selected}"
+                    AutomationProperties.Name="{Binding Texts.Account}">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="local:AccountRow">
+                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+          <Label Content="{Binding Texts.NameLabel}" Target="NameBox" />
+          <TextBox x:Name="NameBox"
+                   Text="{Binding Name}"
+                   PlaceholderText="{Binding NamePlaceholder}"
+                   AutomationProperties.Name="{Binding Texts.NameLabel}" />
+          <StackPanel Spacing="6" IsVisible="{Binding AsksKind}">
+            <Label Content="{Binding Texts.KindLabel}" Target="KindBox" />
+            <ComboBox x:Name="KindBox"
+                      HorizontalAlignment="Stretch" MinHeight="44"
+                      ItemsSource="{Binding KindNames}"
+                      SelectedIndex="{Binding KindIndex}"
+                      AutomationProperties.Name="{Binding Texts.KindLabel}" />
+          </StackPanel>
+          <Label Content="{Binding Texts.OwnerLabel}" Target="OwnerBox" />
+          <ComboBox x:Name="OwnerBox"
+                    HorizontalAlignment="Stretch" MinHeight="44"
+                    ItemsSource="{Binding OwnerNames}"
+                    SelectedIndex="{Binding OwnerIndex}"
+                    AutomationProperties.Name="{Binding Texts.OwnerLabel}" />
+          <Label Content="{Binding Texts.LevelLabel}" Target="LevelBox" />
+          <ComboBox x:Name="LevelBox"
+                    HorizontalAlignment="Stretch" MinHeight="44"
+                    ItemsSource="{Binding LevelNames}"
+                    SelectedIndex="{Binding LevelIndex}"
+                    AutomationProperties.Name="{Binding Texts.LevelLabel}" />
+          <!-- The note stays by the level that causes it, above Save: a warning shows before it is pressed. -->
+          <TextBlock Classes="muted" Text="{Binding Texts.LevelNote}" IsVisible="{Binding !HasNote}" />
+          <TextBlock x:Name="NoteText"
+                     Classes="muted"
+                     Text="{Binding Note}"
+                     IsVisible="{Binding HasNote}"
+                     AutomationProperties.LiveSetting="Polite" />
+          <StackPanel Spacing="6" IsVisible="{Binding AsksTransferIban}">
+            <Label Content="{Binding Texts.TransferIbanLabel}" Target="IbanBox" />
+            <!-- The box comes last: Tab scrolls to the focused control, so the note is then in view too. -->
+            <TextBlock x:Name="IbanNoteText" Classes="muted" Text="{Binding Texts.TransferIbanNote}" />
+            <TextBox x:Name="IbanBox"
+                     Text="{Binding TransferIban}"
+                     AutomationProperties.Name="{Binding Texts.TransferIbanLabel}" />
+          </StackPanel>
+          <TextBlock Classes="muted"
+                     Text="{Binding Error}"
+                     IsVisible="{Binding HasError}"
+                     AutomationProperties.LiveSetting="Polite" />
+          <Button x:Name="SaveButton"
+                  Classes="main"
+                  Content="{Binding Texts.SaveButton}"
+                  Click="SaveClick"
+                  IsEnabled="{Binding HasSelection}"
+                  HorizontalAlignment="Left" />
         </StackPanel>
       </Border>
 
       <!-- Own accounts without a bank file, typed by their IBAN. -->
-      <Border x:Name="OwnIbansPanel"
-              Background="{StaticResource Surface}"
-              BorderBrush="{StaticResource Line}"
-              BorderThickness="1"
-              CornerRadius="5"
-              Padding="16,12">
-        <StackPanel Spacing="8" Grid.IsSharedSizeScope="True">
-          <TextBlock Text="{Binding Texts.OwnIbansTitle}" FontSize="16" FontWeight="SemiBold" AutomationProperties.HeadingLevel="2" TextWrapping="Wrap" />
-          <TextBlock Text="{Binding Texts.OwnIbansNote}" TextWrapping="Wrap" />
-          <TextBlock Text="{Binding Texts.OwnIbanOwnerNote}" TextWrapping="Wrap" Foreground="{StaticResource Muted}" />
-          <!-- The margin matches the padding and bar of a list row, so the headings line up. -->
-          <Grid ColumnSpacing="8" Margin="15,0,12,0" MinHeight="30" IsVisible="{Binding HasOwnIbans}">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="Auto" SharedSizeGroup="OwnIban" />
-              <ColumnDefinition Width="Auto" SharedSizeGroup="OwnOwner" />
-              <ColumnDefinition Width="Auto" SharedSizeGroup="OwnPayments" />
-            </Grid.ColumnDefinitions>
-            <TextBlock Text="{Binding Texts.OwnIbanName}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
-            <TextBlock Grid.Column="1" Text="{Binding Texts.OwnIbanLabel}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
-            <TextBlock Grid.Column="2" Text="{Binding Texts.OwnIbanOwner}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
-            <TextBlock Grid.Column="3" Text="{Binding Texts.OwnIbanPayments}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource Muted}" />
-          </Grid>
-          <ListBox x:Name="OwnIbanList"
-                   Background="Transparent"
-                   ItemsSource="{Binding OwnIbans}"
-                   SelectedItem="{Binding SelectedOwnIban}"
-                   IsVisible="{Binding HasOwnIbans}"
-                   AutomationProperties.Name="{Binding Texts.OwnIbansTitle}">
-            <ListBox.Styles>
-              <!-- A screen reader announces this name for a row, not the record's ToString. -->
-              <Style Selector="ListBoxItem" x:DataType="local:OwnIbanRow">
-                <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}" />
-              </Style>
-            </ListBox.Styles>
-            <ListBox.ItemTemplate>
-              <DataTemplate x:DataType="local:OwnIbanRow">
-                <Grid ColumnSpacing="8">
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" SharedSizeGroup="OwnIban" />
-                    <ColumnDefinition Width="Auto" SharedSizeGroup="OwnOwner" />
-                    <ColumnDefinition Width="Auto" SharedSizeGroup="OwnPayments" />
-                  </Grid.ColumnDefinitions>
-                  <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Grid.Column="1" Text="{Binding Iban}" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="2" Text="{Binding Owner}" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="3" Text="{Binding Payments}" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                </Grid>
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
-          <WrapPanel IsVisible="{Binding HasOwnIbans}">
-            <StackPanel Spacing="2" Margin="0,0,8,8">
-              <Label Content="{Binding Texts.SelectedIbanOwner}" Target="OwnOwnerBox" Foreground="{StaticResource Muted}" />
+      <Border x:Name="OwnIbansPanel" Grid.Row="1" Classes="panel">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="title" Text="{Binding Texts.OwnIbansTitle}" AutomationProperties.HeadingLevel="2" />
+          <TextBlock Classes="muted" Text="{Binding Texts.OwnIbansNote}" />
+          <StackPanel IsVisible="{Binding HasOwnIbans}">
+            <Border Classes="row">
+              <Grid Margin="9,0,6,0" ColumnDefinitions="2*,3*,2*,2*" ColumnSpacing="12">
+                <TextBlock Classes="head" Text="{Binding Texts.OwnIbanName}" />
+                <TextBlock Grid.Column="1" Classes="head" Text="{Binding Texts.OwnIbanLabel}" />
+                <TextBlock Grid.Column="2" Classes="head" Text="{Binding Texts.OwnIbanOwner}" />
+                <TextBlock Grid.Column="3" Classes="head" Text="{Binding Texts.OwnIbanPayments}" HorizontalAlignment="Right" />
+              </Grid>
+            </Border>
+            <ListBox x:Name="OwnIbanList"
+                     Classes="table"
+                     ItemsSource="{Binding OwnIbans}"
+                     SelectedItem="{Binding SelectedOwnIban}"
+                     AutomationProperties.Name="{Binding Texts.OwnIbansTitle}">
+              <ListBox.Styles>
+                <!-- A screen reader announces this name for a row, not the record's ToString. -->
+                <Style Selector="ListBoxItem" x:DataType="local:OwnIbanRow">
+                  <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}" />
+                </Style>
+              </ListBox.Styles>
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="local:OwnIbanRow">
+                  <Border Classes="row">
+                    <Grid ColumnDefinitions="2*,3*,2*,2*" ColumnSpacing="12">
+                      <TextBlock Classes="cell" Text="{Binding Name}" />
+                      <TextBlock Grid.Column="1" Classes="cell" Text="{Binding IbanText}" />
+                      <TextBlock Grid.Column="2" Classes="cell" Text="{Binding Owner}" />
+                      <TextBlock Grid.Column="3" Classes="cell" Text="{Binding Payments}" HorizontalAlignment="Right" />
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </StackPanel>
+          <WrapPanel IsVisible="{Binding HasSelectedOwnIban}">
+            <StackPanel Spacing="4" Margin="0,0,8,0">
+              <Label Content="{Binding Texts.SelectedIbanOwner}" Target="OwnOwnerBox" />
               <ComboBox x:Name="OwnOwnerBox"
                         MinHeight="44" MinWidth="160"
                         ItemsSource="{Binding OwnOwnerNames}"
                         SelectedIndex="{Binding SelectedOwnOwnerIndex}"
-                        IsEnabled="{Binding HasSelectedOwnIban}"
                         AutomationProperties.Name="{Binding Texts.SelectedIbanOwner}" />
             </StackPanel>
             <Button x:Name="RemoveOwnIbanButton"
                     Content="{Binding Texts.RemoveOwnIban}"
                     Click="RemoveOwnIbanClick"
-                    IsEnabled="{Binding HasSelectedOwnIban}"
-                    VerticalAlignment="Bottom"
-                    Margin="0,0,0,8" />
+                    VerticalAlignment="Bottom" />
           </WrapPanel>
           <WrapPanel>
-            <StackPanel Spacing="2" Margin="0,0,8,8">
-              <Label Content="{Binding Texts.OwnIbanLabel}" Target="NewIbanBox" Foreground="{StaticResource Muted}" />
+            <StackPanel Spacing="4" Margin="0,0,8,8">
+              <Label Content="{Binding Texts.OwnIbanLabel}" Target="NewIbanBox" />
               <TextBox x:Name="NewIbanBox"
-                       MinHeight="44" MinWidth="240"
+                       MinWidth="220"
                        Text="{Binding NewIban}"
                        AutomationProperties.Name="{Binding Texts.OwnIbanLabel}" />
             </StackPanel>
-            <StackPanel Spacing="2" Margin="0,0,8,8">
-              <Label Content="{Binding Texts.OwnIbanNameOptional}" Target="NewIbanNameBox" Foreground="{StaticResource Muted}" />
+            <StackPanel Spacing="4" Margin="0,0,8,8">
+              <Label Content="{Binding Texts.OwnIbanNameOptional}" Target="NewIbanNameBox" />
               <TextBox x:Name="NewIbanNameBox"
-                       MinHeight="44" MinWidth="240"
+                       MinWidth="220"
                        Text="{Binding NewIbanName}"
                        AutomationProperties.Name="{Binding Texts.OwnIbanNameOptional}" />
             </StackPanel>
-            <StackPanel Spacing="2" Margin="0,0,8,8">
-              <Label Content="{Binding Texts.OwnIbanOwner}" Target="NewOwnerBox" Foreground="{StaticResource Muted}" />
+            <StackPanel Spacing="4" Margin="0,0,8,8">
+              <Label Content="{Binding Texts.OwnIbanOwner}" Target="NewOwnerBox" />
               <ComboBox x:Name="NewOwnerBox"
-                        MinHeight="44" MinWidth="160"
+                        MinHeight="44" MinWidth="144"
                         ItemsSource="{Binding OwnOwnerNames}"
                         SelectedIndex="{Binding NewOwnerIndex}"
                         AutomationProperties.Name="{Binding Texts.OwnIbanOwner}" />
@@ -179,14 +224,60 @@
                      IsVisible="{Binding HasOwnError}"
                      TextWrapping="Wrap"
                      AutomationProperties.LiveSetting="Polite" />
-          <TextBlock Text="{Binding Texts.OwnIbanBalanceNote}" TextWrapping="Wrap" Foreground="{StaticResource Muted}" />
+          <TextBlock Classes="muted" Text="{Binding Texts.OwnIbanOwnerNote}" />
+          <TextBlock Classes="muted" Text="{Binding Texts.OwnIbanBalanceNote}" />
           <TextBlock x:Name="OldPaymentsNoteText"
+                     Classes="muted"
                      Text="{Binding Texts.OwnIbanOldPaymentsNote}"
-                     IsVisible="{Binding ShowOldPaymentsNote}"
-                     TextWrapping="Wrap"
-                     Foreground="{StaticResource Muted}" />
+                     IsVisible="{Binding ShowOldPaymentsNote}" />
         </StackPanel>
       </Border>
-    </StackPanel>
+
+      <Border x:Name="PeoplePanel" Grid.Row="1" Grid.Column="1" Classes="panel">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="title" Text="{Binding Texts.People}" AutomationProperties.HeadingLevel="2" />
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+            <StackPanel Spacing="4">
+              <Label Content="{Binding Texts.You}" Target="MyNameBox" />
+              <TextBox x:Name="MyNameBox" Text="{Binding MyName}" AutomationProperties.Name="{Binding Texts.You}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Spacing="4">
+              <Label Content="{Binding Texts.YourPartner}" Target="PartnerNameBox" />
+              <TextBox x:Name="PartnerNameBox" Text="{Binding PartnerName}" AutomationProperties.Name="{Binding Texts.YourPartner}" />
+            </StackPanel>
+          </Grid>
+          <TextBlock Classes="muted" Text="{Binding Texts.NamesNote}" />
+          <TextBlock Classes="muted"
+                     Text="{Binding PeopleError}"
+                     IsVisible="{Binding HasPeopleError}"
+                     AutomationProperties.LiveSetting="Polite" />
+          <Button x:Name="SaveNamesButton"
+                  Content="{Binding Texts.SaveNames}"
+                  Click="SaveNamesClick"
+                  HorizontalAlignment="Left" />
+        </StackPanel>
+      </Border>
+
+      <Grid x:Name="BottomPanels" Grid.Row="2" Grid.ColumnSpan="2" ColumnDefinitions="*,*" ColumnSpacing="12">
+        <Border Classes="panel">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="title" Text="{Binding Texts.LockTitle}" AutomationProperties.HeadingLevel="2" />
+            <TextBlock Text="{Binding Texts.LockText}" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding Texts.LockKeyWarning}" TextWrapping="Wrap" Foreground="{StaticResource Warn}" />
+          </StackPanel>
+        </Border>
+        <Border Grid.Column="1" Classes="panel">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="title" Text="{Binding Texts.BackupTitle}" AutomationProperties.HeadingLevel="2" />
+            <TextBlock x:Name="LastBackupText" Text="{Binding LastBackupText}" TextWrapping="Wrap" />
+            <TextBlock Classes="muted" Text="{Binding Texts.NoInternet}" />
+            <WrapPanel>
+              <Button x:Name="MakeBackupButton" Content="{Binding Texts.MakeBackup}" Margin="0,0,8,0" />
+              <Button x:Name="RestoreBackupButton" Content="{Binding Texts.RestoreBackup}" />
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+      </Grid>
+    </Grid>
   </ScrollViewer>
 </UserControl>

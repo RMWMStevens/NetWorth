@@ -11,8 +11,8 @@ public partial class TransactionsView : UserControl
     // three fifths of the width, as in the overview.
     private const double StackBelowWidth = 1040;
 
-    // The least height of the table: the search box, the column names and two payments.
-    private const double MinTableHeight = 220;
+    // The least height of the table: the title, the search box, the column names and two payments.
+    private const double MinTableHeight = 250;
 
     public TransactionsView()
     {

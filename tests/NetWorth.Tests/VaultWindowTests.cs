@@ -118,7 +118,8 @@ public sealed class VaultWindowTests
         var buttons = window.GetVisualDescendants().OfType<Button>()
             .Where(button => button.IsEffectivelyVisible && button.GetType() == typeof(Button))
             .ToList();
-        Assert.NotEmpty(buttons);
+        // One filled button per window: the main action.
+        Assert.Single(buttons, button => button.Classes.Contains("main"));
         foreach (var button in buttons)
         {
             Assert.True(button.Bounds.Height >= 44, $"'{button.Content}' is {button.Bounds.Height} high");

@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using NetWorth.Lib;
 
@@ -9,6 +10,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private readonly Action<Language> _save;
     private Language _language;
     private NavigationItem _selected;
+    private (string? Me, string? Partner) _names;
 
     public MainViewModel(Language language, Action<Language> save)
     {
@@ -37,7 +39,29 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
     }
 
-    public Texts Texts => Texts.For(_language);
+    // Kept, as every screen reads it often and naming it makes a copy.
+    public Texts Texts { get; private set; }
+
+    /// <summary>The text of the button that hides or shows every amount.</summary>
+    public string HideAmountsText => AmountText.Hidden ? Texts.ShowAmounts : Texts.HideAmounts;
+
+    /// <summary>Uses the two people's own names on every screen; null means the usual word.</summary>
+    public void UseNames(string? me, string? partner)
+    {
+        if (_names == (me, partner))
+            return;
+
+        _names = (me, partner);
+        Texts = Texts.For(_language).Named(me, partner);
+        Changed(nameof(Texts));
+    }
+
+    /// <summary>Hides or shows every amount; the screens have to be read again after it.</summary>
+    public void UseHiddenAmounts(bool hidden)
+    {
+        AmountText.Hidden = hidden;
+        Changed(nameof(HideAmountsText));
+    }
 
     /// <summary>Each language in its own words, in the order of <see cref="Language"/>.</summary>
     public IReadOnlyList<string> LanguageNames { get; } = ["English", "Nederlands"];
@@ -54,12 +78,15 @@ public sealed class MainViewModel : INotifyPropertyChanged
             Apply();
             Changed(nameof(LanguageIndex));
             Changed(nameof(Texts));
+            Changed(nameof(HideAmountsText));
             _save(_language);
         }
     }
 
+    [MemberNotNull(nameof(Texts))]
     private void Apply()
     {
+        Texts = Texts.For(_language).Named(_names.Me, _names.Partner);
         var culture = _language.ToCulture();
         CultureInfo.CurrentCulture = CultureInfo.DefaultThreadCurrentCulture = culture;
         CultureInfo.CurrentUICulture = CultureInfo.DefaultThreadCurrentUICulture = culture;

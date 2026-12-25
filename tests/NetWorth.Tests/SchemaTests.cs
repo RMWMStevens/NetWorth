@@ -30,7 +30,7 @@ public sealed class SchemaTests
         Schema.Apply(connection);
 
         // The count is pinned so a new script updates this test on purpose.
-        Assert.Equal(13, ReadVersion(connection));
+        Assert.Equal(15, ReadVersion(connection));
         Assert.True(TableExists(connection, "OwnIbans"));
         Assert.True(TableExists(connection, "HandValues"));
         Assert.True(TableExists(connection, "MetaValues"));
@@ -78,7 +78,7 @@ public sealed class SchemaTests
         // A reopen runs this again; the script must not run a second time.
         Schema.Apply(connection);
 
-        Assert.Equal(13, ReadVersion(connection));
+        Assert.Equal(15, ReadVersion(connection));
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT Value FROM MetaValues WHERE Key = 'mark'";
         Assert.Equal("Jane Example", command.ExecuteScalar());
@@ -133,12 +133,77 @@ public sealed class SchemaTests
     }
 
     [Fact]
+    public void Apply_ToADatabaseWithoutAccountNamesAndKinds_KeepsItsData()
+    {
+        var connection = MemoryDatabase.Connect();
+        Schema.Apply(connection);
+        using var session = new VaultSession(connection);
+        var account = session.AddAccount(1);
+        session.Pay(account, new DateOnly(2026, 3, 1), -1250);
+        var version = ReadVersion(connection);
+        // The shape the version before made: no columns for the name and the kind.
+        using (var older = connection.CreateCommand())
+        {
+            older.CommandText = "ALTER TABLE Accounts DROP COLUMN Name; ALTER TABLE Accounts DROP COLUMN Kind";
+            older.ExecuteNonQuery();
+        }
+
+        using (var set = connection.CreateCommand())
+        {
+            set.CommandText = "PRAGMA user_version = 13";
+            set.ExecuteNonQuery();
+        }
+
+        Schema.Apply(connection);
+
+        var opened = Assert.Single(session.ListAccounts());
+        Assert.Equal(account.Iban, opened.Iban);
+        Assert.Null(opened.Name);
+        Assert.Equal(AccountKind.Current, opened.Kind);
+        Assert.Equal(-1250, Assert.Single(session.ListTransactions(opened.Id)).AmountCents);
+        Assert.Equal(version, ReadVersion(connection));
+        Assert.Equal(15, version);
+    }
+
+    [Fact]
+    public void FindDates_SpansThePaymentsAndTheSavedMonthBalances()
+    {
+        using var session = MemoryDatabase.Open();
+        var account = session.AddAccount(1);
+        Assert.Equal((null, null), session.FindDates(account.Id));
+
+        var march = new DateOnly(2026, 3, 1);
+        session.Pay(account, march, -1250);
+        Assert.Equal((march, march), session.FindDates(account.Id));
+
+        var november = new DateOnly(2025, 11, 30);
+        session.SetMonthlyBalance(new MonthlyBalance { AccountId = account.Id, Month = "2025-11", BalanceDate = november, BalanceCents = 1000 });
+        Assert.Equal((november, march), session.FindDates(account.Id));
+
+        var april = new DateOnly(2026, 4, 30);
+        session.SetMonthlyBalance(new MonthlyBalance { AccountId = account.Id, Month = "2026-04", BalanceDate = april, BalanceCents = 2000 });
+        Assert.Equal((november, april), session.FindDates(account.Id));
+    }
+
+    [Fact]
+    public void SetMetaValue_ReplacesAValue_AndABlankOneRemovesIt()
+    {
+        using var session = MemoryDatabase.Open();
+        session.SetMetaValue("key", "first");
+        session.SetMetaValue("key", "second");
+        Assert.Equal("second", session.FindMetaValue("key")!.Value);
+
+        session.SetMetaValue("key", "  ");
+        Assert.Null(session.FindMetaValue("key"));
+    }
+
+    [Fact]
     public void Apply_WhenTheDatabaseIsNewer_Throws()
     {
         using var connection = MemoryDatabase.Connect();
         using (var set = connection.CreateCommand())
         {
-            set.CommandText = "PRAGMA user_version = 14";
+            set.CommandText = "PRAGMA user_version = 16";
             set.ExecuteNonQuery();
         }
 
@@ -146,7 +211,7 @@ public sealed class SchemaTests
 
         Assert.Equal(ErrorKind.DatabaseNewerThanApp, error.Kind);
         Assert.Equal("This database was made by a newer version of NetWorth. Update the app.", error.Message);
-        Assert.Equal(14, ReadVersion(connection));
+        Assert.Equal(16, ReadVersion(connection));
     }
 
     [Fact]
@@ -166,7 +231,7 @@ public sealed class SchemaTests
 
         Schema.Apply(connection);
 
-        Assert.Equal(13, ReadVersion(connection));
+        Assert.Equal(15, ReadVersion(connection));
         Assert.True(TableExists(connection, "CategoryRules"));
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT count(*) FROM pragma_table_info('Transactions') WHERE name IN ('ManualCategory', 'SavedCategory')";
@@ -208,7 +273,14 @@ public sealed class SchemaTests
 
         Schema.Apply(connection);
 
-        Assert.Equal(13, ReadVersion(connection));
+        Assert.Equal(15, ReadVersion(connection));
+        using (var account = connection.CreateCommand())
+        {
+            // The account from before has no name of its own and is a current account.
+            account.CommandText = "SELECT count(*) FROM Accounts WHERE Iban = 'NL00TEST0000000001' AND Name IS NULL AND Kind = 0";
+            Assert.Equal(1L, account.ExecuteScalar());
+        }
+
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT Key, Category, PayeeName FROM CategoryRules";
         using var reader = command.ExecuteReader();

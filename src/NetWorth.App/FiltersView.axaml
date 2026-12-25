@@ -6,34 +6,27 @@
 
   <!-- A wrap panel, so the bar wraps instead of clipping on a narrow window. -->
   <WrapPanel>
-    <StackPanel Spacing="2" Margin="0,0,16,8">
-      <Label Content="{Binding Texts.Person}" Target="PersonBox" Foreground="{StaticResource Muted}" />
+    <StackPanel Spacing="4" Margin="0,0,12,0">
+      <Label Content="{Binding PersonLabel}" Target="PersonBox" Foreground="{StaticResource Muted}" />
       <ComboBox x:Name="PersonBox"
                 MinHeight="44" MinWidth="144"
                 ItemsSource="{Binding PersonNames}"
                 SelectedIndex="{Binding PersonIndex}"
-                AutomationProperties.Name="{Binding Texts.Person}" />
+                AutomationProperties.Name="{Binding Texts.Person}"
+                AutomationProperties.HelpText="{Binding PersonHelp}" />
     </StackPanel>
-    <StackPanel Spacing="2" Margin="0,0,16,8">
+    <StackPanel Spacing="4" Margin="0,0,12,0">
       <Label Content="{Binding Texts.Account}" Target="AccountBox" Foreground="{StaticResource Muted}" />
       <ComboBox x:Name="AccountBox"
-                MinHeight="44" MinWidth="220"
+                MinHeight="44" MinWidth="200"
                 ItemsSource="{Binding AccountNames}"
                 SelectedIndex="{Binding AccountIndex}"
                 AutomationProperties.Name="{Binding Texts.Account}" />
     </StackPanel>
-    <StackPanel Spacing="2" Margin="0,0,16,8">
-      <Label Content="{Binding Texts.Period}" Target="PeriodBox" Foreground="{StaticResource Muted}" />
-      <ComboBox x:Name="PeriodBox"
-                MinHeight="44" MinWidth="160"
-                ItemsSource="{Binding PeriodNames}"
-                SelectedIndex="{Binding PeriodIndex}"
-                AutomationProperties.Name="{Binding Texts.Period}" />
-    </StackPanel>
-    <StackPanel Spacing="2" Margin="0,0,16,8">
+    <StackPanel Spacing="4" Margin="0,0,12,0">
       <Label Content="{Binding Texts.Category}" Target="CategoryBox" Foreground="{StaticResource Muted}" />
       <ComboBox x:Name="CategoryBox"
-                MinHeight="44" MinWidth="200"
+                MinHeight="44" MinWidth="180"
                 ItemsSource="{Binding CategoryItems}"
                 SelectedIndex="{Binding CategoryIndex}"
                 AutomationProperties.Name="{Binding Texts.Category}">
@@ -44,19 +37,35 @@
         </ComboBox.ItemTemplate>
       </ComboBox>
     </StackPanel>
-    <TextBlock Text="{Binding Texts.JointCountsHalf}"
-               IsVisible="{Binding HasJointNote}"
-               MaxWidth="240"
-               Margin="0,0,0,8"
-               TextWrapping="Wrap"
-               VerticalAlignment="Center"
-               Foreground="{StaticResource Muted}" />
+    <StackPanel Spacing="4" Margin="0,0,12,0">
+      <Label Content="{Binding Texts.Period}" Target="PeriodBox" Foreground="{StaticResource Muted}" />
+      <ComboBox x:Name="PeriodBox"
+                MinHeight="44" MinWidth="160"
+                ItemsSource="{Binding PeriodItems}"
+                SelectedIndex="{Binding PeriodIndex}"
+                AutomationProperties.Name="{Binding Texts.Period}">
+        <!-- The closed box shows the name alone; the list also says since when "All" is. -->
+        <ComboBox.SelectionBoxItemTemplate>
+          <DataTemplate x:DataType="local:PeriodItem">
+            <TextBlock Text="{Binding Name}" />
+          </DataTemplate>
+        </ComboBox.SelectionBoxItemTemplate>
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="local:PeriodItem">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+              <TextBlock Text="{Binding Name}" />
+              <TextBlock Grid.Column="1" Text="{Binding Since}" Foreground="{StaticResource Muted}" />
+            </Grid>
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+    </StackPanel>
     <TextBlock Text="{Binding Error}"
                IsVisible="{Binding HasError}"
                MaxWidth="360"
-               Margin="0,0,0,8"
+               Margin="0,0,0,4"
                TextWrapping="Wrap"
-               VerticalAlignment="Center"
+               VerticalAlignment="Bottom"
                Foreground="{StaticResource Muted}"
                AutomationProperties.LiveSetting="Polite" />
   </WrapPanel>

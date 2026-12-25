@@ -340,13 +340,25 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         }
         catch (Exception error)
         {
-            // A damaged data page must not stop the app: the table shows the error and the Data
-            // menu with Restore stays reachable.
+            // A damaged data page must not stop the app: the table shows the error, and Restore on
+            // Household stays reachable.
             ReadError = ErrorText.For(Texts, error);
             _read = [];
         }
 
         ApplySearchAndCategory();
+    }
+
+    /// <summary>Reads again, keeping a category and keyword picked for the selected payment but not saved.</summary>
+    public void KeepPick(Action readAgain)
+    {
+        var (id, category, keyword) = (Selected?.Id, CategoryIndex, KeywordText);
+        readAgain();
+        if (id is not null && Selected?.Id == id)
+        {
+            CategoryIndex = category;
+            KeywordText = keyword;
+        }
     }
 
     /// <summary>Saves the picked category for the selected payment only.</summary>
@@ -496,8 +508,9 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         }
 
         _score = session.SuggestionScore();
-        var currentMonth = BalanceSeries.MonthOf(DateOnly.FromDateTime(_clock.GetLocalNow().DateTime));
-        var firstMonth = BalanceSeries.MonthsBefore(currentMonth, _filters.PeriodMonths - 1);
+        var today = DateOnly.FromDateTime(_clock.GetLocalNow().DateTime);
+        var currentMonth = BalanceSeries.MonthOf(today);
+        var firstMonth = BalanceSeries.MonthsBefore(currentMonth, _filters.PeriodMonthsUpTo(currentMonth) - 1);
 
         var read = new List<TransactionRow>();
         foreach (var (account, transaction, fields, categorization, amount) in CategorizedPayments.Of(session, _filters, firstMonth))
@@ -505,9 +518,9 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
             read.Add(new TransactionRow(
                 transaction.Id,
                 account.Id,
-                transaction.BookingDate.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture),
+                DisplayText.Date(transaction.BookingDate, today),
                 transaction.CounterpartyName ?? "-",
-                account.Iban,
+                account.DisplayName(),
                 categorization.Category is { } category ? CategoryNames.Of(Texts, category) : "-",
                 categorization.Why is { } why ? CategoryNames.WhyOf(Texts, why) : "-",
                 AmountText.InCurrency(account.Currency, amount, withCents: true),

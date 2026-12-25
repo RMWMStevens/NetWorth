@@ -7,6 +7,9 @@ public sealed class AccountImportReport
 {
     public required AccountKey Account { get; init; }
 
+    /// <summary>What the screens call the account.</summary>
+    public required string Name { get; init; }
+
     /// <summary>Whose the account is, so the report can name the owner.</summary>
     public required AccountOwner Owner { get; init; }
 

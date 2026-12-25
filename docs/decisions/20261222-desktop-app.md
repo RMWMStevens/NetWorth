@@ -1,6 +1,6 @@
 # Desktop app
 
-Source: the first design of the app, and the install step. Only the owner's decisions are here.
+Source: the first design of the app, the install step, and the look and feel of the app. Only the owner's decisions are here.
 
 ## 1. What draws the windows?
 
@@ -62,3 +62,13 @@ Source: the first design of the app, and the install step. Only the owner's deci
 - No (advised): the instructions say which folder and shortcut to delete, and nothing goes in the registry.
 
 **Why:** not recorded. **Undo:** easy.
+
+## 7. Does the app get a button for the recovery key?
+
+**Decision:** no; the panel says to keep the key on paper (the owner, 2026-12-25).
+
+**Alternatives**
+- **No button (chosen).**
+- A button that makes and shows a new key once: the old one then opens only older backups.
+
+**Why:** nothing changes in how the data is protected. **Undo:** easy, the button can come later.

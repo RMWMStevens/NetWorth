@@ -164,8 +164,8 @@ public sealed class SpendingViewModel : INotifyPropertyChanged
         }
         catch (Exception error)
         {
-            // A damaged data page must not stop the app: the screen shows the error and the Data
-            // menu with Restore stays reachable.
+            // A damaged data page must not stop the app: the screen shows the error, and Restore on
+            // Household stays reachable.
             Error = ErrorText.For(Texts, error);
         }
 
@@ -214,7 +214,7 @@ public sealed class SpendingViewModel : INotifyPropertyChanged
         MonthHeader = BalanceSeries.DateOf(month).ToString("MMMM", CultureInfo.CurrentCulture);
         Title = string.Format(Texts.SpendingIn, SpendingPanels.MonthName(month));
         TotalText = flows is null ? "-" : SpendingPanels.TotalText(flows, month, filter);
-        DataUpToNote = flows is null ? null : SpendingPanels.PaymentsUpToNote(Texts, flows, month);
+        DataUpToNote = flows is null ? null : SpendingPanels.PaymentsUpToNote(Texts, flows, month, _clock);
         PaymentsTitle = string.Format(Texts.PaymentsIn, SpendingPanels.MonthName(month));
         Rows = flows is null ? [] : SpendingPanels.Rows(flows, month, filter, Texts);
         // A month the payments do not reach shows a dash, as in the rest of the screen.
@@ -273,7 +273,7 @@ public sealed class SpendingViewModel : INotifyPropertyChanged
         var month = SpendingPanels.LastFullMonth(_clock);
         if (_flows is { } flows && _selected is { } picked)
         {
-            var months = flows.Known(BalanceSeries.MonthsUpTo(month, _filters.PeriodMonths));
+            var months = flows.Known(BalanceSeries.MonthsUpTo(month, _filters.PeriodMonthsUpTo(month)));
             DetailTitle = string.Format(Texts.CategoryPerMonth, picked.Name);
             Bars = months.Select(shown => new MonthBar(shown, flows.Spending(shown, picked.Category))).ToList();
             // The same average the table holds the month against, so the screen has one.
@@ -288,11 +288,12 @@ public sealed class SpendingViewModel : INotifyPropertyChanged
                 .OrderByDescending(payment => payment.Transaction.BookingDate)
                 .ThenByDescending(payment => payment.Transaction.Id)
                 .ToList();
+            var today = DateOnly.FromDateTime(_clock.GetLocalNow().DateTime);
             Payments = payments.Take(ListedPayments)
                 .Select(payment => new SpendingPaymentRow(
-                    payment.Transaction.BookingDate.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture),
+                    DisplayText.Date(payment.Transaction.BookingDate, today),
                     payment.Transaction.CounterpartyName ?? "-",
-                    payment.Account.Iban,
+                    payment.Account.DisplayName(),
                     AmountText.Euros(payment.AmountCents, withCents: true)))
                 .ToList();
             MorePaymentsText = payments.Count > ListedPayments ? string.Format(Texts.MorePayments, payments.Count - ListedPayments) : null;

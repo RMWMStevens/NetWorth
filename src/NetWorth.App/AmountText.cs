@@ -11,11 +11,21 @@ public static class AmountText
 {
     private static readonly CultureInfo Dutch = CultureInfo.GetCultureInfo("nl-NL");
 
+    /// <summary>
+    /// Whether every amount is written as dots: the Hide amounts button. Per thread, because the
+    /// app writes on its UI thread only, and tests that run side by side must not see each other's.
+    /// </summary>
+    [field: ThreadStatic]
+    public static bool Hidden { get; set; }
+
     public static string Euros(long cents, bool withCents = false) => InCurrency("EUR", cents, withCents);
 
     /// <summary>An amount in its own currency: the euro sign for EUR, the dollar sign for USD, the code for the others.</summary>
     public static string InCurrency(string currency, long cents, bool withCents = false)
     {
+        if (Hidden)
+            return $"{SymbolOf(currency)} •••";
+
         // Round first, so the sign follows the rounded value: -40 cents is € 0, not -€ 0. The
         // rounding stays half to even, the rule the number formatting used before.
         var rounded = Math.Round(cents / 100.0, withCents ? 2 : 0, MidpointRounding.ToEven);
@@ -28,7 +38,8 @@ public static class AmountText
     public static string SignedEuros(long cents)
     {
         var text = Euros(cents);
-        return Math.Round(cents / 100.0, MidpointRounding.ToEven) > 0 ? $"+{text}" : text;
+        // A plus would still tell whether there is more or less.
+        return !Hidden && Math.Round(cents / 100.0, MidpointRounding.ToEven) > 0 ? $"+{text}" : text;
     }
 
     private static string SymbolOf(string currency) => currency switch

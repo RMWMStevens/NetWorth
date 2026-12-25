@@ -1,6 +1,6 @@
 # Screens
 
-Source: the first design of the app, own transfers by IBAN and by hand, and the forecast until the next salary. Only the owner's decisions are here.
+Source: the first design of the app, own transfers by IBAN and by hand, the forecast until the next salary, and the look and feel of the app. Only the owner's decisions are here.
 
 ## 1. Which extras does the app get?
 
@@ -108,3 +108,76 @@ Source: the first design of the app, own transfers by IBAN and by hand, and the 
 - Moved out / Overgeboekt.
 
 **Why:** not recorded. **Undo:** easy, two texts.
+
+## 11. What does the import screen look like?
+
+**Decision:** as drawn: files on top, then the files to import, then the new accounts, Import last; the report is a table with a list of what still needs you. On a wide window files and new accounts stand side by side (the owner, 2026-12-25).
+
+**Alternatives**
+- **As drawn (chosen).**
+- Always one column: a clearer order, more scrolling.
+- A report without the list: gaps only as a mark in the row.
+
+**Why:** the owner expects an order from top to bottom, and the old report was "just a bunch of text". **Undo:** easy.
+
+## 12. How close must a screen be to its mockup?
+
+**Decision:** not an exact copy (the owner, 2026-12-25). The first build was "WAY off".
+
+**Alternatives:** not recorded.
+
+**Why:** not recorded. **Undo:** easy.
+
+## 13. Does the app keep names?
+
+**Decision:** yes, for accounts and people, typed at import or under Household, kept in the encrypted database (the owner, 2026-12-25).
+
+**Alternatives**
+- **Accounts and people (chosen).**
+- Only accounts.
+- No names, with shortened account numbers.
+
+**Why:** not recorded. **Undo:** easy.
+
+## 14. How does the net worth chart look?
+
+**Decision:** four areas, House, Savings, Current and Investments; you mark an account as savings once, until then it is current (the owner, 2026-12-25).
+
+**Alternatives**
+- **Four areas (chosen).**
+- One line with the total.
+- One area per account: hard to read above about five.
+
+**Why:** not recorded. **Undo:** easy.
+
+## 15. How far back do the screens go?
+
+**Decision:** choices that follow the age of the data, with at least "All" (the owner, 2026-12-25).
+
+**Alternatives**
+- **Follow the data (chosen).**
+- 24, 12 or 6 months, as before.
+
+**Why:** the owner's data goes back to December 2018. **Undo:** easy.
+
+## 16. Which period is picked at the start?
+
+**Decision:** the one used last, the first time "All" (the owner, 2026-12-25).
+
+**Alternatives**
+- **The one used last (chosen).**
+- Always "All" (advised).
+- Always the last 24 months, as in the mockup.
+
+**Why:** not recorded. **Undo:** easy.
+
+## 17. May the other screens be built like the first one, and do its help texts stay?
+
+**Decision:** yes, and the three help texts stay (the owner, 2026-12-25).
+
+**Alternatives**
+- **Keep the texts (chosen):** they say things the screen itself does not show; the screen then scrolls a little.
+- Drop the texts: matches the mockup and fits without scrolling.
+- Change something first.
+
+**Why:** not recorded. **Undo:** easy, texts.

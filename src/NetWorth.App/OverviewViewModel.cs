@@ -184,8 +184,8 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         }
         catch (Exception error)
         {
-            // A damaged data page must not stop the app: the screen shows the error and the Data
-            // menu with Restore stays reachable.
+            // A damaged data page must not stop the app: the screen shows the error, and Restore on
+            // Household stays reachable.
             Error = ErrorText.For(Texts, error);
             HasAccounts = false;
             NetWorthText = "-";
@@ -230,8 +230,9 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         var accounts = session?.ListAccounts() ?? [];
         HasAccounts = accounts.Count > 0;
 
-        var currentMonth = BalanceSeries.MonthOf(DateOnly.FromDateTime(_clock.GetLocalNow().DateTime));
-        var period = _filters.PeriodMonths;
+        var today = DateOnly.FromDateTime(_clock.GetLocalNow().DateTime);
+        var currentMonth = BalanceSeries.MonthOf(today);
+        var period = _filters.PeriodMonthsUpTo(currentMonth);
         // Twelve months back always stays in reach, for the comparison of the strip.
         var firstMonth = BalanceSeries.MonthsBefore(currentMonth, Math.Max(period - 1, 12));
         var chartFirst = BalanceSeries.MonthsBefore(currentMonth, period - 1);
@@ -265,9 +266,9 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
                 ? AmountText.InCurrency(account.Currency, (long)Math.Round(share * carried[^1].BalanceCents, MidpointRounding.AwayFromZero), withCents: true)
                 : "-";
             rows.Add(new OverviewAccountRow(
-                account.Iban,
+                account.DisplayName(),
                 account.Owner.NameIn(Texts),
-                dataUpTo?.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture) ?? "-",
+                dataUpTo is { } last ? DisplayText.Date(last, today) : "-",
                 balance));
         }
 
@@ -300,7 +301,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
             rows.Add(new OverviewAccountRow(
                 items.Count > 1 ? Texts.HouseMinusMortgage : HandValueNames.Of(Texts, items[0].Key),
                 row.Key.Owner.NameIn(Texts),
-                row.Max(value => value.Date).ToString("dd-MM-yyyy", CultureInfo.InvariantCulture),
+                DisplayText.Date(row.Max(value => value.Date), today),
                 AmountText.Euros((long)Math.Round(share * last, MidpointRounding.AwayFromZero), withCents: true)));
             HasAccounts = true;
         }
@@ -341,7 +342,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         var month = SpendingPanels.LastFullMonth(_clock);
         LeftOverLabel = string.Format(Texts.LeftOverIn, SpendingPanels.MonthName(month));
         var flows = _flows;
-        DataUpToNote = flows is null ? null : SpendingPanels.PaymentsUpToNote(Texts, flows, month);
+        DataUpToNote = flows is null ? null : SpendingPanels.PaymentsUpToNote(Texts, flows, month, _clock);
         if (flows is null || !HasPayments)
         {
             LeftOverText = "-";

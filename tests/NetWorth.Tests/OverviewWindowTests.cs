@@ -102,7 +102,7 @@ public class OverviewWindowTests
             var chart = overview.GetVisualDescendants().OfType<NetWorthChart>().Single();
             Assert.True(chart.Bounds.Width > 0 && chart.Bounds.Height >= 220, $"the chart is {chart.Bounds.Width}x{chart.Bounds.Height}");
             var drawn = overview.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text).ToList();
-            Assert.Contains(drawn, text => text is not null && text.Contains("NL00TEST0000000001", StringComparison.Ordinal));
+            Assert.Contains(drawn, text => text is not null && text.Contains("Rabobank ··0001", StringComparison.Ordinal));
         }
         finally
         {

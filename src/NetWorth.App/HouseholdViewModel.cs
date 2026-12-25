@@ -11,11 +11,14 @@ namespace NetWorth.App;
 /// them); a wider level says the file is needed again. Below them are the IBANs of own accounts
 /// without a bank file: a payment to or from one is an own transfer.
 /// </summary>
-public sealed class HouseholdViewModel : INotifyPropertyChanged
+public sealed partial class HouseholdViewModel : INotifyPropertyChanged
 {
     private readonly Func<VaultSession?> _session;
     private readonly Func<Texts> _texts;
+    private readonly TimeProvider _clock;
     private AccountRow? _selected;
+    private string _name = "";
+    private int _kindIndex;
     private int _ownerIndex;
     private int _levelIndex;
     private string _transferIban = "";
@@ -29,10 +32,11 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
     // How to say the message, so it follows a language switch.
     private Func<Texts, string>? _ownError;
 
-    public HouseholdViewModel(Func<VaultSession?> session, Func<Texts> texts)
+    public HouseholdViewModel(Func<VaultSession?> session, Func<Texts> texts, TimeProvider? clock = null)
     {
         _session = session;
         _texts = texts;
+        _clock = clock ?? TimeProvider.System;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -54,8 +58,14 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
                 _ownerIndex = (int)value.Account.Owner;
                 _levelIndex = (int)value.Account.Level;
                 _transferIban = value.Account.TransferIban ?? "";
+                _name = value.Account.Name ?? "";
+                _kindIndex = (int)value.Account.Kind;
             }
 
+            Changed(nameof(Name));
+            Changed(nameof(NamePlaceholder));
+            Changed(nameof(KindIndex));
+            Changed(nameof(AsksKind));
             _note = null;
             Error = null;
             Changed(nameof(Selected));
@@ -70,6 +80,38 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
     }
 
     public bool HasSelection => Selected is not null;
+
+    public string Name
+    {
+        get => _name;
+        set
+        {
+            _name = value ?? "";
+            Changed(nameof(Name));
+        }
+    }
+
+    /// <summary>What the account is called while its name is empty.</summary>
+    public string NamePlaceholder => Selected is { } row ? AccountNames.Default(row.Account.Bank, row.Account.Iban) : "";
+
+    public IReadOnlyList<string> KindNames => [Texts.KindCurrent, Texts.KindSavings];
+
+    /// <summary>A Trade Republic account holds investments, so it has no kind to pick.</summary>
+    public bool AsksKind => Selected is { } row && row.Account.Bank != Bank.TradeRepublic;
+
+    public int KindIndex
+    {
+        get => _kindIndex;
+        set
+        {
+            // The combo box reports -1 while its list is replaced (a language switch); keep the value.
+            if (value < 0)
+                return;
+
+            _kindIndex = value;
+            Changed(nameof(KindIndex));
+        }
+    }
 
     /// <summary>A Trade Republic file names no IBAN, so it is typed here.</summary>
     public bool AsksTransferIban => Selected?.Account.Bank == Bank.TradeRepublic;
@@ -232,17 +274,28 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
     /// <summary>Whether an account saves no texts, so a typed IBAN finds its older payments only after a new import.</summary>
     public bool ShowOldPaymentsNote => Accounts.Any(row => row.Account.Level == AccountLevel.AmountsAndCategories);
 
-    /// <summary>Reads the accounts from the database, keeping the selection when it still exists.</summary>
+    /// <summary>Reads the whole screen from the database, when it opens or the database is replaced.</summary>
     public void Refresh()
+    {
+        ReadAccounts();
+        ReadPeople();
+    }
+
+    // Keeps the selection when it still exists. After a save only this is read: reading the names
+    // again would drop one typed but not saved.
+    private void ReadAccounts()
     {
         var session = _session();
         var previousId = Selected?.Id;
         string? failed = null;
         try
         {
+            var today = DateOnly.FromDateTime(_clock.GetLocalNow().DateTime);
             Accounts = session is null
                 ? []
-                : session.ListAccounts().Select(account => new AccountRow(account, () => Texts)).ToList();
+                : session.ListAccounts()
+                    .Select(account => new AccountRow(account, () => Texts, session.FindDates(account.Id), today))
+                    .ToList();
         }
         catch (Exception error)
         {
@@ -373,14 +426,16 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
         var payments = count == 0 ? Texts.OwnIbanNoPayments : count.ToString(CultureInfo.InvariantCulture);
         var name = own.Name.Length == 0 ? "" : $"{own.Name}, ";
         var owner = OwnOwnerNames[IndexOf(own.Owner)];
-        return new OwnIbanRow(own.Iban, own.Name, owner, payments, $"{name}{own.Iban}, {Texts.OwnIbanOwner}: {owner}, {Texts.OwnIbanPayments}: {payments}");
+        var iban = DisplayText.Iban(own.Iban);
+        return new OwnIbanRow(own.Iban, iban, own.Name, owner, payments, $"{name}{iban}, {Texts.OwnIbanOwner}: {owner}, {Texts.OwnIbanPayments}: {payments}");
     }
 
     private static int IndexOf(AccountOwner? owner) => owner is { } said ? (int)said + 1 : 0;
 
     private static AccountOwner? OwnerAt(int index) => index == 0 ? null : (AccountOwner)(index - 1);
 
-    /// <summary>Saves the owner and the level of the selected account, deleting what a stricter level hides.</summary>
+    /// <summary>Saves the name, kind, owner, level and transfer IBAN of the selected account, deleting what a
+    /// stricter level hides.</summary>
     public void Save()
     {
         Error = null;
@@ -434,7 +489,7 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
             }
 
             // A new Account carries the new owner and level, so a failed save leaves the selected
-            // row untouched and a retry sees the stricter step again. Refresh reloads the row.
+            // row untouched and a retry sees the stricter step again. ReadAccounts reloads the row.
             session.UpdateAccount(new Account
             {
                 Id = account.Id,
@@ -444,9 +499,11 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
                 Level = newLevel,
                 Bank = account.Bank,
                 TransferIban = transferIban,
+                Name = Given(_name),
+                Kind = AsksKind ? (AccountKind)_kindIndex : account.Kind,
             });
             transaction.Commit();
-            Refresh();
+            ReadAccounts();
             Note = (int)newLevel < (int)oldLevel ? Texts.LevelWiderNote : Texts.SavedNote;
         }
         catch (Exception error)
@@ -463,14 +520,18 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
         Changed(nameof(OwnError));
         Changed(nameof(OwnerNames));
         Changed(nameof(LevelNames));
+        Changed(nameof(KindNames));
+        Changed(nameof(LastBackupText));
         // The new name lists clear the combo boxes; push the kept indices back into them.
+        Changed(nameof(KindIndex));
         Changed(nameof(OwnerIndex));
         Changed(nameof(LevelIndex));
         Changed(nameof(OwnOwnerNames));
         Changed(nameof(NewOwnerIndex));
         // New rows carry the new language; the same list instance would leave the old words drawn.
         var previousId = Selected?.Id;
-        Accounts = Accounts.Select(row => new AccountRow(row.Account, () => Texts)).ToList();
+        var today = DateOnly.FromDateTime(_clock.GetLocalNow().DateTime);
+        Accounts = Accounts.Select(row => new AccountRow(row.Account, () => Texts, row.Data, today)).ToList();
         Changed(nameof(Accounts));
         _selected = Accounts.FirstOrDefault(row => row.Id == previousId) ?? Accounts.FirstOrDefault();
         Changed(nameof(Selected));

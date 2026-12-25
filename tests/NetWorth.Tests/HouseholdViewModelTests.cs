@@ -63,10 +63,29 @@ public sealed class HouseholdViewModelTests : IDisposable
         model.Refresh();
 
         var row = Assert.Single(model.Accounts);
-        Assert.Contains("NL00TEST0000000001", row.DisplayLine, StringComparison.Ordinal);
-        Assert.Contains(_texts.OwnerMe, row.DisplayLine, StringComparison.Ordinal);
-        Assert.Contains(_texts.LevelEverything, row.DisplayLine, StringComparison.Ordinal);
+        Assert.Equal("Rabobank ··0001", row.Name);
+        Assert.Equal("NL00 TEST 0000 0000 01", row.Iban);
+        Assert.Equal(_texts.OwnerMe, row.OwnerName);
+        Assert.Equal(_texts.LevelEverything, row.LevelName);
         Assert.Same(row, model.Selected);
+    }
+
+    [Fact]
+    public void Save_KeepsTheNameAndTheKind_AndTheNamesTypedButNotSaved()
+    {
+        ImportRabobank();
+        var model = NewModel();
+        model.Refresh();
+        model.Name = " Spaarpot ";
+        model.KindIndex = (int)AccountKind.Savings;
+        model.MyName = "Alex";
+        model.PartnerName = "Sam";
+
+        model.Save();
+
+        var saved = Session.FindAccount("NL00TEST0000000001", "EUR")!;
+        Assert.Equal(("Spaarpot", (AccountKind?)AccountKind.Savings), (saved.Name, saved.Kind));
+        Assert.Equal(("Alex", "Sam"), (model.MyName, model.PartnerName));
     }
 
     [Fact]

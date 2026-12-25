@@ -16,13 +16,13 @@
     <StackPanel IsVisible="{Binding IsFirstRun}" Spacing="12">
       <TextBlock Text="{Binding Texts.FirstRunExplanation}" TextWrapping="Wrap" />
       <StackPanel Orientation="Horizontal" Spacing="8">
-        <Button Content="{Binding Texts.CreateDatabase}" Click="CreateClick" />
+        <Button Classes="main" Content="{Binding Texts.CreateDatabase}" Click="CreateClick" />
         <Button Content="{Binding Texts.RestoreBackup}" Click="RestoreBackupClick" />
       </StackPanel>
     </StackPanel>
 
     <StackPanel IsVisible="{Binding IsKeyShown}" Spacing="12">
-      <TextBlock Text="{Binding Texts.RecoveryKeyTitle}" FontSize="16" FontWeight="SemiBold" />
+      <TextBlock Classes="title" Text="{Binding Texts.RecoveryKeyTitle}" AutomationProperties.HeadingLevel="2" />
       <TextBox Text="{Binding RecoveryKeyText}"
                IsReadOnly="True"
                FontSize="18"
@@ -32,7 +32,8 @@
                  TextWrapping="Wrap"
                  Foreground="{StaticResource Muted}" />
       <CheckBox IsChecked="{Binding WrittenDown}" Content="{Binding Texts.WrittenDown}" />
-      <Button Content="{Binding Texts.Continue}"
+      <Button Classes="main"
+              Content="{Binding Texts.Continue}"
               Click="ContinueClick"
               IsEnabled="{Binding WrittenDown}"
               HorizontalAlignment="Right" />
@@ -48,7 +49,7 @@
                AutomationProperties.Name="{Binding Texts.RecoveryKeyLabel}" />
       <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
         <Button Content="{Binding Texts.RestoreBackup}" Click="RestoreBackupClick" />
-        <Button Content="{Binding Texts.Unlock}" Click="UnlockClick" />
+        <Button Classes="main" Content="{Binding Texts.Unlock}" Click="UnlockClick" />
       </StackPanel>
     </StackPanel>
 
@@ -56,7 +57,7 @@
       <TextBlock Text="{Binding Texts.OpenFailed}" TextWrapping="Wrap" />
       <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
         <Button Content="{Binding Texts.Cancel}" Click="CancelClick" />
-        <Button Content="{Binding Texts.RestoreBackup}" Click="RestoreBackupClick" />
+        <Button Classes="main" Content="{Binding Texts.RestoreBackup}" Click="RestoreBackupClick" />
       </StackPanel>
     </StackPanel>
 
@@ -70,7 +71,7 @@
                AutomationProperties.Name="{Binding Texts.RecoveryKeyLabel}" />
       <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
         <Button Content="{Binding Texts.Cancel}" Click="CancelClick" />
-        <Button Content="{Binding Texts.Restore}" Click="RestoreClick" />
+        <Button Classes="main" Content="{Binding Texts.Restore}" Click="RestoreClick" />
       </StackPanel>
     </StackPanel>
 

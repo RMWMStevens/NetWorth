@@ -73,8 +73,9 @@ public sealed class ImportHouseholdScreenTests
         var accountId = session.FindAccount("NL00TEST0000000001", "EUR")!.Id;
         Assert.True(household.HasSelection);
         Assert.Equal(accountId, household.Selected!.Id);
-        var drawn = householdView.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text).ToList();
-        Assert.Contains(drawn, text => text is not null && text.Contains("Ik, Alles", StringComparison.Ordinal));
+        var drawn = householdView.FindControl<ListBox>("AccountList")!.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text).ToList();
+        Assert.Contains("Ik", drawn);
+        Assert.Contains("Alles", drawn);
 
         // Import: pick a file with a second, new account, choose for it, and switch back.
         main.Selected = main.Screens.Single(item => item.Screen == Screen.Import);
@@ -125,7 +126,7 @@ public sealed class ImportHouseholdScreenTests
             var import = view.GetVisualDescendants().OfType<Button>().First(button => Equals(button.Content, model.Texts.ImportButton));
             Assert.False(import.IsEnabled);
             var drawn = view.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text).ToList();
-            Assert.Contains(string.Format(model.Texts.ChooseOwnerFirst, "NL00TEST0000000001"), drawn);
+            Assert.Contains(string.Format(model.Texts.ChooseOwnerFirst, "NL00 TEST 0000 0000 01"), drawn);
 
             // The owner box starts at "Choose…", is 44 px high and has a name for a screen reader.
             var ownerBox = view.GetVisualDescendants().OfType<ComboBox>().First(box => box.Name == "OwnerBox");
@@ -226,10 +227,10 @@ public sealed class ImportHouseholdScreenTests
         var view = window.FindControl<HouseholdView>("HouseholdView")!;
         Assert.True(view.IsVisible);
         var texts = view.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text).ToList();
-        Assert.Contains(texts, text => text is not null && text.Contains("NL00TEST0000000001", StringComparison.Ordinal));
-        // Owner and level of the account, and whose an IBAN to add is.
+        Assert.Contains("NL00 TEST 0000 0000 01", texts);
+        // The account, its kind, owner and level, and whose an IBAN to add is.
         var comboBoxes = view.GetVisualDescendants().OfType<ComboBox>().Where(box => box.IsEffectivelyVisible).ToList();
-        Assert.Equal(3, comboBoxes.Count);
+        Assert.Equal(5, comboBoxes.Count);
         Assert.All(comboBoxes, box => Assert.True(box.Bounds.Height >= 44, $"a box is {box.Bounds.Height} high"));
         var save = view.FindControl<Button>("SaveButton")!;
         Assert.True(save.Bounds.Height >= 44, $"Save is {save.Bounds.Height} high");
@@ -250,9 +251,13 @@ public sealed class ImportHouseholdScreenTests
         Assert.Equal(model.Texts.OwnIbansTitle, AutomationProperties.GetName(list));
         var item = Assert.Single(list.GetVisualDescendants().OfType<ListBoxItem>());
         Assert.Equal(row.AutomationName, AutomationProperties.GetName(item));
+        // A table row is 30 px high; whose and Remove show once a row is picked.
+        Assert.True(item.Bounds.Height >= 30, $"the row is {item.Bounds.Height} high");
+        model.SelectedOwnIban = row;
+        Settle();
         var remove = view.FindControl<Button>("RemoveOwnIbanButton")!;
         Assert.All(
-            new Control[] { item, remove, add, view.FindControl<TextBox>("NewIbanBox")!, view.FindControl<TextBox>("NewIbanNameBox")!, view.FindControl<ComboBox>("NewOwnerBox")!, view.FindControl<ComboBox>("OwnOwnerBox")! },
+            new Control[] { remove, add, view.FindControl<TextBox>("NewIbanBox")!, view.FindControl<TextBox>("NewIbanNameBox")!, view.FindControl<ComboBox>("NewOwnerBox")!, view.FindControl<ComboBox>("OwnOwnerBox")! },
             control => Assert.True(control.Bounds.Height >= 44, $"{control.Name} is {control.Bounds.Height} high"));
         Assert.Equal(model.Texts.OwnIbanLabel, AutomationProperties.GetName(view.FindControl<TextBox>("NewIbanBox")!));
         Assert.Equal(model.Texts.OwnIbanNameOptional, AutomationProperties.GetName(view.FindControl<TextBox>("NewIbanNameBox")!));

@@ -28,6 +28,17 @@ public sealed class AccountPreview : INotifyPropertyChanged
 
     public AccountKey Account { get; }
 
+    /// <summary>What the screens call the account, null for one that is new.</summary>
+    public string? KnownAs { get; init; }
+
+    /// <summary>The name typed for a new account; empty keeps the default one.</summary>
+    public string Name { get; set; } = "";
+
+    public string NamePlaceholder => AccountNames.Default(TradeRepublicPath is null ? Bank.Rabobank : Bank.TradeRepublic, Account.Iban);
+
+    /// <summary>A Trade Republic account is named where its level is asked: by the file that makes it.</summary>
+    public bool AsksName => TradeRepublicPath is null ? IsNew : AsksLevel;
+
     public int Rows { get; set; }
 
     /// <summary>Whether the owner is asked: the file brings an account the app cannot tell yet.</summary>
@@ -60,7 +71,10 @@ public sealed class AccountPreview : INotifyPropertyChanged
     public bool HasNote => Note is not null;
 
     /// <summary>The file name or IBAN that names this preview in a text.</summary>
-    public string PreviewName => TradeRepublicPath is { } path ? Path.GetFileName(path) : Account.Iban;
+    public string PreviewName => TradeRepublicPath is { } path ? Path.GetFileName(path) : Number;
+
+    // Trade Republic names no IBAN, so what stands for it stays as it is.
+    private string Number => TradeRepublicPath is null ? DisplayText.Iban(Account.Iban) : Account.Iban;
 
     public bool AsksLevel => IsNew && Owner is { } owner && !LevelAskedAbove && !OwnersWithAccount.Contains(owner);
 
@@ -75,6 +89,7 @@ public sealed class AccountPreview : INotifyPropertyChanged
 
             _levelAskedAbove = value;
             Changed(nameof(AsksLevel));
+            Changed(nameof(AsksName));
         }
     }
 
@@ -82,18 +97,27 @@ public sealed class AccountPreview : INotifyPropertyChanged
 
     public Texts Texts => _texts();
 
-    public string Summary => TradeRepublicPath is { } path
-        ? string.Create(CultureInfo.InvariantCulture, $"{Path.GetFileName(path)}: {Account.Iban} ({Account.Currency}), {string.Format(Texts.RowsCount, Rows)}")
-        : string.Create(CultureInfo.InvariantCulture, $"{Account.Iban} ({Account.Currency}): {string.Format(Texts.RowsCount, Rows)}");
+    /// <summary>The account by its name, or a new one by its IBAN, and how many rows the file has for it.</summary>
+    public string Summary
+    {
+        get
+        {
+            var account = KnownAs ?? string.Create(CultureInfo.InvariantCulture, $"{Number} ({Account.Currency})");
+            var rows = string.Format(Texts.RowsCount, Rows);
+            return TradeRepublicPath is { } path ? $"{Path.GetFileName(path)}: {account}, {rows}" : $"{account}: {rows}";
+        }
+    }
 
     public IReadOnlyList<string> OwnerNames => [Texts.OwnerChoose, Texts.OwnerMe, Texts.OwnerPartner, Texts.OwnerBoth];
 
     public IReadOnlyList<string> LevelNames => [Texts.LevelEverything, Texts.LevelAmountsAndCategories, Texts.LevelBalancesOnly];
 
     // The screen reader reads these names; with several new accounts the IBAN says which one.
-    public string OwnerBoxName => string.Create(CultureInfo.InvariantCulture, $"{Texts.OwnerLabel} ({Account.Iban})");
+    public string OwnerBoxName => $"{Texts.OwnerLabel} ({Number})";
 
-    public string LevelBoxName => string.Create(CultureInfo.InvariantCulture, $"{Texts.LevelLabel} ({Account.Iban})");
+    public string LevelBoxName => $"{Texts.LevelLabel} ({Number})";
+
+    public string NameBoxName => $"{Texts.NameLabel} ({Number})";
 
     public int OwnerIndex
     {
@@ -108,6 +132,7 @@ public sealed class AccountPreview : INotifyPropertyChanged
             Changed(nameof(OwnerIndex));
             Changed(nameof(OwnerChosen));
             Changed(nameof(AsksLevel));
+            Changed(nameof(AsksName));
         }
     }
 
@@ -146,6 +171,7 @@ public sealed class AccountPreview : INotifyPropertyChanged
         Changed(nameof(LevelNames));
         Changed(nameof(OwnerBoxName));
         Changed(nameof(LevelBoxName));
+        Changed(nameof(NameBoxName));
         // The new name lists clear the combo boxes; push the kept indices back into them.
         Changed(nameof(OwnerIndex));
         Changed(nameof(LevelIndex));

@@ -97,8 +97,8 @@ public sealed class SharedAccountViewModel : INotifyPropertyChanged
         }
         catch (Exception error)
         {
-            // A damaged data page must not stop the app: the screen shows the error and the Data
-            // menu with Restore stays reachable.
+            // A damaged data page must not stop the app: the screen shows the error, and Restore on
+            // Household stays reachable.
             _split = null;
             Error = ErrorText.For(Texts, error);
         }
@@ -150,7 +150,7 @@ public sealed class SharedAccountViewModel : INotifyPropertyChanged
         }
 
         var month = SpendingPanels.LastFullMonth(_clock);
-        var months = BalanceSeries.MonthsUpTo(month, _filters.PeriodMonths);
+        var months = BalanceSeries.MonthsUpTo(month, _filters.PeriodMonthsUpTo(month));
         var shown = months.ToHashSet(StringComparer.Ordinal);
         var jointIds = joint.Select(account => account.Id).ToHashSet();
         var payments = CategorizedPayments.Of(session, account => account.Currency == "EUR" ? 1.0 : 0.0).ToList();
@@ -205,12 +205,12 @@ public sealed class SharedAccountViewModel : INotifyPropertyChanged
         var partner = SpendingPanels.FlowsOf(payments.Where(payment => payment.Account.Owner == AccountOwner.Partner));
         // The one whose payments stop first is the one that leaves the numbers short.
         var stopsFirst = new[] { onJointFlows, mine, partner }.Where(flows => flows.LastDate is not null).MinBy(flows => flows.LastDate);
-        if (stopsFirst is not null && SpendingPanels.PaymentsUpToNote(Texts, stopsFirst, month) is { } upTo)
+        if (stopsFirst is not null && SpendingPanels.PaymentsUpToNote(Texts, stopsFirst, month, _clock) is { } upTo)
         {
             notes.Add(upTo);
         }
 
-        Title = string.Format(Texts.JointTitle, _filters.PeriodMonths);
+        Title = months.Count == 1 ? Texts.JointTitleOneMonth : string.Format(Texts.JointTitle, months.Count);
         CostsText = string.Format(Texts.CostsTotal, AmountText.Euros(split.CostCents));
         // Without any account that saves the payee nobody is known to have paid in: a 0 would be wrong.
         SplitParts? paid = joint.Any(account => account.Level == AccountLevel.Everything) ? split.PaidIn : null;

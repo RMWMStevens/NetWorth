@@ -37,8 +37,9 @@ public sealed class SpendingViewModelTests : IDisposable
 
     private (SpendingViewModel Model, FiltersViewModel Filters) NewModel()
     {
-        var filters = new FiltersViewModel(() => Session, () => _texts);
-        var model = new SpendingViewModel(() => Session, () => _texts, filters, new FixedClock(2026, 12, 24));
+        var clock = new FixedClock(2026, 12, 24);
+        var filters = new FiltersViewModel(() => Session, () => _texts, clock);
+        var model = new SpendingViewModel(() => Session, () => _texts, filters, clock);
         filters.Refresh();
         model.Refresh();
         return (model, filters);
@@ -88,7 +89,7 @@ public sealed class SpendingViewModelTests : IDisposable
         Assert.Equal([new MonthBar("2026-09", 20_000), new MonthBar("2026-10", 23_000), new MonthBar("2026-11", 17_000)], model.Bars);
         // The line is the average the table holds November against: September and October.
         Assert.Equal(21_500, model.AverageCents);
-        Assert.Equal(["20-11-2026", "04-11-2026"], model.Payments.Select(row => row.Date));
+        Assert.Equal(["20 Nov", "4 Nov"], model.Payments.Select(row => row.Date));
         Assert.Equal("Bakker Voorbeeld", model.Payments[1].Payee);
         Assert.Equal(AmountText.Euros(-10_000, withCents: true), model.Payments[1].Amount);
         Assert.False(model.HasMorePayments);
@@ -177,11 +178,11 @@ public sealed class SpendingViewModelTests : IDisposable
         var (model, filters) = NewModel();
         Assert.Equal(AmountText.Euros(112_000), model.TotalText);
 
-        filters.AccountIndex = filters.AccountNames.ToList().IndexOf(other.Iban);
+        filters.AccountIndex = filters.AccountNames.ToList().IndexOf(other.DisplayName());
 
         Assert.Equal(AmountText.Euros(5_000), model.TotalText);
         Assert.Equal(AmountText.Euros(5_000), model.YearRows[^1].Total);
-        Assert.Equal(["08-11-2026"], model.Payments.Select(row => row.Date));
+        Assert.Equal(["8 Nov"], model.Payments.Select(row => row.Date));
     }
 
     [Fact]
@@ -192,7 +193,7 @@ public sealed class SpendingViewModelTests : IDisposable
         var (model, filters) = NewModel();
         Assert.Equal(11, model.Bars.Count);
 
-        filters.PeriodIndex = 2;
+        filters.PeriodIndex = 1;
 
         Assert.Equal(6, model.Bars.Count);
         Assert.Equal("2026-06", model.Bars[0].Month);
@@ -219,7 +220,7 @@ public sealed class SpendingViewModelTests : IDisposable
 
         var (model, _) = NewModel();
 
-        Assert.Equal(string.Format(_texts.PaymentsUpTo, "10-10-2026"), model.DataUpToNote);
+        Assert.Equal(string.Format(_texts.PaymentsUpTo, "10 Oct"), model.DataUpToNote);
         Assert.Equal("-", model.TotalText);
         var groceries = RowOf(model, Category.Groceries);
         Assert.Equal("-", groceries.Amount);
@@ -249,7 +250,7 @@ public sealed class SpendingViewModelTests : IDisposable
         var (model, filters) = NewModel();
 
         // The last 6 months start in June, after the newest payment; the average still has March.
-        filters.PeriodIndex = 2;
+        filters.PeriodIndex = 1;
 
         Assert.Empty(model.Bars);
         Assert.NotNull(model.AverageCents);

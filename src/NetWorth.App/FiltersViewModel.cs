@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using Avalonia;
 using NetWorth.DAL;
 using NetWorth.Lib;
@@ -13,21 +14,33 @@ namespace NetWorth.App;
 /// </summary>
 public sealed class FiltersViewModel : INotifyPropertyChanged
 {
-    private static readonly int[] Periods = [24, 12, 6];
+    // The periods under "All", in months; "All" itself is 0.
+    private static readonly int[] Steps = [60, 36, 24, 12, 6];
+    private const int All = 0;
 
     private readonly Func<VaultSession?> _session;
     private readonly Func<Texts> _texts;
+    private readonly TimeProvider _clock;
     private int _personIndex;
     private int _accountIndex;
-    private int _periodIndex;
     private int _categoryIndex;
     private long[] _accountIds = [];
-    public FiltersViewModel(Func<VaultSession?> session, Func<Texts> texts)
+    private int _period = All;
+    // The session the saved period was read from: a restore brings another one.
+    private VaultSession? _periodReadFrom;
+    private int[] _offered = [All];
+    private Dictionary<long, (AccountOwner Owner, DateOnly? From)> _firstDates = [];
+    private List<(AccountOwner Owner, DateOnly Date)> _typedDates = [];
+    private DateOnly? _allStart;
+
+    public FiltersViewModel(Func<VaultSession?> session, Func<Texts> texts, TimeProvider? clock = null)
     {
         _session = session;
         _texts = texts;
+        _clock = clock ?? TimeProvider.System;
         AccountNames = [texts().AllAccounts];
         CategoryItems = BuildCategoryItems(texts());
+        PeriodItems = [new PeriodItem(texts().PeriodAll, null)];
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -60,7 +73,7 @@ public sealed class FiltersViewModel : INotifyPropertyChanged
             _accountIndex = 0;
             Notify(nameof(PersonIndex));
             Notify(nameof(Person));
-            Notify(nameof(HasJointNote));
+            NotifyJointNote();
             Refresh();
             Changed?.Invoke();
         }
@@ -82,6 +95,7 @@ public sealed class FiltersViewModel : INotifyPropertyChanged
             _accountIndex = value;
             Notify(nameof(AccountIndex));
             Notify(nameof(AccountId));
+            BuildPeriods();
             Changed?.Invoke();
         }
     }
@@ -93,24 +107,36 @@ public sealed class FiltersViewModel : INotifyPropertyChanged
     public double ShareOf(Account account) =>
         AccountId is { } id && account.Id != id ? 0 : Shares.Of(account.Owner, Person);
 
-    public IReadOnlyList<string> PeriodNames => Periods.Select(months => string.Format(Texts.LastMonths, months)).ToList();
+    /// <summary>"All", then the shorter periods that are shorter than all there is.</summary>
+    public IReadOnlyList<PeriodItem> PeriodItems { get; private set; }
 
     public int PeriodIndex
     {
-        get => _periodIndex;
+        get => Array.IndexOf(_offered, _period);
         set
         {
-            if (value < 0 || value == _periodIndex)
+            if (value < 0 || value >= _offered.Length || _offered[value] == _period)
                 return;
 
-            _periodIndex = value;
+            _period = _offered[value];
             Notify(nameof(PeriodIndex));
-            Notify(nameof(PeriodMonths));
+            SavePeriod();
             Changed?.Invoke();
         }
     }
 
-    public int PeriodMonths => Periods[_periodIndex];
+    /// <summary>How many months the picked period holds when it ends with the given month.</summary>
+    public int PeriodMonthsUpTo(string lastMonth)
+    {
+        if (_period != All)
+            return _period;
+
+        if (_allStart is not { } start)
+            return 1;
+
+        var last = BalanceSeries.DateOf(lastMonth);
+        return Math.Max(1, ((last.Year - start.Year) * 12) + last.Month - start.Month + 1);
+    }
 
     /// <summary>The category filter lines: the groups with their categories, then income, own transfer and Moved.</summary>
     public IReadOnlyList<CategoryFilterItem> CategoryItems { get; private set; }
@@ -141,11 +167,23 @@ public sealed class FiltersViewModel : INotifyPropertyChanged
         set
         {
             field = value;
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasJointNote)));
+            NotifyJointNote();
         }
     }
 
     public bool HasJointNote => Person != PersonFilter.Household && !HidesJointNote;
+
+    // The note sits in the Person label: a line of its own would make the bar higher.
+    public string PersonLabel => HasJointNote ? Texts.PersonJointHalf : Texts.Person;
+
+    public string PersonHelp => HasJointNote ? Texts.JointCountsHalf : "";
+
+    private void NotifyJointNote()
+    {
+        Notify(nameof(HasJointNote));
+        Notify(nameof(PersonLabel));
+        Notify(nameof(PersonHelp));
+    }
 
     public string? Error { get; private set; }
 
@@ -157,21 +195,37 @@ public sealed class FiltersViewModel : INotifyPropertyChanged
         Error = null;
         try
         {
-            var accounts = _session()?.ListAccounts() ?? [];
+            var session = _session();
+            var accounts = session?.ListAccounts() ?? [];
+            if (session != _periodReadFrom)
+            {
+                _period = session?.FindMetaValue(SettingKeys.Period) is { } saved
+                    && int.TryParse(saved.Value, CultureInfo.InvariantCulture, out var months)
+                    && Steps.Contains(months) ? months : All;
+                _periodReadFrom = session;
+            }
+
+            _firstDates = accounts.ToDictionary(account => account.Id, account => (account.Owner, session!.FindDates(account.Id).From));
+            _typedDates = (session?.ListHandValues() ?? [])
+                .Where(value => HandValues.CountsInNetWorth(value.Kind))
+                .Select(value => (value.Owner, value.Date))
+                .ToList();
             var visible = accounts.Where(account => Shares.Of(account.Owner, Person) > 0).ToList();
             var previousId = AccountId;
             _accountIds = visible.Select(account => account.Id).ToArray();
-            AccountNames = [Texts.AllAccounts, .. visible.Select(account => account.Iban)];
+            AccountNames = [Texts.AllAccounts, .. visible.Select(account => account.DisplayName())];
             _accountIndex = previousId is { } id && _accountIds.Contains(id) ? Array.IndexOf(_accountIds, id) + 1 : 0;
         }
         catch (Exception error)
         {
-            // A damaged data page must not stop the app: the bar shows the error and the Data menu
-            // with Restore stays reachable.
+            // A damaged data page must not stop the app: the bar shows the error, and Restore on
+            // Household stays reachable.
             Error = ErrorText.For(Texts, error);
             _accountIds = [];
             AccountNames = [Texts.AllAccounts];
             _accountIndex = 0;
+            _firstDates = [];
+            _typedDates = [];
         }
 
         Notify(nameof(AccountNames));
@@ -179,6 +233,43 @@ public sealed class FiltersViewModel : INotifyPropertyChanged
         Notify(nameof(AccountId));
         Notify(nameof(Error));
         Notify(nameof(HasError));
+        BuildPeriods();
+    }
+
+    // The list follows the person and the account picked. A picked period that the list does not
+    // offer becomes "All"; the saved one stays.
+    private void BuildPeriods()
+    {
+        _allStart = AccountId is { } id
+            ? _firstDates.GetValueOrDefault(id).From
+            : PeriodStart.Of(_firstDates.Values, _typedDates, Person);
+        var today = DateOnly.FromDateTime(_clock.GetLocalNow().DateTime);
+        var all = _allStart is { } start
+            ? ((today.Year - start.Year) * 12) + today.Month - start.Month + 1
+            : 0;
+        _offered = [All, .. Steps.Where(step => step < all)];
+        if (!_offered.Contains(_period))
+            _period = All;
+
+        var since = _allStart is { } from ? string.Format(Texts.PeriodSince, DisplayText.Date(from, today)) : null;
+        PeriodItems = _offered.Select(step => step == All ? new PeriodItem(Texts.PeriodAll, since)
+            : new PeriodItem(step >= 36 ? string.Format(Texts.LastYears, step / 12) : string.Format(Texts.LastMonths, step), null)).ToList();
+        Notify(nameof(PeriodItems));
+        Notify(nameof(PeriodIndex));
+    }
+
+    private void SavePeriod()
+    {
+        try
+        {
+            _session()?.SetMetaValue(SettingKeys.Period, _period.ToString(CultureInfo.InvariantCulture));
+        }
+        catch (Exception error)
+        {
+            Error = ErrorText.For(Texts, error);
+            Notify(nameof(Error));
+            Notify(nameof(HasError));
+        }
     }
 
     /// <summary>Re-builds every text after a language switch.</summary>
@@ -186,7 +277,7 @@ public sealed class FiltersViewModel : INotifyPropertyChanged
     {
         Notify(nameof(Texts));
         Notify(nameof(PersonNames));
-        Notify(nameof(PeriodNames));
+        NotifyJointNote();
         CategoryItems = BuildCategoryItems(Texts);
         Notify(nameof(CategoryItems));
         Refresh();

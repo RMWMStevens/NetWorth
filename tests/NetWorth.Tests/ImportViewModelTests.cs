@@ -1,3 +1,4 @@
+using System.Globalization;
 using NetWorth.App;
 using NetWorth.DAL;
 using NetWorth.Lib;
@@ -19,7 +20,10 @@ public sealed class ImportViewModelTests : IDisposable
 
     private VaultSession Session => _session ??= MemoryDatabase.Open();
 
-    private ImportViewModel NewModel() => new(() => Session, () => Texts.For(_language));
+    // A fixed year, and the culture of the language as MainViewModel sets it, so dates read the same.
+    public ImportViewModelTests() => CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-GB");
+
+    private ImportViewModel NewModel() => new(() => Session, () => Texts.For(_language), new FixedClock(2026, 3, 15));
 
     private string CopyOf(string name)
     {
@@ -51,7 +55,7 @@ public sealed class ImportViewModelTests : IDisposable
         // Nothing proves whose the account is, so nothing is filled in and Import waits.
         Assert.False(preview.OwnerChosen);
         Assert.False(model.CanImport);
-        Assert.Equal(string.Format(model.Texts.ChooseOwnerFirst, "NL00TEST0000000001"), model.ImportHint);
+        Assert.Equal(string.Format(model.Texts.ChooseOwnerFirst, "NL00 TEST 0000 0000 01"), model.ImportHint);
 
         preview.ChooseOwner(AccountOwner.Me);
         Assert.True(model.CanImport);
@@ -135,7 +139,7 @@ public sealed class ImportViewModelTests : IDisposable
         model.Import();
 
         Assert.NotNull(model.Report);
-        Assert.Contains("10-01-2026", model.Report, StringComparison.Ordinal);
+        Assert.Contains("10 Jan", model.Report, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -215,6 +219,6 @@ public sealed class ImportViewModelTests : IDisposable
         var preview = Assert.Single(model.Accounts);
         Assert.False(preview.OwnerChosen);
         Assert.False(model.CanImport);
-        Assert.Equal(string.Format(model.Texts.ChooseOwnerFirst, "NL00TEST0000000009"), model.ImportHint);
+        Assert.Equal(string.Format(model.Texts.ChooseOwnerFirst, "NL00 TEST 0000 0000 09"), model.ImportHint);
     }
 }

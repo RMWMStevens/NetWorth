@@ -17,29 +17,22 @@
                    Foreground="{StaticResource Muted}" />
 
         <Grid x:Name="Layout" ColumnDefinitions="2*,*" ColumnSpacing="12" RowSpacing="12">
-          <Border x:Name="CostsPanel" Grid.Column="0"
-                  Background="{StaticResource Surface}"
-                  BorderBrush="{StaticResource Line}"
-                  BorderThickness="1"
-                  CornerRadius="5"
-                  Padding="16,12"
-                  VerticalAlignment="Top">
+          <Border x:Name="CostsPanel" Grid.Column="0" Classes="panel" VerticalAlignment="Top">
             <StackPanel Spacing="8">
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="{Binding Texts.FixedCostsTitle}" FontSize="16" FontWeight="SemiBold" AutomationProperties.HeadingLevel="2" TextWrapping="Wrap" />
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <TextBlock Classes="title" Text="{Binding Texts.FixedCostsTitle}" AutomationProperties.HeadingLevel="2" />
                 <TextBlock Grid.Column="1" Text="{Binding TotalText}" FontSize="16" FontWeight="Bold" />
               </Grid>
-              <TextBlock Text="{Binding Texts.NoFixedCosts}"
-                         IsVisible="{Binding HasNoRows}"
-                         TextWrapping="Wrap"
-                         Foreground="{StaticResource Muted}" />
+              <TextBlock Classes="muted"
+                         Text="{Binding Texts.NoFixedCosts}"
+                         IsVisible="{Binding HasNoRows}" />
               <!-- Focusable, so the arrow keys reach the columns that a narrow window cuts off. -->
               <ScrollViewer x:Name="CostScroll"
                             IsVisible="{Binding HasRows}"
                             HorizontalScrollBarVisibility="Auto"
                             VerticalScrollBarVisibility="Disabled"
                             Focusable="True"
-                            KeyDown="CostScrollKeyDown"
+                            local:SidewaysScroll.ArrowKeys="True"
                             AutomationProperties.Name="{Binding Texts.FixedCostsTitle}">
                 <ScrollViewer.FocusAdorner>
                   <FocusAdornerTemplate>
@@ -47,63 +40,60 @@
                   </FocusAdornerTemplate>
                 </ScrollViewer.FocusAdorner>
                 <StackPanel x:Name="CostTable" Grid.IsSharedSizeScope="True" MinWidth="900">
-                  <Grid MinHeight="30">
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="*" />
-                      <ColumnDefinition Width="Auto" SharedSizeGroup="CostCategory" />
-                      <ColumnDefinition Width="Auto" SharedSizeGroup="CostAccount" />
-                      <ColumnDefinition Width="Auto" SharedSizeGroup="CostDay" />
-                      <ColumnDefinition Width="Auto" SharedSizeGroup="CostChange" />
-                      <ColumnDefinition Width="Auto" SharedSizeGroup="CostMonth" />
-                      <ColumnDefinition Width="Auto" SharedSizeGroup="CostYear" />
-                    </Grid.ColumnDefinitions>
-                    <Grid.Styles>
-                      <Style Selector="TextBlock">
-                        <Setter Property="Foreground" Value="{StaticResource Muted}" />
-                        <Setter Property="VerticalAlignment" Value="Center" />
-                        <Setter Property="Margin" Value="12,0,0,0" />
-                      </Style>
-                    </Grid.Styles>
-                    <TextBlock Text="{Binding Texts.Payee}" Margin="0" />
-                    <TextBlock Grid.Column="1" Text="{Binding Texts.Category}" />
-                    <TextBlock Grid.Column="2" Text="{Binding Texts.Account}" />
-                    <TextBlock Grid.Column="3" Text="{Binding Texts.Day}" />
-                    <TextBlock Grid.Column="4" Text="{Binding Texts.AgainstAYearAgo}" />
-                    <TextBlock Grid.Column="5" Text="{Binding Texts.PerMonth}" HorizontalAlignment="Right" />
-                    <TextBlock Grid.Column="6" Text="{Binding Texts.PerYear}" HorizontalAlignment="Right" />
-                  </Grid>
+                  <Border Classes="row">
+                    <Grid ColumnSpacing="12">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="CostCategory" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="CostAccount" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="CostDay" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="CostChange" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="CostMonth" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="CostYear" />
+                      </Grid.ColumnDefinitions>
+                      <TextBlock Classes="cell head" Text="{Binding Texts.Payee}" />
+                      <TextBlock Grid.Column="1" Classes="cell head" Text="{Binding Texts.Category}" />
+                      <TextBlock Grid.Column="2" Classes="cell head" Text="{Binding Texts.Account}" />
+                      <TextBlock Grid.Column="3" Classes="cell head" Text="{Binding Texts.Day}" />
+                      <TextBlock Grid.Column="4" Classes="cell head" Text="{Binding Texts.AgainstAYearAgo}" />
+                      <TextBlock Grid.Column="5" Classes="cell head" Text="{Binding Texts.PerMonth}" HorizontalAlignment="Right" />
+                      <TextBlock Grid.Column="6" Classes="cell head" Text="{Binding Texts.PerYear}" HorizontalAlignment="Right" />
+                    </Grid>
+                  </Border>
                   <ItemsControl ItemsSource="{Binding Rows}" AutomationProperties.Name="{Binding Texts.FixedCostsTitle}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="local:FixedCostRow">
-                        <Grid MinHeight="30">
-                          <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" SharedSizeGroup="CostCategory" />
-                            <ColumnDefinition Width="Auto" SharedSizeGroup="CostAccount" />
-                            <ColumnDefinition Width="Auto" SharedSizeGroup="CostDay" />
-                            <ColumnDefinition Width="Auto" SharedSizeGroup="CostChange" />
-                            <ColumnDefinition Width="Auto" SharedSizeGroup="CostMonth" />
-                            <ColumnDefinition Width="Auto" SharedSizeGroup="CostYear" />
-                          </Grid.ColumnDefinitions>
-                          <TextBlock Text="{Binding Payee}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                          <TextBlock Grid.Column="1" Text="{Binding Category}" VerticalAlignment="Center" Margin="12,0,0,0" />
-                          <TextBlock Grid.Column="2" Text="{Binding Account}" VerticalAlignment="Center" Margin="12,0,0,0" />
-                          <TextBlock Grid.Column="3" Text="{Binding Day}" VerticalAlignment="Center" Margin="12,0,0,0" />
-                          <TextBlock Grid.Column="4" Text="{Binding Change}" VerticalAlignment="Center" Margin="12,0,0,0"
-                                     Classes.Bad="{Binding IsMore}"
-                                     Classes.Good="{Binding IsLess}">
-                            <TextBlock.Styles>
-                              <Style Selector="TextBlock.Bad">
-                                <Setter Property="Foreground" Value="{StaticResource Bad}" />
-                              </Style>
-                              <Style Selector="TextBlock.Good">
-                                <Setter Property="Foreground" Value="{StaticResource Good}" />
-                              </Style>
-                            </TextBlock.Styles>
-                          </TextBlock>
-                          <TextBlock Grid.Column="5" Text="{Binding PerMonth}" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="12,0,0,0" />
-                          <TextBlock Grid.Column="6" Text="{Binding PerYear}" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="12,0,0,0" />
-                        </Grid>
+                        <Border Classes="row">
+                          <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="*" />
+                              <ColumnDefinition Width="Auto" SharedSizeGroup="CostCategory" />
+                              <ColumnDefinition Width="Auto" SharedSizeGroup="CostAccount" />
+                              <ColumnDefinition Width="Auto" SharedSizeGroup="CostDay" />
+                              <ColumnDefinition Width="Auto" SharedSizeGroup="CostChange" />
+                              <ColumnDefinition Width="Auto" SharedSizeGroup="CostMonth" />
+                              <ColumnDefinition Width="Auto" SharedSizeGroup="CostYear" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Classes="cell" Text="{Binding Payee}" />
+                            <TextBlock Grid.Column="1" Classes="cell" Text="{Binding Category}" />
+                            <TextBlock Grid.Column="2" Classes="cell" Text="{Binding Account}" />
+                            <TextBlock Grid.Column="3" Classes="cell" Text="{Binding Day}" />
+                            <TextBlock Grid.Column="4" Classes="cell" Text="{Binding Change}"
+                                       Classes.Bad="{Binding IsMore}"
+                                       Classes.Good="{Binding IsLess}">
+                              <TextBlock.Styles>
+                                <Style Selector="TextBlock.Bad">
+                                  <Setter Property="Foreground" Value="{StaticResource Bad}" />
+                                </Style>
+                                <Style Selector="TextBlock.Good">
+                                  <Setter Property="Foreground" Value="{StaticResource Good}" />
+                                </Style>
+                              </TextBlock.Styles>
+                            </TextBlock>
+                            <TextBlock Grid.Column="5" Classes="cell" Text="{Binding PerMonth}" HorizontalAlignment="Right" />
+                            <TextBlock Grid.Column="6" Classes="cell" Text="{Binding PerYear}" HorizontalAlignment="Right" />
+                          </Grid>
+                        </Border>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
@@ -112,54 +102,49 @@
             </StackPanel>
           </Border>
 
-          <Border x:Name="SidePanel" Grid.Column="1"
-                  Background="{StaticResource Surface}"
-                  BorderBrush="{StaticResource Line}"
-                  BorderThickness="1"
-                  CornerRadius="5"
-                  Padding="16,12"
-                  VerticalAlignment="Top">
+          <Border x:Name="SidePanel" Grid.Column="1" Classes="panel" VerticalAlignment="Top">
             <StackPanel Spacing="8">
-              <TextBlock Text="{Binding Texts.ShareOfIncome}" FontSize="16" FontWeight="SemiBold" AutomationProperties.HeadingLevel="2" />
+              <TextBlock Classes="title" Text="{Binding Texts.ShareOfIncome}" AutomationProperties.HeadingLevel="2" />
               <TextBlock Text="{Binding ShareText}" TextWrapping="Wrap" />
 
-              <TextBlock Text="{Binding Texts.StillToCome}" FontSize="16" FontWeight="SemiBold" AutomationProperties.HeadingLevel="2" TextWrapping="Wrap" />
-              <TextBlock Text="{Binding Texts.NothingToCome}"
-                         IsVisible="{Binding HasNoUpcoming}"
-                         TextWrapping="Wrap"
-                         Foreground="{StaticResource Muted}" />
+              <TextBlock Classes="title" Text="{Binding Texts.StillToCome}" AutomationProperties.HeadingLevel="2" />
+              <TextBlock Classes="muted"
+                         Text="{Binding Texts.NothingToCome}"
+                         IsVisible="{Binding HasNoUpcoming}" />
               <StackPanel IsVisible="{Binding HasUpcoming}" Grid.IsSharedSizeScope="True">
-                <Grid MinHeight="30">
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" SharedSizeGroup="UpcomingDay" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" SharedSizeGroup="UpcomingAmount" />
-                  </Grid.ColumnDefinitions>
-                  <TextBlock Text="{Binding Texts.Day}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,12,0" />
-                  <TextBlock Grid.Column="1" Text="{Binding Texts.Payee}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="2" Text="{Binding Texts.Amount}" Foreground="{StaticResource Muted}" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                </Grid>
+                <Border Classes="row">
+                  <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="UpcomingDay" />
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="UpcomingAmount" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Classes="cell head" Text="{Binding Texts.Day}" />
+                    <TextBlock Grid.Column="1" Classes="cell head" Text="{Binding Texts.Payee}" />
+                    <TextBlock Grid.Column="2" Classes="cell head" Text="{Binding Texts.Amount}" HorizontalAlignment="Right" />
+                  </Grid>
+                </Border>
                 <ItemsControl ItemsSource="{Binding Upcoming}" AutomationProperties.Name="{Binding Texts.StillToCome}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="local:UpcomingCostRow">
-                      <Grid MinHeight="30">
-                        <Grid.ColumnDefinitions>
-                          <ColumnDefinition Width="Auto" SharedSizeGroup="UpcomingDay" />
-                          <ColumnDefinition Width="*" />
-                          <ColumnDefinition Width="Auto" SharedSizeGroup="UpcomingAmount" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="{Binding Day}" VerticalAlignment="Center" Margin="0,0,12,0" />
-                        <TextBlock Grid.Column="1" Text="{Binding Payee}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
-                        <TextBlock Grid.Column="2" Text="{Binding Amount}" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                      </Grid>
+                      <Border Classes="row">
+                        <Grid ColumnSpacing="12">
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="UpcomingDay" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="UpcomingAmount" />
+                          </Grid.ColumnDefinitions>
+                          <TextBlock Classes="cell" Text="{Binding Day}" />
+                          <TextBlock Grid.Column="1" Classes="cell" Text="{Binding Payee}" />
+                          <TextBlock Grid.Column="2" Classes="cell" Text="{Binding Amount}" HorizontalAlignment="Right" />
+                        </Grid>
+                      </Border>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
               </StackPanel>
 
-              <TextBlock Text="{Binding Texts.HowFixedCostsAreFound}"
-                         TextWrapping="Wrap"
-                         Foreground="{StaticResource Muted}" />
+              <TextBlock Classes="muted" Text="{Binding Texts.HowFixedCostsAreFound}" />
             </StackPanel>
           </Border>
         </Grid>

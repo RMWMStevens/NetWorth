@@ -8,17 +8,42 @@ public sealed class AccountRow
 {
     private readonly Func<Texts> _texts;
 
-    public AccountRow(Account account, Func<Texts> texts)
+    private readonly DateOnly _today;
+
+    public AccountRow(Account account, Func<Texts> texts, (DateOnly? From, DateOnly? UpTo) data, DateOnly today)
     {
         Account = account;
         _texts = texts;
+        Data = data;
+        _today = today;
     }
 
     public Account Account { get; }
 
     public long Id => Account.Id;
 
-    public string DisplayLine => $"{Account.Iban} ({Account.Currency}), {OwnerName}, {LevelName}";
+    public (DateOnly? From, DateOnly? UpTo) Data { get; }
+
+    public string Name => Account.DisplayName();
+
+    /// <summary>A Trade Republic account shows the IBAN typed in for it, when there is one.</summary>
+    public string Iban => Account.Bank != Bank.TradeRepublic ? DisplayText.Iban(Account.Iban)
+        : Account.TransferIban is { } typed ? DisplayText.Iban(typed)
+        : "-";
+
+    public string BankName => AccountNames.NameOf(Account.Bank);
+
+    public string KindName => Account.Bank == Bank.TradeRepublic ? _texts().KindInvestments
+        : Account.Kind == AccountKind.Savings ? _texts().KindSavings
+        : _texts().KindCurrent;
+
+    public string DataFrom => Data.From is { } from ? DisplayText.Date(from, _today) : "-";
+
+    public string DataUpTo => Data.UpTo is { } upTo ? DisplayText.Date(upTo, _today) : "-";
+
+    /// <summary>What a screen reader says for the row.</summary>
+    public string AutomationName =>
+        $"{Name}, {Iban}, {BankName}, {KindName}, {OwnerName}, {LevelName}, {_texts().DataFrom} {DataFrom}, {_texts().DataUpTo} {DataUpTo}";
 
     public string OwnerName => Account.Owner.NameIn(_texts());
 

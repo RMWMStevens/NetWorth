@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using NetWorth.DAL;
@@ -20,24 +21,28 @@ public partial class MainWindow : Window
     private SharedAccountViewModel? _shared;
     private bool _wired;
 
-    // Without a vault, as the tests build the window: the data menu stays disabled.
+    // The height of the top bar with the filters on one row.
+    private const double BarHeight = 87;
+
+    // Without a vault, as the tests build the window: backup and restore stay disabled.
     public MainWindow()
     {
         InitializeComponent();
-        MakeBackupItem.IsEnabled = false;
-        RestoreBackupItem.IsEnabled = false;
+        HouseholdView.MakeBackupButton.IsEnabled = false;
+        HouseholdView.RestoreBackupButton.IsEnabled = false;
+        HouseholdView.MakeBackupButton.Click += MakeBackupClick;
+        HouseholdView.RestoreBackupButton.Click += RestoreBackupClick;
         DataContextChanged += (_, _) => WireScreens();
         PageScroll.LayoutUpdated += (_, _) => FitPage();
     }
 
     // A ScrollViewer measures its content with unbounded height, and the screens' lists need a
     // bounded one. So the page gets an explicit height: the window's, or what the open screen needs
-    // under the filters and the heading when that is more. Only a screen with a MinHeight needs more.
+    // when that is more. Only a screen with a MinHeight needs more.
     private void FitPage()
     {
         var needed = TransactionsView.IsVisible
-            ? FiltersView.DesiredSize.Height + Heading.DesiredSize.Height
-                + ScreenHost.Margin.Top + ScreenHost.Margin.Bottom + TransactionsView.MinHeight
+            ? ScreenHost.Margin.Top + ScreenHost.Margin.Bottom + TransactionsView.MinHeight
             : 0;
         var height = Math.Max(PageScroll.Bounds.Height, needed);
         if (Page.Height != height)
@@ -51,14 +56,65 @@ public partial class MainWindow : Window
     {
         _session = session;
         _vault = vault;
-        DataContext = new MainViewModel(language, save);
-        MakeBackupItem.IsEnabled = true;
-        RestoreBackupItem.IsEnabled = true;
+        var main = new MainViewModel(language, save);
+        ReadSettings(main);
+        DataContext = main;
+        HouseholdView.MakeBackupButton.IsEnabled = true;
+        HouseholdView.RestoreBackupButton.IsEnabled = true;
         // Dispose releases the lock on the database file.
         Closed += (_, _) => _session?.Dispose();
     }
 
     private Texts Texts => ((MainViewModel)DataContext!).Texts;
+
+    // The names and Hide amounts live in the database, so they are read for each session before a
+    // screen draws. On a damaged data page the window keeps the usual words and hides the amounts,
+    // as the switch may be on; the Household screen reads the names too and shows the error.
+    private void ReadSettings(MainViewModel main)
+    {
+        string? me = null;
+        string? partner = null;
+        bool hidden;
+        try
+        {
+            me = _session?.FindMetaValue(SettingKeys.MyName)?.Value;
+            partner = _session?.FindMetaValue(SettingKeys.PartnerName)?.Value;
+            hidden = _session?.FindMetaValue(SettingKeys.HideAmounts) is not null;
+        }
+        catch (Exception)
+        {
+            hidden = true;
+        }
+
+        main.UseNames(me, partner);
+        main.UseHiddenAmounts(hidden);
+    }
+
+    private async void HideAmountsClick(object? sender, RoutedEventArgs e)
+    {
+        var main = (MainViewModel)DataContext!;
+        var hidden = !AmountText.Hidden;
+        main.UseHiddenAmounts(hidden);
+        // Only the open screen is read again; the others are read when they open. Household shows
+        // no amounts, and reading it again would drop values typed but not saved.
+        var screen = main.Selected.Screen;
+        if (screen == Screen.Transactions && _transactions is not null)
+        {
+            _transactions.KeepPick(() => ShowScreen(screen));
+        }
+        else if (screen != Screen.Household)
+        {
+            ShowScreen(screen);
+        }
+        try
+        {
+            _session?.SetMetaValue(SettingKeys.HideAmounts, hidden ? "true" : null);
+        }
+        catch (Exception error)
+        {
+            await new MessageWindow(Texts, ErrorText.For(Texts, error)).ShowDialog(this);
+        }
+    }
 
     // The screens get the session through a provider, so a restore that replaces the session
     // reaches them too. The language switch reaches them through RefreshTexts.
@@ -76,6 +132,7 @@ public partial class MainWindow : Window
         _fixedCosts = new FixedCostsViewModel(() => _session, () => main.Texts, _filters);
         _import = new ImportViewModel(() => _session, () => main.Texts);
         _household = new HouseholdViewModel(() => _session, () => main.Texts);
+        _household.NamesChanged += (me, partner) => main.UseNames(me, partner);
         _transactions = new TransactionsViewModel(() => _session, () => main.Texts, _filters);
         _values = new ValuesViewModel(() => _session, () => main.Texts, _filters);
         _shared = new SharedAccountViewModel(() => _session, () => main.Texts, _filters);
@@ -143,6 +200,16 @@ public partial class MainWindow : Window
         TransactionsView.IsVisible = transactions;
         // The filter bar shows only on a screen that uses the filters.
         var filtered = overview || spending || fixedCosts || transactions || values || shared;
+        // In a narrow window the filters take two rows. Without them the bar keeps that height.
+        if (filtered)
+        {
+            TopBar.MinHeight = BarHeight;
+        }
+        else if (FiltersView.IsVisible)
+        {
+            TopBar.MinHeight = Math.Max(BarHeight, TopBar.Bounds.Height);
+        }
+
         FiltersView.IsVisible = filtered;
         // The split shows both people's parts in full, so "joint accounts count for half" would be wrong there.
         if (_filters is not null)
@@ -232,14 +299,58 @@ public partial class MainWindow : Window
         if (folder is null)
             return;
 
+        string message;
         try
         {
-            var path = _vault.Backup(folder);
-            await new MessageWindow(Texts, $"{Texts.BackupDone}\n{path}").ShowDialog(this);
+            var (path, dateError) = BackUp(_vault, folder);
+            message = $"{Texts.BackupDone}\n{path}";
+            if (dateError is not null)
+                message += $"\n{Texts.BackupDateNotSaved}\n{ErrorText.For(Texts, dateError)}";
         }
         catch (Exception error)
         {
-            await new MessageWindow(Texts, ErrorText.For(Texts, error)).ShowDialog(this);
+            message = ErrorText.For(Texts, error);
+        }
+
+        _household?.ReadLastBackup();
+        await new MessageWindow(Texts, message).ShowDialog(this);
+    }
+
+    // The date is saved before the copy is made, so a restored backup shows its own date. A database
+    // that cannot save the date still gets its backup, and a failed backup puts the old date back.
+    // Internal so a headless test can run it without the folder picker.
+    internal (string Path, Exception? DateError) BackUp(Vault vault, string folder)
+    {
+        string? previous = null;
+        var saved = false;
+        Exception? dateError = null;
+        try
+        {
+            previous = _session?.FindMetaValue(SettingKeys.LastBackup)?.Value;
+            _session?.SetMetaValue(SettingKeys.LastBackup, DateOnly.FromDateTime(DateTime.Now).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            saved = true;
+        }
+        catch (Exception error)
+        {
+            dateError = error;
+        }
+
+        try
+        {
+            return (vault.Backup(folder), dateError);
+        }
+        catch (Exception) when (saved)
+        {
+            try
+            {
+                _session?.SetMetaValue(SettingKeys.LastBackup, previous);
+            }
+            catch (Exception)
+            {
+                // The backup's own error is the one to show.
+            }
+
+            throw;
         }
     }
 
@@ -251,6 +362,11 @@ public partial class MainWindow : Window
     internal void UseRestoredSession(VaultSession opened)
     {
         _session = opened;
+        if (DataContext is MainViewModel main)
+        {
+            ReadSettings(main);
+        }
+
         _filters?.Refresh();
         _overview?.Refresh();
         _spending?.Refresh();

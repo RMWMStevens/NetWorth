@@ -17,6 +17,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
     private readonly Func<VaultSession?> _session;
     private readonly Func<Texts> _texts;
     private readonly BankImporter _importer = new();
+    private readonly TimeProvider _clock;
     private IReadOnlyList<string> _paths = [];
     private string? _error;
     private Exception? _lastError;
@@ -26,10 +27,11 @@ public sealed class ImportViewModel : INotifyPropertyChanged
     // Trade Republic previews that share a payment ask the owner once; the groups hold them.
     private List<HashSet<AccountPreview>> _linked = [];
 
-    public ImportViewModel(Func<VaultSession?> session, Func<Texts> texts)
+    public ImportViewModel(Func<VaultSession?> session, Func<Texts> texts, TimeProvider? clock = null)
     {
         _session = session;
         _texts = texts;
+        _clock = clock ?? TimeProvider.System;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -270,7 +272,8 @@ public sealed class ImportViewModel : INotifyPropertyChanged
     }
 
     // Only for a new account, which has an owner once Import runs.
-    private static NewAccountChoice ChoiceOf(AccountPreview preview) => new(preview.Owner!.Value, preview.Level);
+    private static NewAccountChoice ChoiceOf(AccountPreview preview) =>
+        new(preview.Owner!.Value, preview.Level, string.IsNullOrWhiteSpace(preview.Name) ? null : preview.Name.Trim());
 
     // Files without shared rows go to one account per owner, so its level is the one its first file
     // asked. That file may fail, and then a later one makes the account.
@@ -380,7 +383,8 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         Dictionary<string, AccountOwner> ownerByIban,
         Dictionary<string, HashSet<AccountOwner>> knownNames)
     {
-        var held = BankImporter.HolderOf(session, rows, key.Currency) is not null;
+        var holder = BankImporter.HolderOf(session, rows, key.Currency);
+        var held = holder is not null;
         var owners = session.ListAccounts()
             .Where(account => account.Bank == Bank.TradeRepublic && account.Currency == key.Currency)
             .Select(account => account.Owner)
@@ -388,6 +392,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         var preview = new AccountPreview(key, () => Texts)
         {
             IsNew = !held,
+            KnownAs = holder?.DisplayName(),
             TradeRepublicPath = path,
             OwnersWithAccount = owners.ToHashSet(),
         };
@@ -411,7 +416,8 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         List<(string Path, BankFile File)> files,
         Dictionary<string, HashSet<AccountOwner>> knownNames)
     {
-        var preview = new AccountPreview(key, () => Texts) { IsNew = session.FindAccount(key.Iban, key.Currency) is null };
+        var known = session.FindAccount(key.Iban, key.Currency);
+        var preview = new AccountPreview(key, () => Texts) { IsNew = known is null, KnownAs = known?.DisplayName() };
         if (preview.IsNew)
         {
             var ibanKey = Ibans.KeyOf(key.Iban);
@@ -457,7 +463,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
             : proof.Owner is { } proven
                 ? preview.Owner == proven
                     ? proof.Iban is not null
-                        ? string.Format(Texts.OwnerProvenByIban, proof.Iban, proven.NameIn(Texts))
+                        ? string.Format(Texts.OwnerProvenByIban, DisplayText.Iban(proof.Iban), proven.NameIn(Texts))
                         : string.Format(tradeRepublic ? Texts.OwnerProvenByName : Texts.OwnerProvenByPayments, proof.Name, proven.NameIn(Texts))
                     : null
                 : proof.Name is not null
@@ -495,7 +501,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
             lines.Add(report.FileName);
             foreach (var account in report.Accounts)
             {
-                var named = string.Create(CultureInfo.InvariantCulture, $"{account.Account.Iban} ({account.Owner.NameIn(Texts)})");
+                var named = string.Create(CultureInfo.InvariantCulture, $"{account.Name} ({account.Owner.NameIn(Texts)})");
                 lines.Add(account.NoPaymentsSaved
                     ? string.Create(CultureInfo.InvariantCulture, $"{named}: {Texts.NoPaymentsSaved}")
                     : string.Create(CultureInfo.InvariantCulture, $"{named}: {string.Format(Texts.ImportedReport, account.Imported, account.AlreadyThere)}"));
@@ -519,7 +525,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         return string.Join("\n", lines);
     }
 
-    private static string DateText(DateOnly date) => date.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture);
+    private string DateText(DateOnly date) => DisplayText.Date(date, DateOnly.FromDateTime(_clock.GetLocalNow().DateTime));
 
     private void Changed(string property) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
 }
