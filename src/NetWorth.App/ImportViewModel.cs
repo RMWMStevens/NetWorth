@@ -28,6 +28,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
     private string? _lastErrorFile;
     private List<FileImportReport>? _lastReports;
     private string? _dataCovers;
+    private DateTimeOffset? _reportTime;
     // Trade Republic previews that share a payment ask the owner once; the groups hold them.
     private List<HashSet<AccountPreview>> _linked = [];
 
@@ -295,6 +296,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         }
 
         _lastReports = reports;
+        _reportTime = _clock.GetLocalNow();
         BuildReport(reports);
         _paths = [];
         _files = [];
@@ -827,7 +829,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
         LookAtEntries = entries;
         ReportTitle = string.Format(Texts.ImportedCount, totalNew.ToString("N0", CultureInfo.CurrentCulture));
         HasImportedCheck = totalNew > 0;
-        ReportDate = _clock.GetLocalNow().ToString("d MMMM yyyy, HH:mm", CultureInfo.CurrentCulture);
+        ReportDate = _reportTime?.ToString("d MMMM yyyy, HH:mm", CultureInfo.CurrentCulture) ?? "";
         _dataCovers = DataCoversText();
         Changed(nameof(ReportRows));
         Changed(nameof(LookAtEntries));
@@ -877,6 +879,7 @@ public sealed class ImportViewModel : INotifyPropertyChanged
     {
         _lastReports = null;
         _dataCovers = null;
+        _reportTime = null;
         ReportRows = [];
         LookAtEntries = [];
         ReportTitle = "";
