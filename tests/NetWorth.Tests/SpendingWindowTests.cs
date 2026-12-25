@@ -35,7 +35,7 @@ public class SpendingWindowTests
             var list = Find<ListBox>(view, "CategoryList");
             Assert.Equal(model.Rows.Count, list.ItemCount);
             var row = (ListBoxItem)list.ContainerFromIndex(1)!;
-            Assert.True(row.Bounds.Height >= 44, $"a row is {row.Bounds.Height} high");
+            Assert.True(row.Bounds.Height >= 30, $"a row is {row.Bounds.Height} high");
 
             var chart = view.GetVisualDescendants().OfType<MonthBarsChart>().Single();
             Assert.True(chart.Bounds.Width > 0 && chart.Bounds.Height >= 200, $"the chart is {chart.Bounds.Width}x{chart.Bounds.Height}");

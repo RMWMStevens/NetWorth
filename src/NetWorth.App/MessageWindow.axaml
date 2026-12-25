@@ -10,6 +10,6 @@
 
   <StackPanel Margin="24" Spacing="16">
     <TextBlock x:Name="MessageText" TextWrapping="Wrap" />
-    <Button x:Name="OkButton" Click="OkClick" HorizontalAlignment="Right" />
+    <Button x:Name="OkButton" Classes="main" Click="OkClick" HorizontalAlignment="Right" />
   </StackPanel>
 </Window>

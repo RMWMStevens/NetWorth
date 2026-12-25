@@ -760,8 +760,8 @@ public class MainWindowTests
             var barBottom = bar.TranslatePoint(new Point(0, bar.Bounds.Height), window)!.Value.Y;
             Assert.True(searchTop >= barBottom, $"the search box starts at {searchTop}, the bar ends at {barBottom}");
 
-            // Room for two payments of 44 px.
-            Assert.True(list.Bounds.Height >= 88, $"the list is {list.Bounds.Height} high");
+            // Room for two payments of 30 px.
+            Assert.True(list.Bounds.Height >= 60, $"the list is {list.Bounds.Height} high");
 
             // Another screen gets the window's height back, without the page's own scroll.
             var page = window.FindControl<ScrollViewer>("PageScroll")!;

@@ -44,6 +44,7 @@ public sealed class RenderScreens
     {
         var folder = Environment.GetEnvironmentVariable("RENDER_TO");
         Assert.SkipWhen(folder is null, "RENDER_TO is not set");
+        Directory.CreateDirectory(folder!);
 
         using var temp = new TempFolder();
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
@@ -79,10 +80,36 @@ public sealed class RenderScreens
         }
 
         window.Close();
+        RenderSetupWindows(temp, folder!);
         Dispatcher.UIThread.RunJobs();
     }
 
-    private static void Save(MainWindow window, string path)
+    private static void RenderSetupWindows(TempFolder temp, string folder)
+    {
+        var texts = Texts.For(Language.English);
+        var vault = FileVault.At(temp.PathTo("setup"), new FakeKeyProtector());
+        var first = new VaultWindow(vault, texts, VaultMode.FirstRun);
+        first.Show();
+        Save(first, Path.Combine(folder, "Window-first-run.png"));
+        ((VaultViewModel)first.DataContext!).Create();
+        Save(first, Path.Combine(folder, "Window-recovery-key.png"));
+        first.Close();
+
+        foreach (var (mode, name) in new[] { (VaultMode.Unlock, "unlock"), (VaultMode.Restore, "restore") })
+        {
+            var window = new VaultWindow(vault, texts, mode);
+            window.Show();
+            Save(window, Path.Combine(folder, $"Window-{name}.png"));
+            window.Close();
+        }
+
+        var message = new MessageWindow(texts, texts.RestoreWarning);
+        message.Show();
+        Save(message, Path.Combine(folder, "Window-message.png"));
+        message.Close();
+    }
+
+    private static void Save(Window window, string path)
     {
         for (var turn = 0; turn < 3; turn++)
         {

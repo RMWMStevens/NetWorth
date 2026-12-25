@@ -134,7 +134,7 @@
           <TextBlock Classes="muted" Text="{Binding Texts.OwnIbansNote}" />
           <StackPanel IsVisible="{Binding HasOwnIbans}">
             <Border Classes="row">
-              <Grid Margin="9,0,0,0" ColumnDefinitions="3*,3*,2*,1*" ColumnSpacing="12">
+              <Grid Margin="9,0,0,0" ColumnDefinitions="2*,3*,2*,2*" ColumnSpacing="12">
                 <TextBlock Classes="head" Text="{Binding Texts.OwnIbanName}" />
                 <TextBlock Grid.Column="1" Classes="head" Text="{Binding Texts.OwnIbanLabel}" />
                 <TextBlock Grid.Column="2" Classes="head" Text="{Binding Texts.OwnIbanOwner}" />
@@ -155,7 +155,7 @@
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="local:OwnIbanRow">
                   <Border Classes="row">
-                    <Grid ColumnDefinitions="3*,3*,2*,1*" ColumnSpacing="12">
+                    <Grid ColumnDefinitions="2*,3*,2*,2*" ColumnSpacing="12">
                       <TextBlock Classes="cell" Text="{Binding Name}" />
                       <TextBlock Grid.Column="1" Classes="cell" Text="{Binding IbanText}" />
                       <TextBlock Grid.Column="2" Classes="cell" Text="{Binding Owner}" />
