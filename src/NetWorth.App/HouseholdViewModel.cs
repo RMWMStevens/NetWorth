@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using NetWorth.DAL;
 using NetWorth.Lib;
 
@@ -7,7 +8,8 @@ namespace NetWorth.App;
 /// <summary>
 /// The Household screen: the accounts with their owner and level, and the editor for the selected
 /// account. A stricter level deletes what it hides from the rows already saved (older backups keep
-/// them); a wider level says the file is needed again.
+/// them); a wider level says the file is needed again. Below them are the IBANs of own accounts
+/// without a bank file: a payment to or from one is an own transfer.
 /// </summary>
 public sealed class HouseholdViewModel : INotifyPropertyChanged
 {
@@ -19,6 +21,12 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
     private string _transferIban = "";
     private string? _error;
     private string? _note;
+    private List<(OwnIban Own, int Payments)> _ownRead = [];
+    private OwnIbanRow? _selectedOwnIban;
+    private string _newIban = "";
+    private string _newIbanName = "";
+    // How to say the message, so it follows a language switch.
+    private Func<Texts, string>? _ownError;
 
     public HouseholdViewModel(Func<VaultSession?> session, Func<Texts> texts)
     {
@@ -134,17 +142,190 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
 
     public bool HasNote => Note is not null;
 
+    public IReadOnlyList<OwnIbanRow> OwnIbans { get; private set; } = [];
+
+    public bool HasOwnIbans => OwnIbans.Count > 0;
+
+    public OwnIbanRow? SelectedOwnIban
+    {
+        get => _selectedOwnIban;
+        set
+        {
+            _selectedOwnIban = value;
+            Changed(nameof(SelectedOwnIban));
+            Changed(nameof(HasSelectedOwnIban));
+        }
+    }
+
+    public bool HasSelectedOwnIban => SelectedOwnIban is not null;
+
+    public string NewIban
+    {
+        get => _newIban;
+        set
+        {
+            _newIban = value ?? "";
+            Changed(nameof(NewIban));
+        }
+    }
+
+    public string NewIbanName
+    {
+        get => _newIbanName;
+        set
+        {
+            _newIbanName = value ?? "";
+            Changed(nameof(NewIbanName));
+        }
+    }
+
+    public string? OwnError => _ownError?.Invoke(Texts);
+
+    public bool HasOwnError => _ownError is not null;
+
+    /// <summary>Whether an account saves no texts, so a typed IBAN finds its older payments only after a new import.</summary>
+    public bool ShowOldPaymentsNote => Accounts.Any(row => row.Account.Level == AccountLevel.AmountsAndCategories);
+
     /// <summary>Reads the accounts from the database, keeping the selection when it still exists.</summary>
     public void Refresh()
     {
         var session = _session();
         var previousId = Selected?.Id;
-        Accounts = session is null
-            ? []
-            : session.ListAccounts().Select(account => new AccountRow(account, () => Texts)).ToList();
+        string? failed = null;
+        try
+        {
+            Accounts = session is null
+                ? []
+                : session.ListAccounts().Select(account => new AccountRow(account, () => Texts)).ToList();
+        }
+        catch (Exception error)
+        {
+            // A damaged data page must not stop the app: the screen shows the error.
+            Accounts = [];
+            failed = ErrorText.For(Texts, error);
+        }
+
         Changed(nameof(Accounts));
         Changed(nameof(HasAccounts));
+        Changed(nameof(ShowOldPaymentsNote));
         Selected = Accounts.FirstOrDefault(row => row.Id == previousId) ?? Accounts.FirstOrDefault();
+        // Picking a row clears the error, so it is set after.
+        Error = failed;
+        SayOwn(null);
+        ReadOwnIbans();
+    }
+
+    /// <summary>Adds the typed IBAN as an own account, unless it is no IBAN or already one of the household's.</summary>
+    public void AddOwnIban()
+    {
+        SayOwn(null);
+        var session = _session();
+        if (session is null)
+        {
+            return;
+        }
+
+        var key = Ibans.KeyOf(_newIban);
+        if (!Ibans.LooksLikeIban(key))
+        {
+            SayOwn(texts => texts.NotAnIban);
+            return;
+        }
+
+        try
+        {
+            if (CategorizationInputs.Of(session).IbanKeys.Contains(key))
+            {
+                SayOwn(texts => texts.IbanAlreadyOwn);
+                return;
+            }
+
+            session.AddOwnIban(new OwnIban(key, _newIbanName.Trim()));
+        }
+        catch (Exception error)
+        {
+            SayOwn(texts => ErrorText.For(texts, error));
+            return;
+        }
+
+        NewIban = "";
+        NewIbanName = "";
+        // Only this list: reading the accounts again would drop a level picked but not saved yet.
+        ReadOwnIbans();
+    }
+
+    /// <summary>
+    /// Removes the selected IBAN, so its payments count again as they did before. A payment saved
+    /// without its details keeps its saved category.
+    /// </summary>
+    public void RemoveOwnIban()
+    {
+        SayOwn(null);
+        var session = _session();
+        if (session is null || SelectedOwnIban is not { } row)
+        {
+            return;
+        }
+
+        try
+        {
+            session.DeleteOwnIban(row.Iban);
+        }
+        catch (Exception error)
+        {
+            SayOwn(texts => ErrorText.For(texts, error));
+            return;
+        }
+
+        ReadOwnIbans();
+    }
+
+    private void ReadOwnIbans()
+    {
+        try
+        {
+            var session = _session();
+            var payments = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (var (iban, count) in session?.CountPaymentsPerCounterpartyIban() ?? [])
+            {
+                var key = Ibans.KeyOf(iban);
+                payments[key] = payments.GetValueOrDefault(key) + count;
+            }
+
+            _ownRead = (session?.ListOwnIbans() ?? []).Select(own => (own, payments.GetValueOrDefault(own.Iban))).ToList();
+        }
+        catch (Exception error)
+        {
+            _ownRead = [];
+            SayOwn(texts => ErrorText.For(texts, error));
+        }
+
+        ShowOwnIbans();
+    }
+
+    private void SayOwn(Func<Texts, string>? message)
+    {
+        _ownError = message;
+        Changed(nameof(OwnError));
+        Changed(nameof(HasOwnError));
+    }
+
+    // New rows, so their words follow the language; the selection stays on the same IBAN.
+    private void ShowOwnIbans()
+    {
+        var selected = SelectedOwnIban?.Iban;
+        OwnIbans = _ownRead.Select(RowOf).ToList();
+        Changed(nameof(OwnIbans));
+        Changed(nameof(HasOwnIbans));
+        SelectedOwnIban = OwnIbans.FirstOrDefault(row => row.Iban == selected);
+    }
+
+    private OwnIbanRow RowOf((OwnIban Own, int Payments) item)
+    {
+        var (own, count) = item;
+        var payments = count == 0 ? Texts.OwnIbanNoPayments : count.ToString(CultureInfo.InvariantCulture);
+        var name = own.Name.Length == 0 ? "" : $"{own.Name}, ";
+        return new OwnIbanRow(own.Iban, own.Name, payments, $"{name}{own.Iban}, {Texts.OwnIbanPayments}: {payments}");
     }
 
     /// <summary>Saves the owner and the level of the selected account, deleting what a stricter level hides.</summary>
@@ -167,7 +348,7 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
         if (AsksTransferIban)
         {
             var typed = Ibans.KeyOf(_transferIban);
-            if (typed.Length > 0 && !LooksLikeIban(typed))
+            if (typed.Length > 0 && !Ibans.LooksLikeIban(typed))
             {
                 Error = Texts.NotAnIban;
                 UpdateNote();
@@ -227,6 +408,7 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
     public void RefreshTexts()
     {
         Changed(nameof(Texts));
+        Changed(nameof(OwnError));
         Changed(nameof(OwnerNames));
         Changed(nameof(LevelNames));
         // The new name lists clear the combo boxes; push the kept indices back into them.
@@ -240,6 +422,7 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
         Changed(nameof(Selected));
         Changed(nameof(HasSelection));
         UpdateNote();
+        ShowOwnIbans();
     }
 
     // At the level that hides the texts, the category is computed now, while the texts are still
@@ -296,14 +479,6 @@ public sealed class HouseholdViewModel : INotifyPropertyChanged
             });
         }
     }
-
-    // Two letters, two digits, then letters and digits. The check digits are not tested: a wrong
-    // IBAN only fails to match, and the made-up ones never pass.
-    private static bool LooksLikeIban(string key) =>
-        key.Length is >= 15 and <= 34
-        && char.IsAsciiLetter(key[0]) && char.IsAsciiLetter(key[1])
-        && char.IsAsciiDigit(key[2]) && char.IsAsciiDigit(key[3])
-        && key.All(char.IsAsciiLetterOrDigit);
 
     private void UpdateNote()
     {

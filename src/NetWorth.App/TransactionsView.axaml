@@ -110,6 +110,11 @@
                         ItemsSource="{Binding PickerNames}"
                         SelectedIndex="{Binding CategoryIndex}"
                         AutomationProperties.Name="{Binding Texts.Category}" />
+              <TextBlock Text="{Binding Texts.OwnTransferPickNote}"
+                         IsVisible="{Binding ShowOwnTransferPickNote}"
+                         TextWrapping="Wrap"
+                         Foreground="{StaticResource Muted}"
+                         AutomationProperties.LiveSetting="Polite" />
               <TextBlock Text="{Binding PreviewText}"
                          IsVisible="{Binding HasPreview}"
                          TextWrapping="Wrap"

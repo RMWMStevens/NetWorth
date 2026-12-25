@@ -342,6 +342,58 @@ public sealed class VaultSession : IDisposable
         return balances;
     }
 
+    /// <summary>Adds an IBAN of an own account without a bank file.</summary>
+    public void AddOwnIban(OwnIban own)
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = "INSERT INTO OwnIbans (Iban, Name) VALUES ($iban, $name)";
+        command.Parameters.AddWithValue("$iban", own.Iban);
+        command.Parameters.AddWithValue("$name", own.Name);
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>Every IBAN typed for an own account without a bank file, ordered by name and IBAN.</summary>
+    public IReadOnlyList<OwnIban> ListOwnIbans()
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = "SELECT Iban, Name FROM OwnIbans ORDER BY Name, Iban";
+        using var reader = command.ExecuteReader();
+        var ibans = new List<OwnIban>();
+        while (reader.Read())
+        {
+            ibans.Add(new OwnIban(reader.GetString(0), reader.GetString(1)));
+        }
+
+        return ibans;
+    }
+
+    /// <summary>Removes an IBAN from the list of own accounts without a bank file.</summary>
+    public void DeleteOwnIban(string iban)
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = "DELETE FROM OwnIbans WHERE Iban = $iban";
+        command.Parameters.AddWithValue("$iban", iban);
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>
+    /// The number of saved payments per counterparty IBAN, as the files write it. A payment saved
+    /// without its details has no counterparty IBAN and is not counted.
+    /// </summary>
+    public IReadOnlyList<(string Iban, int Payments)> CountPaymentsPerCounterpartyIban()
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = "SELECT CounterpartyIban, count(*) FROM Transactions WHERE CounterpartyIban IS NOT NULL GROUP BY CounterpartyIban";
+        using var reader = command.ExecuteReader();
+        var counts = new List<(string Iban, int Payments)>();
+        while (reader.Read())
+        {
+            counts.Add((reader.GetString(0), reader.GetInt32(1)));
+        }
+
+        return counts;
+    }
+
     /// <summary>Saves a value typed by hand; a value of the same item on the same date is replaced.</summary>
     public void SetHandValue(HandValue value)
     {

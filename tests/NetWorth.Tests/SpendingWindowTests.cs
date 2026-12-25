@@ -161,7 +161,7 @@ public class SpendingWindowTests
             Dispatcher.UIThread.RunJobs();
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal(6, ((OverviewViewModel)overview.DataContext!).Accounts.Count);
+            Assert.Equal(7, ((OverviewViewModel)overview.DataContext!).Accounts.Count);
             Assert.Equal(12, ((OverviewViewModel)overview.DataContext!).SpendingRows.Count);
             var scroll = overview.GetVisualDescendants().OfType<ScrollViewer>().Single();
             Assert.True(
