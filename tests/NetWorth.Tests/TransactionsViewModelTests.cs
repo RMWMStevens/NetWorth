@@ -177,7 +177,7 @@ public sealed class TransactionsViewModelTests : IDisposable
     }
 
     [Fact]
-    public void SearchText_HidingThePickedRow_PicksTheNextWaitingPayment()
+    public void SearchText_HidingThePickedRow_PicksTheFirstWaitingPayment()
     {
         var account = Session.AddAccount(1);
         var day = new DateOnly(2026, 11, 10);
