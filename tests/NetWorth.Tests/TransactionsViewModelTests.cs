@@ -177,6 +177,34 @@ public sealed class TransactionsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void SearchText_HidingThePickedRow_PicksTheNextWaitingPayment()
+    {
+        var account = Session.AddAccount(1);
+        var day = new DateOnly(2026, 11, 10);
+        Session.Pay(account, day, -1000, Category.Groceries, "Supermarkt Voorbeeld");
+        Session.Pay(account, day, -900, Category.Groceries, "Supermarkt Voorbeeld");
+        Session.Pay(account, day, -500, Category.Transport, "Treinreizen Fictief");
+        Session.Pay(account, day.AddDays(2), -1200, payee: "Supermarkt Nergens");
+        Session.Pay(account, day.AddDays(1), -800, payee: "Supermarkt Elders");
+
+        var (model, _) = NewModel(new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero));
+
+        // The first waiting payment is picked on the refresh.
+        Assert.Equal("Supermarkt Nergens", model.Selected?.Payee);
+
+        // A search that hides the picked row but leaves the other waiting payment picks that one.
+        model.SearchText = "Elders";
+
+        Assert.Equal("Supermarkt Elders", model.Selected?.Payee);
+        Assert.True(model.HasSelection);
+
+        // A search that hides every waiting payment closes the panel.
+        model.SearchText = "Treinreizen";
+
+        Assert.Null(model.Selected);
+    }
+
+    [Fact]
     public void Refresh_WithOnePersonPicked_ShowsAJointAccountAtThatPersonsShare()
     {
         ImportTwoAccounts(AccountOwner.Both);

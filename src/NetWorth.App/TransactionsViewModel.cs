@@ -347,11 +347,6 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         }
 
         ApplySearchAndCategory();
-        // The first payment that waits is picked, so the panel shows what to answer first.
-        if (Selected is null && Waiting.Count > 0)
-        {
-            Selected = Waiting[0];
-        }
     }
 
     /// <summary>Reads again, keeping a category and keyword picked for the selected payment but not saved.</summary>
@@ -559,18 +554,19 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         Changed(nameof(ShowNoTransactions));
         Changed(nameof(ShowPickHint));
 
-        // Keep the selection on the rebuilt row, and drop it when the filters hide the row. The
-        // rebuilt row is a new instance and can hold new data (an import, a level change), so the
-        // preview is computed again for it.
-        if (selected is null)
-        {
-            return;
-        }
-
-        var kept = Rows.FirstOrDefault(row => row.Id == selected.Id);
+        // Keep the selection on the rebuilt row. When the filters hide the picked row, or none was
+        // picked, the first payment that waits takes its place, so the panel stays open while
+        // payments wait. The rebuilt row is a new instance and can hold new data (an import, a
+        // level change), so the preview is computed again for it.
+        var kept = selected is null ? null : Rows.FirstOrDefault(row => row.Id == selected.Id);
         if (kept is null)
         {
-            Selected = null;
+            var pick = Waiting.FirstOrDefault();
+            if (!ReferenceEquals(pick, Selected))
+            {
+                Selected = pick;
+            }
+
             return;
         }
 
