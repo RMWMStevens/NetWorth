@@ -340,13 +340,25 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         }
         catch (Exception error)
         {
-            // A damaged data page must not stop the app: the table shows the error and the Data
-            // menu with Restore stays reachable.
+            // A damaged data page must not stop the app: the table shows the error, and Restore on
+            // Household stays reachable.
             ReadError = ErrorText.For(Texts, error);
             _read = [];
         }
 
         ApplySearchAndCategory();
+    }
+
+    /// <summary>Reads again, keeping a category and keyword picked for the selected payment but not saved.</summary>
+    public void KeepPick(Action readAgain)
+    {
+        var (id, category, keyword) = (Selected?.Id, CategoryIndex, KeywordText);
+        readAgain();
+        if (id is not null && Selected?.Id == id)
+        {
+            CategoryIndex = category;
+            KeywordText = keyword;
+        }
     }
 
     /// <summary>Saves the picked category for the selected payment only.</summary>

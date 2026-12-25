@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using NetWorth.Lib;
 
@@ -38,7 +39,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
     }
 
-    public Texts Texts => Texts.For(_language).Named(_names.Me, _names.Partner);
+    // Kept, as every screen reads it often and naming it makes a copy.
+    public Texts Texts { get; private set; }
 
     /// <summary>The text of the button that hides or shows every amount.</summary>
     public string HideAmountsText => AmountText.Hidden ? Texts.ShowAmounts : Texts.HideAmounts;
@@ -50,6 +52,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
             return;
 
         _names = (me, partner);
+        Texts = Texts.For(_language).Named(me, partner);
         Changed(nameof(Texts));
     }
 
@@ -80,8 +83,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
     }
 
+    [MemberNotNull(nameof(Texts))]
     private void Apply()
     {
+        Texts = Texts.For(_language).Named(_names.Me, _names.Partner);
         var culture = _language.ToCulture();
         CultureInfo.CurrentCulture = CultureInfo.DefaultThreadCurrentCulture = culture;
         CultureInfo.CurrentUICulture = CultureInfo.DefaultThreadCurrentUICulture = culture;

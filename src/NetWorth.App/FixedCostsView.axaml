@@ -32,7 +32,7 @@
                             HorizontalScrollBarVisibility="Auto"
                             VerticalScrollBarVisibility="Disabled"
                             Focusable="True"
-                            KeyDown="CostScrollKeyDown"
+                            local:SidewaysScroll.ArrowKeys="True"
                             AutomationProperties.Name="{Binding Texts.FixedCostsTitle}">
                 <ScrollViewer.FocusAdorner>
                   <FocusAdornerTemplate>

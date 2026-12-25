@@ -166,17 +166,35 @@ public sealed class SchemaTests
     }
 
     [Fact]
-    public void FindFirstDate_IsTheFirstOfThePaymentsAndTheSavedMonthBalances()
+    public void FindDates_SpansThePaymentsAndTheSavedMonthBalances()
     {
         using var session = MemoryDatabase.Open();
         var account = session.AddAccount(1);
-        Assert.Null(session.FindFirstDate(account.Id));
+        Assert.Equal((null, null), session.FindDates(account.Id));
 
-        session.Pay(account, new DateOnly(2026, 3, 1), -1250);
-        Assert.Equal(new DateOnly(2026, 3, 1), session.FindFirstDate(account.Id));
+        var march = new DateOnly(2026, 3, 1);
+        session.Pay(account, march, -1250);
+        Assert.Equal((march, march), session.FindDates(account.Id));
 
-        session.SetMonthlyBalance(new MonthlyBalance { AccountId = account.Id, Month = "2025-11", BalanceDate = new DateOnly(2025, 11, 30), BalanceCents = 1000 });
-        Assert.Equal(new DateOnly(2025, 11, 30), session.FindFirstDate(account.Id));
+        var november = new DateOnly(2025, 11, 30);
+        session.SetMonthlyBalance(new MonthlyBalance { AccountId = account.Id, Month = "2025-11", BalanceDate = november, BalanceCents = 1000 });
+        Assert.Equal((november, march), session.FindDates(account.Id));
+
+        var april = new DateOnly(2026, 4, 30);
+        session.SetMonthlyBalance(new MonthlyBalance { AccountId = account.Id, Month = "2026-04", BalanceDate = april, BalanceCents = 2000 });
+        Assert.Equal((november, april), session.FindDates(account.Id));
+    }
+
+    [Fact]
+    public void SetMetaValue_ReplacesAValue_AndABlankOneRemovesIt()
+    {
+        using var session = MemoryDatabase.Open();
+        session.SetMetaValue("key", "first");
+        session.SetMetaValue("key", "second");
+        Assert.Equal("second", session.FindMetaValue("key")!.Value);
+
+        session.SetMetaValue("key", "  ");
+        Assert.Null(session.FindMetaValue("key"));
     }
 
     [Fact]

@@ -274,8 +274,16 @@ public sealed partial class HouseholdViewModel : INotifyPropertyChanged
     /// <summary>Whether an account saves no texts, so a typed IBAN finds its older payments only after a new import.</summary>
     public bool ShowOldPaymentsNote => Accounts.Any(row => row.Account.Level == AccountLevel.AmountsAndCategories);
 
-    /// <summary>Reads the accounts from the database, keeping the selection when it still exists.</summary>
+    /// <summary>Reads the whole screen from the database, when it opens or the database is replaced.</summary>
     public void Refresh()
+    {
+        ReadAccounts();
+        ReadPeople();
+    }
+
+    // Keeps the selection when it still exists. After a save only this is read: reading the names
+    // again would drop one typed but not saved.
+    private void ReadAccounts()
     {
         var session = _session();
         var previousId = Selected?.Id;
@@ -286,7 +294,7 @@ public sealed partial class HouseholdViewModel : INotifyPropertyChanged
             Accounts = session is null
                 ? []
                 : session.ListAccounts()
-                    .Select(account => new AccountRow(account, () => Texts, AccountBalances.DatesOf(session, account), today))
+                    .Select(account => new AccountRow(account, () => Texts, session.FindDates(account.Id), today))
                     .ToList();
         }
         catch (Exception error)
@@ -304,7 +312,6 @@ public sealed partial class HouseholdViewModel : INotifyPropertyChanged
         Error = failed;
         SayOwn(null);
         ReadOwnIbans();
-        ReadPeople();
     }
 
     /// <summary>Adds the typed IBAN as an own account, unless it is no IBAN or already one of the household's.</summary>
@@ -495,7 +502,7 @@ public sealed partial class HouseholdViewModel : INotifyPropertyChanged
                 Kind = AsksKind ? (AccountKind)_kindIndex : account.Kind,
             });
             transaction.Commit();
-            Refresh();
+            ReadAccounts();
             Note = (int)newLevel < (int)oldLevel ? Texts.LevelWiderNote : Texts.SavedNote;
         }
         catch (Exception error)

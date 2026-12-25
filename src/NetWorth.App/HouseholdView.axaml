@@ -10,12 +10,23 @@
 
       <Border x:Name="AccountsPanel" Classes="panel">
         <StackPanel Spacing="8">
-          <TextBlock Classes="title" Text="{Binding Texts.AccountsFromFiles}" />
-          <!-- A narrow window scrolls the table sideways instead of cutting its texts. -->
-          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+          <TextBlock Classes="title" Text="{Binding Texts.AccountsFromFiles}" AutomationProperties.HeadingLevel="2" />
+          <!-- A narrow window scrolls the table sideways instead of cutting its texts. Focusable, so
+               the arrow keys reach the columns it cuts off. -->
+          <ScrollViewer x:Name="AccountScroll"
+                        HorizontalScrollBarVisibility="Auto"
+                        VerticalScrollBarVisibility="Disabled"
+                        Focusable="True"
+                        local:SidewaysScroll.ArrowKeys="True"
+                        AutomationProperties.Name="{Binding Texts.AccountsFromFiles}">
+            <ScrollViewer.FocusAdorner>
+              <FocusAdornerTemplate>
+                <Border BorderBrush="{StaticResource Accent}" BorderThickness="2" />
+              </FocusAdornerTemplate>
+            </ScrollViewer.FocusAdorner>
             <StackPanel MinWidth="940">
               <Border Classes="row">
-                <Grid Margin="9,0,0,0" ColumnDefinitions="139*,215*,120*,115*,97*,170*,104*,100*" ColumnSpacing="12">
+                <Grid Margin="9,0,6,0" ColumnDefinitions="139*,215*,120*,115*,97*,170*,104*,100*" ColumnSpacing="12">
                   <TextBlock Classes="head" Text="{Binding Texts.Account}" />
                   <TextBlock Grid.Column="1" Classes="head" Text="{Binding Texts.OwnIbanLabel}" />
                   <TextBlock Grid.Column="2" Classes="head" Text="{Binding Texts.BankColumn}" />
@@ -61,7 +72,7 @@
 
       <Border x:Name="ChangePanel" Grid.Column="1" Classes="panel">
         <StackPanel x:Name="AccountForm" Spacing="6">
-          <TextBlock Classes="title" Text="{Binding Texts.ChangeAccount}" />
+          <TextBlock Classes="title" Text="{Binding Texts.ChangeAccount}" AutomationProperties.HeadingLevel="2" />
           <Label Content="{Binding Texts.Account}" Target="AccountPick" />
           <ComboBox x:Name="AccountPick"
                     HorizontalAlignment="Stretch" MinHeight="44"
@@ -130,11 +141,11 @@
       <!-- Own accounts without a bank file, typed by their IBAN. -->
       <Border x:Name="OwnIbansPanel" Grid.Row="1" Classes="panel">
         <StackPanel Spacing="8">
-          <TextBlock Classes="title" Text="{Binding Texts.OwnIbansTitle}" />
+          <TextBlock Classes="title" Text="{Binding Texts.OwnIbansTitle}" AutomationProperties.HeadingLevel="2" />
           <TextBlock Classes="muted" Text="{Binding Texts.OwnIbansNote}" />
           <StackPanel IsVisible="{Binding HasOwnIbans}">
             <Border Classes="row">
-              <Grid Margin="9,0,0,0" ColumnDefinitions="2*,3*,2*,2*" ColumnSpacing="12">
+              <Grid Margin="9,0,6,0" ColumnDefinitions="2*,3*,2*,2*" ColumnSpacing="12">
                 <TextBlock Classes="head" Text="{Binding Texts.OwnIbanName}" />
                 <TextBlock Grid.Column="1" Classes="head" Text="{Binding Texts.OwnIbanLabel}" />
                 <TextBlock Grid.Column="2" Classes="head" Text="{Binding Texts.OwnIbanOwner}" />
@@ -224,7 +235,7 @@
 
       <Border x:Name="PeoplePanel" Grid.Row="1" Grid.Column="1" Classes="panel">
         <StackPanel Spacing="8">
-          <TextBlock Classes="title" Text="{Binding Texts.People}" />
+          <TextBlock Classes="title" Text="{Binding Texts.People}" AutomationProperties.HeadingLevel="2" />
           <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
             <StackPanel Spacing="4">
               <Label Content="{Binding Texts.You}" Target="MyNameBox" />
@@ -250,14 +261,14 @@
       <Grid x:Name="BottomPanels" Grid.Row="2" Grid.ColumnSpan="2" ColumnDefinitions="*,*" ColumnSpacing="12">
         <Border Classes="panel">
           <StackPanel Spacing="8">
-            <TextBlock Classes="title" Text="{Binding Texts.LockTitle}" />
+            <TextBlock Classes="title" Text="{Binding Texts.LockTitle}" AutomationProperties.HeadingLevel="2" />
             <TextBlock Text="{Binding Texts.LockText}" TextWrapping="Wrap" />
             <TextBlock Text="{Binding Texts.LockKeyWarning}" TextWrapping="Wrap" Foreground="{StaticResource Warn}" />
           </StackPanel>
         </Border>
         <Border Grid.Column="1" Classes="panel">
           <StackPanel Spacing="8">
-            <TextBlock Classes="title" Text="{Binding Texts.BackupTitle}" />
+            <TextBlock Classes="title" Text="{Binding Texts.BackupTitle}" AutomationProperties.HeadingLevel="2" />
             <TextBlock x:Name="LastBackupText" Text="{Binding LastBackupText}" TextWrapping="Wrap" />
             <TextBlock Classes="muted" Text="{Binding Texts.NoInternet}" />
             <WrapPanel>

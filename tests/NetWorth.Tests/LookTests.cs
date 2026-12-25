@@ -107,6 +107,19 @@ public sealed class LookTests
             }
         }
 
+        // A heading row above a list starts and ends where the list's rows do.
+        foreach (var heading in headings)
+        {
+            var list = heading.GetVisualParent()?.GetVisualChildren().OfType<ListBox>().FirstOrDefault();
+            var row = list?.GetVisualDescendants().OfType<Border>().FirstOrDefault(border => border.Classes.Contains("row"));
+            if (heading.Child is Grid above && row?.Child is Grid below)
+            {
+                var left = (Heading: above.TranslatePoint(default, view)!.Value.X, Row: below.TranslatePoint(default, view)!.Value.X);
+                Assert.True(Math.Abs(left.Heading - left.Row) <= 0.5 && Math.Abs(above.Bounds.Width - below.Bounds.Width) <= 0.5,
+                    $"{screen}: the headings start at {left.Heading} and are {above.Bounds.Width} wide, the rows at {left.Row} and {below.Bounds.Width}");
+            }
+        }
+
         foreach (var list in view.GetVisualDescendants().OfType<ListBox>().Where(list => list.IsEffectivelyVisible))
         {
             Assert.True(list.Background is ISolidColorBrush { Color.A: 0 }, $"{screen}: {list.Name} has its own background");

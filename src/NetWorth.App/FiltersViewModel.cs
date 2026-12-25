@@ -73,7 +73,7 @@ public sealed class FiltersViewModel : INotifyPropertyChanged
             _accountIndex = 0;
             Notify(nameof(PersonIndex));
             Notify(nameof(Person));
-            Notify(nameof(HasJointNote));
+            NotifyJointNote();
             Refresh();
             Changed?.Invoke();
         }
@@ -167,11 +167,23 @@ public sealed class FiltersViewModel : INotifyPropertyChanged
         set
         {
             field = value;
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasJointNote)));
+            NotifyJointNote();
         }
     }
 
     public bool HasJointNote => Person != PersonFilter.Household && !HidesJointNote;
+
+    // The note sits in the Person label: a line of its own would make the bar higher.
+    public string PersonLabel => HasJointNote ? Texts.PersonJointHalf : Texts.Person;
+
+    public string PersonHelp => HasJointNote ? Texts.JointCountsHalf : "";
+
+    private void NotifyJointNote()
+    {
+        Notify(nameof(HasJointNote));
+        Notify(nameof(PersonLabel));
+        Notify(nameof(PersonHelp));
+    }
 
     public string? Error { get; private set; }
 
@@ -193,7 +205,7 @@ public sealed class FiltersViewModel : INotifyPropertyChanged
                 _periodReadFrom = session;
             }
 
-            _firstDates = accounts.ToDictionary(account => account.Id, account => (account.Owner, From: session!.FindFirstDate(account.Id)));
+            _firstDates = accounts.ToDictionary(account => account.Id, account => (account.Owner, session!.FindDates(account.Id).From));
             _typedDates = (session?.ListHandValues() ?? [])
                 .Where(value => HandValues.CountsInNetWorth(value.Kind))
                 .Select(value => (value.Owner, value.Date))
@@ -206,8 +218,8 @@ public sealed class FiltersViewModel : INotifyPropertyChanged
         }
         catch (Exception error)
         {
-            // A damaged data page must not stop the app: the bar shows the error and Restore on Household
-            // with Restore stays reachable.
+            // A damaged data page must not stop the app: the bar shows the error, and Restore on
+            // Household stays reachable.
             Error = ErrorText.For(Texts, error);
             _accountIds = [];
             AccountNames = [Texts.AllAccounts];
@@ -265,6 +277,7 @@ public sealed class FiltersViewModel : INotifyPropertyChanged
     {
         Notify(nameof(Texts));
         Notify(nameof(PersonNames));
+        NotifyJointNote();
         CategoryItems = BuildCategoryItems(Texts);
         Notify(nameof(CategoryItems));
         Refresh();

@@ -1,10 +1,14 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using NetWorth.App;
@@ -126,21 +130,27 @@ public sealed partial class EveryScreenTests
         double Top(Visual visual) => visual.TranslatePoint(default, screens.Window)!.Value.Y;
     }
 
-    // 1360 wide, and 960 by 540: a full screen of 1920 by 1080 at 200% zoom.
+    // 1360 wide, and 960 by 540: a full screen of 1920 by 1080 at 200% zoom. A picked person shows
+    // a note in the bar.
     [AvaloniaTheory]
-    [InlineData(1920, 1080)]
-    [InlineData(1360, 850)]
-    [InlineData(960, 540)]
-    public void TopBar_KeepsItsHeightAndStaysInTheWindow_WithFiltersOnlyWhereTheyWork(int width, int height)
+    [InlineData(1920, 1080, Language.Dutch, 0)]
+    [InlineData(1920, 1080, Language.Dutch, 1)]
+    [InlineData(1440, 900, Language.Dutch, 1)]
+    [InlineData(1360, 850, Language.Dutch, 0)]
+    [InlineData(1360, 850, Language.Dutch, 1)]
+    [InlineData(1360, 850, Language.English, 1)]
+    [InlineData(960, 540, Language.Dutch, 0)]
+    public void TopBar_KeepsItsHeightAndStaysInTheWindow_WithFiltersOnlyWhereTheyWork(int width, int height, Language language, int person)
     {
         using var temp = new TempFolder();
         var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
         using var session = MemoryDatabase.Open();
         LookTests.Fill(session);
-        using var screens = new Screens(session, vault, Language.Dutch);
+        using var screens = new Screens(session, vault, language);
         screens.Window.Width = width;
         screens.Window.Height = height;
         var heights = new Dictionary<Screen, double>();
+        ((FiltersViewModel)screens.Window.FindControl<FiltersView>("FiltersView")!.DataContext!).PersonIndex = person;
 
         screens.OnEach(screen =>
         {
@@ -163,7 +173,166 @@ public sealed partial class EveryScreenTests
             }
         });
 
-        Assert.Single(heights.Values.Distinct());
+        // In the two narrow rows of 960 the bar is higher than one row.
+        var barHeight = Assert.Single(heights.Values.Distinct());
+        if (width > 960)
+        {
+            Assert.Equal(87, barHeight);
+        }
+    }
+
+    [AvaloniaFact]
+    public void HideAmounts_KeepsWhatIsTypedOrPickedButNotSaved()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        using var session = MemoryDatabase.Open();
+        LookTests.Fill(session);
+        try
+        {
+            using var screens = new Screens(session, vault, Language.English);
+            var household = screens.Open<HouseholdView, HouseholdViewModel>(Screen.Household);
+            household.MyName = "Alex";
+            household.Name = "Dagelijks";
+
+            screens.Click("HideAmountsButton");
+
+            Assert.Equal(("Alex", "Dagelijks"), (household.MyName, household.Name));
+
+            var transactions = screens.Open<TransactionsView, TransactionsViewModel>(Screen.Transactions);
+            transactions.Selected = transactions.Rows[0];
+            transactions.CategoryIndex = transactions.CategoryIndex == 1 ? 2 : 1;
+            transactions.KeywordText = "typed words";
+            var picked = transactions.CategoryIndex;
+
+            screens.Click("HideAmountsButton");
+
+            Assert.Equal((picked, "typed words"), (transactions.CategoryIndex, transactions.KeywordText));
+        }
+        finally
+        {
+            AmountText.Hidden = false;
+        }
+    }
+
+    [AvaloniaFact]
+    public void DamagedSettings_HideTheAmounts()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        var filled = MemoryDatabase.Open();
+        LookTests.Fill(filled);
+        // The switch has a row, so reading it reaches the damaged page.
+        filled.SetMetaValue(SettingKeys.HideAmounts, "true");
+        using var session = MemoryDatabase.DamageTable(filled, "MetaValues");
+        try
+        {
+            using var screens = new Screens(session, vault, Language.English);
+
+            var texts = screens.TextsPerScreen();
+
+            Assert.True(AmountText.Hidden);
+            Assert.All(texts, text => Assert.False(Amount().IsMatch(text.Text), $"{text.Screen}: {text.Text}"));
+        }
+        finally
+        {
+            AmountText.Hidden = false;
+        }
+    }
+
+    [AvaloniaFact]
+    public void SavedNames_ReachEveryScreen_AndABlankOneBringsTheUsualWordBack()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        using var session = MemoryDatabase.Open();
+        LookTests.Fill(session);
+        using var screens = new Screens(session, vault, Language.English);
+        var household = screens.Open<HouseholdView, HouseholdViewModel>(Screen.Household);
+        household.MyName = " Alex ";
+        household.PartnerName = "Sam";
+
+        screens.Click("HouseholdView", "SaveNamesButton");
+
+        Assert.Equal("Alex", session.FindMetaValue(SettingKeys.MyName)!.Value);
+        Assert.Equal("Sam", session.FindMetaValue(SettingKeys.PartnerName)!.Value);
+        Assert.All(screens.TextsPerScreen(), text => Assert.False(DefaultName().IsMatch(text.Text), $"{text.Screen}: {text.Text}"));
+
+        household = screens.Open<HouseholdView, HouseholdViewModel>(Screen.Household);
+        household.MyName = "  ";
+        screens.Click("HouseholdView", "SaveNamesButton");
+
+        Assert.Null(session.FindMetaValue(SettingKeys.MyName));
+        Assert.Equal("", household.MyName);
+        Assert.Contains(screens.TextsPerScreen(), text => text.Text == "Me");
+    }
+
+    [AvaloniaFact]
+    public void Backup_SavesItsDate_AlsoInTheCopy_AndAFailedOneKeepsTheOldDate()
+    {
+        using var temp = new TempFolder();
+        var vault = FileVault.At(temp.PathTo("data"), new FakeKeyProtector());
+        vault.Create(RecoveryKey.Generate());
+        using var window = new Disposing(new MainWindow(vault.OpenWithWindowsKey(), vault, Language.English, _ => { }));
+        var household = (HouseholdViewModel)window.Window.FindControl<HouseholdView>("HouseholdView")!.DataContext!;
+        var session = vault.OpenWithWindowsKey();
+
+        temp.Write("a-file", "not a folder");
+        Assert.ThrowsAny<Exception>(() => window.Window.BackUp(vault, temp.PathTo("a-file")));
+        Assert.Null(session.FindMetaValue(SettingKeys.LastBackup));
+
+        var path = window.Window.BackUp(vault, temp.PathTo("backups"));
+        session.Dispose();
+
+        household.ReadLastBackup();
+        var today = DateTime.Now.ToString("d MMMM yyyy", CultureInfo.CurrentCulture);
+        Assert.Contains(today, household.LastBackupText, StringComparison.Ordinal);
+        Assert.True(File.Exists(path));
+    }
+
+    [AvaloniaFact]
+    public void AccountsTable_ScrollsByTheArrowKeys_InANarrowWindow()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        using var session = MemoryDatabase.Open();
+        LookTests.Fill(session);
+        using var screens = new Screens(session, vault, Language.English);
+        screens.Window.Width = 960;
+        screens.Window.Height = 540;
+        screens.Open<HouseholdView, HouseholdViewModel>(Screen.Household);
+        var scroll = screens.Window.FindControl<HouseholdView>("HouseholdView")!.FindControl<ScrollViewer>("AccountScroll")!;
+        Assert.True(scroll.Focusable);
+        Assert.True(scroll.Extent.Width > scroll.Viewport.Width, "the table fits, so there is nothing to scroll");
+
+        scroll.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Right });
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(scroll.Offset.X > 0);
+    }
+
+    [AvaloniaFact]
+    public void Placeholders_HaveTheMutedColourInFull_AndPanelTitlesAreHeadings()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        using var session = MemoryDatabase.Open();
+        LookTests.Fill(session);
+        using var screens = new Screens(session, vault, Language.English);
+        var household = screens.Open<HouseholdView, HouseholdViewModel>(Screen.Household);
+        var box = screens.Window.FindControl<HouseholdView>("HouseholdView")!.FindControl<TextBox>("NameBox")!;
+        household.Name = "";
+        Dispatcher.UIThread.RunJobs();
+
+        var placeholder = box.GetVisualDescendants().OfType<TextBlock>().Single(block => block.IsEffectivelyVisible && block.Text == household.NamePlaceholder);
+        var muted = (ISolidColorBrush)Application.Current!.FindResource("Muted")!;
+        Assert.Equal(muted.Color, ((ISolidColorBrush)placeholder.Foreground!).Color);
+        var opacity = placeholder.GetVisualAncestors().Append(placeholder).Aggregate(1.0, (product, visual) => product * visual.Opacity);
+        Assert.True(opacity == 1, $"the placeholder is drawn at opacity {opacity}");
+
+        screens.OnEach(screen => Assert.All(
+            screens.Window.GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible && block.Classes.Contains("title")),
+            title => Assert.True(AutomationProperties.GetHeadingLevel(title) > 0, $"{screen}: '{title.Text}' is no heading")));
     }
 
     [AvaloniaFact]
@@ -184,6 +353,15 @@ public sealed partial class EveryScreenTests
         Assert.Equal("Dagelijks", Assert.Single(session.ListAccounts()).Name);
     }
 
+    private sealed record Disposing(MainWindow Window) : IDisposable
+    {
+        public void Dispose()
+        {
+            Window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
     // Buttons, fields and pickers; not the parts inside a scroll bar or a picker.
     private static bool IsMeasured(Control control) =>
         control.IsEffectivelyVisible && control.TemplatedParent is null
@@ -200,6 +378,25 @@ public sealed partial class EveryScreenTests
         }
 
         public MainWindow Window { get; }
+
+        public TModel Open<TView, TModel>(Screen screen)
+            where TView : Control
+        {
+            var main = (MainViewModel)Window.DataContext!;
+            main.Selected = main.Screens.Single(item => item.Screen == screen);
+            Dispatcher.UIThread.RunJobs();
+            return (TModel)Window.FindControl<TView>(typeof(TView).Name)!.DataContext!;
+        }
+
+        public void Click(string button) => Click(Window.FindControl<Button>(button)!);
+
+        public void Click(string view, string button) => Click(Window.FindControl<Control>(view)!.FindControl<Button>(button)!);
+
+        private static void Click(Button button)
+        {
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+        }
 
         public void OnEach(Action<Screen> check)
         {

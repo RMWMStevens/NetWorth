@@ -97,8 +97,8 @@ public sealed class SharedAccountViewModel : INotifyPropertyChanged
         }
         catch (Exception error)
         {
-            // A damaged data page must not stop the app: the screen shows the error and the Data
-            // menu with Restore stays reachable.
+            // A damaged data page must not stop the app: the screen shows the error, and Restore on
+            // Household stays reachable.
             _split = null;
             Error = ErrorText.For(Texts, error);
         }

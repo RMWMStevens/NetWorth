@@ -9,14 +9,12 @@ public sealed class AccountRow
     private readonly Func<Texts> _texts;
 
     private readonly DateOnly _today;
-    private readonly DateOnly? _from;
-    private readonly DateOnly? _upTo;
 
     public AccountRow(Account account, Func<Texts> texts, (DateOnly? From, DateOnly? UpTo) data, DateOnly today)
     {
         Account = account;
         _texts = texts;
-        (_from, _upTo) = data;
+        Data = data;
         _today = today;
     }
 
@@ -24,7 +22,7 @@ public sealed class AccountRow
 
     public long Id => Account.Id;
 
-    public (DateOnly? From, DateOnly? UpTo) Data => (_from, _upTo);
+    public (DateOnly? From, DateOnly? UpTo) Data { get; }
 
     public string Name => Account.DisplayName();
 
@@ -39,9 +37,9 @@ public sealed class AccountRow
         : Account.Kind == AccountKind.Savings ? _texts().KindSavings
         : _texts().KindCurrent;
 
-    public string DataFrom => _from is { } from ? DisplayText.Date(from, _today) : "-";
+    public string DataFrom => Data.From is { } from ? DisplayText.Date(from, _today) : "-";
 
-    public string DataUpTo => _upTo is { } upTo ? DisplayText.Date(upTo, _today) : "-";
+    public string DataUpTo => Data.UpTo is { } upTo ? DisplayText.Date(upTo, _today) : "-";
 
     /// <summary>What a screen reader says for the row.</summary>
     public string AutomationName =>

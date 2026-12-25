@@ -7,12 +7,13 @@
   <!-- A wrap panel, so the bar wraps instead of clipping on a narrow window. -->
   <WrapPanel>
     <StackPanel Spacing="4" Margin="0,0,12,0">
-      <Label Content="{Binding Texts.Person}" Target="PersonBox" Foreground="{StaticResource Muted}" />
+      <Label Content="{Binding PersonLabel}" Target="PersonBox" Foreground="{StaticResource Muted}" />
       <ComboBox x:Name="PersonBox"
                 MinHeight="44" MinWidth="144"
                 ItemsSource="{Binding PersonNames}"
                 SelectedIndex="{Binding PersonIndex}"
-                AutomationProperties.Name="{Binding Texts.Person}" />
+                AutomationProperties.Name="{Binding Texts.Person}"
+                AutomationProperties.HelpText="{Binding PersonHelp}" />
     </StackPanel>
     <StackPanel Spacing="4" Margin="0,0,12,0">
       <Label Content="{Binding Texts.Account}" Target="AccountBox" Foreground="{StaticResource Muted}" />
@@ -59,13 +60,6 @@
         </ComboBox.ItemTemplate>
       </ComboBox>
     </StackPanel>
-    <TextBlock Text="{Binding Texts.JointCountsHalf}"
-               IsVisible="{Binding HasJointNote}"
-               MaxWidth="240"
-               Margin="0,0,0,4"
-               TextWrapping="Wrap"
-               VerticalAlignment="Bottom"
-               Foreground="{StaticResource Muted}" />
     <TextBlock Text="{Binding Error}"
                IsVisible="{Binding HasError}"
                MaxWidth="360"

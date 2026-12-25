@@ -22,7 +22,7 @@
     </StackPanel>
 
     <StackPanel IsVisible="{Binding IsKeyShown}" Spacing="12">
-      <TextBlock Classes="title" Text="{Binding Texts.RecoveryKeyTitle}" />
+      <TextBlock Classes="title" Text="{Binding Texts.RecoveryKeyTitle}" AutomationProperties.HeadingLevel="2" />
       <TextBox Text="{Binding RecoveryKeyText}"
                IsReadOnly="True"
                FontSize="18"

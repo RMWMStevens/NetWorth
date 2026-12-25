@@ -148,7 +148,7 @@
                           HorizontalScrollBarVisibility="Auto"
                           VerticalScrollBarVisibility="Disabled"
                           Focusable="True"
-                          KeyDown="MovedScrollKeyDown"
+                          local:SidewaysScroll.ArrowKeys="True"
                           AutomationProperties.Name="{Binding Texts.MovedStillYours}">
               <ScrollViewer.FocusAdorner>
                 <FocusAdornerTemplate>
@@ -226,7 +226,7 @@
                           HorizontalScrollBarVisibility="Auto"
                           VerticalScrollBarVisibility="Disabled"
                           Focusable="True"
-                          KeyDown="YearScrollKeyDown"
+                          local:SidewaysScroll.ArrowKeys="True"
                           AutomationProperties.Name="{Binding Texts.TwelveMonths}">
               <ScrollViewer.FocusAdorner>
                 <FocusAdornerTemplate>

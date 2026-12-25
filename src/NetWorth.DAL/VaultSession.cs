@@ -196,15 +196,18 @@ public sealed class VaultSession : IDisposable
         return transactions;
     }
 
-    /// <summary>The date of the first payment or saved month balance of an account; null without either.</summary>
-    public DateOnly? FindFirstDate(long accountId)
+    /// <summary>The first and last date of an account's payments and saved month balances; null without either.</summary>
+    public (DateOnly? From, DateOnly? UpTo) FindDates(long accountId)
     {
         using var command = _connection.CreateCommand();
         command.CommandText =
-            "SELECT MIN(Date) FROM (SELECT MIN(BookingDate) AS Date FROM Transactions WHERE AccountId = $accountId " +
-            "UNION ALL SELECT MIN(BalanceDate) FROM MonthlyBalances WHERE AccountId = $accountId)";
+            "SELECT MIN(First), MAX(Last) FROM (" +
+            "SELECT MIN(BookingDate) AS First, MAX(BookingDate) AS Last FROM Transactions WHERE AccountId = $accountId " +
+            "UNION ALL SELECT MIN(BalanceDate), MAX(BalanceDate) FROM MonthlyBalances WHERE AccountId = $accountId)";
         command.Parameters.AddWithValue("$accountId", accountId);
-        return command.ExecuteScalar() is string date ? DateOf(date) : null;
+        using var reader = command.ExecuteReader();
+        reader.Read();
+        return reader.IsDBNull(0) ? (null, null) : (DateOf(reader.GetString(0)), DateOf(reader.GetString(1)));
     }
 
     /// <summary>

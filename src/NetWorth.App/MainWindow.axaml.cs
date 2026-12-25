@@ -68,13 +68,13 @@ public partial class MainWindow : Window
     private Texts Texts => ((MainViewModel)DataContext!).Texts;
 
     // The names and Hide amounts live in the database, so they are read for each session before a
-    // screen draws. On a damaged data page the window keeps the usual words; the Household screen
-    // reads the same values and shows the error.
+    // screen draws. On a damaged data page the window keeps the usual words and hides the amounts,
+    // as the switch may be on; the Household screen reads the names too and shows the error.
     private void ReadSettings(MainViewModel main)
     {
         string? me = null;
         string? partner = null;
-        var hidden = false;
+        bool hidden;
         try
         {
             me = _session?.FindMetaValue(SettingKeys.MyName)?.Value;
@@ -83,6 +83,7 @@ public partial class MainWindow : Window
         }
         catch (Exception)
         {
+            hidden = true;
         }
 
         main.UseNames(me, partner);
@@ -94,8 +95,17 @@ public partial class MainWindow : Window
         var main = (MainViewModel)DataContext!;
         var hidden = !AmountText.Hidden;
         main.UseHiddenAmounts(hidden);
-        // Only the open screen is read again; the others are read when they open.
-        ShowScreen(main.Selected.Screen);
+        // Only the open screen is read again; the others are read when they open. Household shows
+        // no amounts, and reading it again would drop values typed but not saved.
+        var screen = main.Selected.Screen;
+        if (screen == Screen.Transactions && _transactions is not null)
+        {
+            _transactions.KeepPick(() => ShowScreen(screen));
+        }
+        else if (screen != Screen.Household)
+        {
+            ShowScreen(screen);
+        }
         try
         {
             _session?.SetMetaValue(SettingKeys.HideAmounts, hidden ? "true" : null);
@@ -289,16 +299,34 @@ public partial class MainWindow : Window
         if (folder is null)
             return;
 
+        string message;
         try
         {
-            var path = _vault.Backup(folder);
-            _session?.SetMetaValue(SettingKeys.LastBackup, DateOnly.FromDateTime(DateTime.Now).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-            _household?.ReadLastBackup();
-            await new MessageWindow(Texts, $"{Texts.BackupDone}\n{path}").ShowDialog(this);
+            message = $"{Texts.BackupDone}\n{BackUp(_vault, folder)}";
         }
         catch (Exception error)
         {
-            await new MessageWindow(Texts, ErrorText.For(Texts, error)).ShowDialog(this);
+            message = ErrorText.For(Texts, error);
+        }
+
+        _household?.ReadLastBackup();
+        await new MessageWindow(Texts, message).ShowDialog(this);
+    }
+
+    // The date is saved before the copy is made, so a restored backup shows its own date. A failed
+    // backup puts the old date back. Internal so a headless test can run it without the folder picker.
+    internal string BackUp(Vault vault, string folder)
+    {
+        var previous = _session?.FindMetaValue(SettingKeys.LastBackup)?.Value;
+        _session?.SetMetaValue(SettingKeys.LastBackup, DateOnly.FromDateTime(DateTime.Now).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        try
+        {
+            return vault.Backup(folder);
+        }
+        catch (Exception)
+        {
+            _session?.SetMetaValue(SettingKeys.LastBackup, previous);
+            throw;
         }
     }
 

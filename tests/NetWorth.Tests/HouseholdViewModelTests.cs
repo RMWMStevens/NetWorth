@@ -71,6 +71,24 @@ public sealed class HouseholdViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Save_KeepsTheNameAndTheKind_AndTheNamesTypedButNotSaved()
+    {
+        ImportRabobank();
+        var model = NewModel();
+        model.Refresh();
+        model.Name = " Spaarpot ";
+        model.KindIndex = (int)AccountKind.Savings;
+        model.MyName = "Alex";
+        model.PartnerName = "Sam";
+
+        model.Save();
+
+        var saved = Session.FindAccount("NL00TEST0000000001", "EUR")!;
+        Assert.Equal(("Spaarpot", (AccountKind?)AccountKind.Savings), (saved.Name, saved.Kind));
+        Assert.Equal(("Alex", "Sam"), (model.MyName, model.PartnerName));
+    }
+
+    [Fact]
     public void Save_OwnerChange_UpdatesTheAccount()
     {
         var id = ImportRabobank();

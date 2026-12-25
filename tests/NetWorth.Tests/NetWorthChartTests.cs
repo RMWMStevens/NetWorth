@@ -12,6 +12,29 @@ namespace NetWorth.Tests;
 public class NetWorthChartTests
 {
     // LabelInterval rounds up, because integer division lets the labels slip under the 64 px they need.
+    // Under three years the months are named; from there on only the years, and on a narrow plot
+    // only every few years.
+    [Theory]
+    [InlineData(35, 3000.0, "")]
+    [InlineData(36, 3000.0, "2024,2025,2026")]
+    [InlineData(100, 1000.0, "2024,2025,2026,2027,2028,2029,2030,2031")]
+    [InlineData(100, 300.0, "2024,2026,2028,2030")]
+    public void MonthLabels_NameOnlyTheYears_FromThreeYears(int months, double plotWidth, string years)
+    {
+        var list = Enumerable.Range(0, months).Select(offset => BalanceSeries.MonthOf(new DateOnly(2023, 2, 1).AddMonths(offset))).ToList();
+
+        var labels = ChartParts.MonthLabels(list, plotWidth).Select(label => label.Text).ToList();
+
+        if (years.Length == 0)
+        {
+            Assert.DoesNotContain(labels, label => label.All(char.IsDigit));
+        }
+        else
+        {
+            Assert.Equal(years.Split(','), labels);
+        }
+    }
+
     [Theory]
     [InlineData(12, 700.0)]
     [InlineData(13, 700.0)]
