@@ -19,19 +19,47 @@ internal static class ChartParts
             ? (IBrush)value!
             : throw new InvalidOperationException($"The app has no brush named '{key}', so the chart cannot draw.");
 
-    /// <summary>Draws the lines of four steps over the range, each with its amount on the left.</summary>
+    /// <summary>
+    /// Draws the amount lines at round steps over the range, each with its amount on the left. The
+    /// step is a round number near a quarter of the range, so the labels read as round amounts.
+    /// </summary>
     public static void DrawAmountLines(DrawingContext context, long lowest, long highest, double plotWidth, Func<long, double> y)
     {
         var pen = new Pen(Resource("Line"), 1);
         var muted = Resource("Muted");
-        for (var step = 0; step <= 4; step++)
+        var step = RoundStep(highest - lowest);
+        var first = (long)Math.Ceiling(lowest / (double)step) * step;
+        for (var cents = first; cents <= highest; cents += step)
         {
-            var cents = lowest + ((highest - lowest) * step / 4);
             var at = y(cents);
             context.DrawLine(pen, new Point(LabelWidth, at), new Point(LabelWidth + plotWidth, at));
-            var label = Label(AmountText.Euros(cents), muted);
+            var label = Label(AmountText.Axis(cents), muted);
             context.DrawText(label, new Point(LabelWidth - 6 - label.Width, at - (label.Height / 2)));
         }
+    }
+
+    /// <summary>
+    /// A round step near a quarter of the range: 1, 2, 2.5 or 5 times a power of ten, whichever is
+    /// nearest; a tie takes the larger step.
+    /// </summary>
+    public static long RoundStep(long range)
+    {
+        var target = Math.Max(1.0, range / 4.0);
+        var power = Math.Pow(10, Math.Floor(Math.Log10(target)));
+        var best = double.MaxValue;
+        var bestDistance = double.MaxValue;
+        foreach (var factor in new[] { 1.0, 2.0, 2.5, 5.0, 10.0 })
+        {
+            var candidate = factor * power;
+            var distance = Math.Abs(candidate - target);
+            if (distance < bestDistance || (distance == bestDistance && candidate > best))
+            {
+                best = candidate;
+                bestDistance = distance;
+            }
+        }
+
+        return Math.Max(1, (long)Math.Round(best));
     }
 
     public static FormattedText Label(string text, IBrush brush, double size = 11) =>

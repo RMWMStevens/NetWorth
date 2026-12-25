@@ -28,6 +28,16 @@ public class ColorTests
     [InlineData("Bg", "Violet", 4.5)]
     [InlineData("Warn", "WarnSoft", 4.5)]
     [InlineData("Warn", "Surface", 4.5)]
+    // Text on the picked row's Line background (App.axaml), and the Surface separator pen of the
+    // chart against the four band colours (NetWorthChart): an edge, so 3:1 is enough there.
+    [InlineData("Ink", "Line", 4.5)]
+    [InlineData("Muted", "Line", 4.5)]
+    [InlineData("Good", "Line", 4.5)]
+    [InlineData("Bad", "Line", 4.5)]
+    [InlineData("Surface", "Warn", 3)]
+    [InlineData("Surface", "Good", 3)]
+    [InlineData("Surface", "Accent", 3)]
+    [InlineData("Surface", "Violet", 3)]
     public void Colours_TextAndEdges_HaveEnoughContrast(string front, string back, double minimum)
     {
         var ratio = Ratio(ColorOf(front), ColorOf(back));

@@ -5,7 +5,7 @@ using NetWorth.Lib;
 
 namespace NetWorth.Tests;
 
-/// <summary>The Overview screen logic: the net worth, the month series and the accounts, under the filters.</summary>
+/// <summary>The Overview screen logic: the net worth, the month table and the accounts, under the filters.</summary>
 public sealed class OverviewViewModelTests : IDisposable
 {
     private readonly TempFolder _temp = new();
@@ -131,16 +131,9 @@ public sealed class OverviewViewModelTests : IDisposable
         // The data starts in January 2026, so there is nothing to compare with 12 months back.
         Assert.Equal("-", model.In12MonthsText);
         Assert.Equal(
-            new List<MonthBalance>
-            {
-                new("2026-01", 82575),
-                new("2026-02", 82575),
-                new("2026-03", 82575),
-            },
-            model.Series);
-        Assert.Equal(3, model.Months.Count);
-        Assert.Equal("January 2026", model.Months[0].Month);
-        Assert.Equal(AmountText.Euros(82575), model.Months[0].Amount);
+            new[] { "January 2026", "February 2026", "March 2026" },
+            model.Months.Select(row => row.Month).ToArray());
+        Assert.All(model.Months, row => Assert.Equal(AmountText.Euros(82575), row.Total));
 
         var row = Assert.Single(model.Accounts);
         Assert.Equal("Rabobank ··0001", row.Name);
@@ -171,9 +164,11 @@ public sealed class OverviewViewModelTests : IDisposable
 
         Assert.Equal(AmountText.Euros(92575), model.NetWorthText);
         Assert.Equal(AmountText.SignedEuros(10000), model.In12MonthsText);
-        Assert.Equal(13, model.Series.Count);
-        Assert.Equal(new MonthBalance("2026-01", 82575), model.Series[0]);
-        Assert.Equal(new MonthBalance("2027-01", 92575), model.Series[^1]);
+        Assert.Equal(13, model.Months.Count);
+        Assert.Equal("January 2026", model.Months[0].Month);
+        Assert.Equal(AmountText.Euros(82575), model.Months[0].Total);
+        Assert.Equal("January 2027", model.Months[^1].Month);
+        Assert.Equal(AmountText.Euros(92575), model.Months[^1].Total);
         // The clock is in 2027, so the year is written.
         Assert.Equal("2 Feb 2026", Assert.Single(model.Accounts).DataUpTo);
     }
@@ -190,7 +185,7 @@ public sealed class OverviewViewModelTests : IDisposable
         filters.PeriodIndex = periodIndex;
 
         Assert.Equal(AmountText.SignedEuros(10000), model.In12MonthsText);
-        Assert.Equal(chartMonths, model.Series.Count);
+        Assert.Equal(chartMonths, model.Months.Count);
     }
 
     [Fact]
@@ -235,17 +230,18 @@ public sealed class OverviewViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Refresh_WithAShorterPeriod_ShortensTheSeries()
+    public void Refresh_WithAShorterPeriod_ShortensTheMonthTable()
     {
         ImportRabobank();
         var (model, filters) = NewModel(new DateTimeOffset(2026, 7, 15, 12, 0, 0, TimeSpan.Zero));
-        Assert.Equal(7, model.Series.Count);
+        Assert.Equal(7, model.Months.Count);
 
         filters.PeriodIndex = 1;
 
-        Assert.Equal(6, model.Series.Count);
-        Assert.Equal(new MonthBalance("2026-02", 82575), model.Series[0]);
-        Assert.Equal(new MonthBalance("2026-07", 82575), model.Series[^1]);
+        Assert.Equal(6, model.Months.Count);
+        Assert.Equal("February 2026", model.Months[0].Month);
+        Assert.Equal(AmountText.Euros(82575), model.Months[0].Total);
+        Assert.Equal("July 2026", model.Months[^1].Month);
     }
 
     [Fact]
@@ -271,13 +267,11 @@ public sealed class OverviewViewModelTests : IDisposable
 
         Assert.Equal(AmountText.Euros(92575), model.NetWorthText);
         Assert.Equal(
-            new List<MonthBalance>
-            {
-                new("2026-01", 82575),
-                new("2026-02", 92575),
-                new("2026-03", 92575),
-            },
-            model.Series);
+            new[] { "January 2026", "February 2026", "March 2026" },
+            model.Months.Select(row => row.Month).ToArray());
+        Assert.Equal(
+            new[] { AmountText.Euros(82575), AmountText.Euros(92575), AmountText.Euros(92575) },
+            model.Months.Select(row => row.Total).ToArray());
         Assert.Equal("2 Feb", Assert.Single(model.Accounts).DataUpTo);
     }
 
@@ -294,7 +288,7 @@ public sealed class OverviewViewModelTests : IDisposable
         Assert.False(model.HasAccounts);
         Assert.False(model.HasNoAccounts);
         Assert.Equal("-", model.NetWorthText);
-        Assert.Empty(model.Series);
+        Assert.Empty(model.Months);
         Assert.Empty(model.Accounts);
     }
 
@@ -306,7 +300,7 @@ public sealed class OverviewViewModelTests : IDisposable
         Assert.False(model.HasAccounts);
         Assert.True(model.HasNoAccounts);
         Assert.Equal("-", model.NetWorthText);
-        Assert.Empty(model.Series);
+        Assert.Empty(model.Months);
         Assert.Empty(model.Accounts);
     }
 
@@ -385,6 +379,19 @@ public sealed class OverviewViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Refresh_SetsTheFourHeadingsOfTheSpendingList()
+    {
+        ImportRabobank();
+        var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
+
+        // Category, bar, month, difference: the month column is headed by the last full month alone.
+        Assert.Equal("Category", _texts.Category);
+        Assert.Equal("Bar: month, mark: average", _texts.CategoryBarHeader);
+        Assert.Equal("February", model.MonthHeader);
+        Assert.Equal("Against average", _texts.AgainstAverage);
+    }
+
+    [Fact]
     public void ToggleTable_ShowsAndHidesTheTable()
     {
         ImportRabobank();
@@ -443,5 +450,144 @@ public sealed class OverviewViewModelTests : IDisposable
         model.Refresh();
 
         Assert.Equal(before, model.NetWorthText);
+    }
+
+    [Fact]
+    public void Refresh_WithEveryKindOfAccount_BuildsBandsThatAddUpToTheMonthTable()
+    {
+        var savings = Session.AddAccount(1);
+        savings.Kind = AccountKind.Savings;
+        Session.UpdateAccount(savings);
+        var current = Session.AddAccount(2);
+        // A Trade Republic account has no IBAN of its own: its name is its key, as the importer makes it.
+        var trade = new Account { Iban = "Trade Republic", Currency = "EUR", Owner = AccountOwner.Me, Level = AccountLevel.Everything, Bank = Bank.TradeRepublic };
+        Session.AddAccount(trade);
+        Session.Pay(savings, new DateOnly(2026, 11, 25), 100_000, Category.Income);
+        Session.Pay(current, new DateOnly(2026, 11, 25), 50_000, Category.Income);
+        Session.Pay(trade, new DateOnly(2026, 11, 25), 20_000, Category.Income);
+        Session.SetHandValue(new HandValue(HandValueKind.House, AccountOwner.Me, new DateOnly(2026, 1, 1), 3_000_000));
+        Session.SetHandValue(new HandValue(HandValueKind.Mortgage, AccountOwner.Me, new DateOnly(2026, 1, 1), 1_000_000));
+
+        var (model, _) = NewModel(new DateTimeOffset(2026, 12, 24, 12, 0, 0, TimeSpan.Zero));
+
+        // Bottom to top: house, savings, current, investments; a Trade Republic account is investments.
+        Assert.Equal(
+            new[] { _texts.ValueHouse, _texts.KindSavings, _texts.KindCurrent, _texts.KindInvestments },
+            model.Bands.Select(band => band.Name).ToArray());
+        Assert.Equal(new[] { "Warn", "Good", "Accent", "Violet" }, model.Bands.Select(band => band.ColorKey).ToArray());
+        // The house and its mortgage share one band.
+        Assert.Equal(AmountText.Euros(2_000_000), model.Bands[0].Amount);
+        // The month table holds one column per band, headed by the band's name, with the band's
+        // amount of that month; every month the bands add up to the total column.
+        Assert.Equal(model.Bands.Select(band => band.Name).ToArray(), model.BandHeaders.ToArray());
+        for (var index = 0; index < model.Months.Count; index++)
+        {
+            for (var band = 0; band < model.Bands.Count; band++)
+            {
+                Assert.Equal(AmountText.Euros(model.Bands[band].Points[index].BalanceCents), model.Months[index].BandAmounts[band]);
+            }
+
+            var sum = model.Bands.Sum(band => band.Points[index].BalanceCents);
+            Assert.Equal(AmountText.Euros(sum), model.Months[index].Total);
+        }
+    }
+
+    [Fact]
+    public void Refresh_WithOneBand_LeavesTheOtherMonthTableColumnsEmpty()
+    {
+        ImportRabobank();
+        var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
+
+        // One current account gives one band; the other three columns stay empty.
+        Assert.Equal(new[] { _texts.KindCurrent, "", "", "" }, model.BandHeaders.ToArray());
+        var row = model.Months[0];
+        Assert.Equal(4, row.BandAmounts.Count);
+        Assert.Equal(AmountText.Euros(82575), row.BandAmounts[0]);
+        Assert.Equal(new[] { "", "", "" }, row.BandAmounts.Skip(1).ToArray());
+    }
+
+    [Fact]
+    public void Refresh_WithAccountsBehindTheNewest_MarksThemAmberFrom15Days()
+    {
+        var fresh = Session.AddAccount(1);
+        var twoWeeks = Session.AddAccount(2);
+        var behind = Session.AddAccount(3);
+        Session.Pay(fresh, new DateOnly(2026, 12, 20), 1000, Category.Income);
+        Session.Pay(twoWeeks, new DateOnly(2026, 12, 6), 1000, Category.Income);
+        Session.Pay(behind, new DateOnly(2026, 12, 5), 1000, Category.Income);
+
+        var (model, _) = NewModel(new DateTimeOffset(2026, 12, 24, 12, 0, 0, TimeSpan.Zero));
+
+        // 14 days behind is still fresh; 15 days shows the date amber.
+        Assert.False(model.Accounts.Single(row => row.Name == fresh.DisplayName()).IsBehind);
+        Assert.False(model.Accounts.Single(row => row.Name == twoWeeks.DisplayName()).IsBehind);
+        var late = model.Accounts.Single(row => row.Name == behind.DisplayName());
+        Assert.True(late.IsBehind);
+        Assert.Equal("5 Dec", late.DataUpTo);
+    }
+
+    [Fact]
+    public void Refresh_WithAStopInMidMonth_AsksToImportFromThatMonthOn()
+    {
+        var newest = Session.AddAccount(1);
+        var stopped = Session.AddAccount(2);
+        Session.Pay(newest, new DateOnly(2026, 12, 20), 1000, Category.Income);
+        Session.Pay(stopped, new DateOnly(2026, 11, 25), 1000, Category.Income);
+
+        var (model, _) = NewModel(new DateTimeOffset(2026, 12, 24, 12, 0, 0, TimeSpan.Zero));
+
+        // The days after 25 November are already missing, so the line names November, not December.
+        var notice = Assert.Single(model.Notices);
+        Assert.Equal(string.Format(_texts.AccountStopsAt, stopped.DisplayName(), "25 Nov"), notice.Title);
+        Assert.Equal(string.Format(_texts.AccountStopsDetail, "November"), notice.Detail);
+    }
+
+    [Fact]
+    public void Refresh_WithAStopOnTheLastDayOfAMonth_AsksToImportFromTheNextMonthOn()
+    {
+        var newest = Session.AddAccount(1);
+        var stopped = Session.AddAccount(2);
+        Session.Pay(newest, new DateOnly(2026, 12, 20), 1000, Category.Income);
+        Session.Pay(stopped, new DateOnly(2026, 11, 30), 1000, Category.Income);
+
+        var (model, _) = NewModel(new DateTimeOffset(2026, 12, 24, 12, 0, 0, TimeSpan.Zero));
+
+        var notice = Assert.Single(model.Notices);
+        Assert.Equal(string.Format(_texts.AccountStopsAt, stopped.DisplayName(), "30 Nov"), notice.Title);
+        Assert.Equal(string.Format(_texts.AccountStopsDetail, "December"), notice.Detail);
+    }
+
+    [Fact]
+    public void Refresh_WithANonEuroAccountBehindTheNewest_LeavesItOutOfTheAmberRule()
+    {
+        var euro = Session.AddAccount(1);
+        var usd = new Account { Iban = FakeData.Account(9), Currency = "USD", Owner = AccountOwner.Me, Level = AccountLevel.Everything };
+        Session.AddAccount(usd);
+        Session.Pay(euro, new DateOnly(2026, 12, 20), 1000, Category.Income);
+        Session.Pay(usd, new DateOnly(2026, 11, 1), 1000, Category.Income);
+
+        var (model, _) = NewModel(new DateTimeOffset(2026, 12, 24, 12, 0, 0, TimeSpan.Zero));
+
+        // Only euro accounts count: the dollar account stops seven weeks behind, but shows no
+        // amber date and gets no line to look at.
+        Assert.False(model.Accounts.Single(row => row.Name == usd.DisplayName()).IsBehind);
+        Assert.Empty(model.Notices);
+    }
+
+    [Fact]
+    public void Refresh_WithANonEuroAccountAsTheNewest_DoesNotMarkTheEuroAccountsAmber()
+    {
+        var euro = Session.AddAccount(1);
+        var usd = new Account { Iban = FakeData.Account(9), Currency = "USD", Owner = AccountOwner.Me, Level = AccountLevel.Everything };
+        Session.AddAccount(usd);
+        Session.Pay(euro, new DateOnly(2026, 11, 1), 1000, Category.Income);
+        Session.Pay(usd, new DateOnly(2026, 12, 20), 1000, Category.Income);
+
+        var (model, _) = NewModel(new DateTimeOffset(2026, 12, 24, 12, 0, 0, TimeSpan.Zero));
+
+        // The dollar account has the newest data, but it does not count: the euro account stays
+        // fresh and no line to look at appears.
+        Assert.False(model.Accounts.Single(row => row.Name == euro.DisplayName()).IsBehind);
+        Assert.Empty(model.Notices);
     }
 }

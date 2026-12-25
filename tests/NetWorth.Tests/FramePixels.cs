@@ -10,9 +10,11 @@ namespace NetWorth.Tests;
 /// <summary>The pixels of a captured frame: how many carry one colour inside an area, and the Accent colour.</summary>
 internal static class FramePixels
 {
-    public static Color AccentColor()
+    public static Color AccentColor() => ColorOf("Accent");
+
+    public static Color ColorOf(string key)
     {
-        Assert.True(Application.Current!.TryGetResource("Accent", ThemeVariant.Dark, out var value));
+        Assert.True(Application.Current!.TryGetResource(key, ThemeVariant.Dark, out var value), $"No colour {key}");
         return ((ISolidColorBrush)value!).Color;
     }
 

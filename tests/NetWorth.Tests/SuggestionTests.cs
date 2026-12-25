@@ -156,9 +156,9 @@ public sealed class SuggestionTests : IDisposable
     {
         PayWithTwoWaiting();
         var (model, _) = NewModel();
-
-        model.SelectNextWaiting();
+        // A refresh picks the first waiting payment.
         Assert.Equal("Supermarkt Nergens", model.Selected!.Payee);
+
         model.SelectNextWaiting();
         Assert.Equal("Supermarkt Elders", model.Selected!.Payee);
         model.SelectNextWaiting();
@@ -247,9 +247,12 @@ public sealed class SuggestionTests : IDisposable
             Dispatcher.UIThread.RunJobs();
             var view = window.FindControl<TransactionsView>("TransactionsView")!;
             Assert.Equal(2, view.FindControl<ListBox>("WaitingList")!.ItemCount);
+            var model = (TransactionsViewModel)view.DataContext!;
+            // The first waiting payment is picked when the screen opens.
+            Assert.Equal("Supermarkt Nergens", model.Selected!.Payee);
             view.FindControl<Button>("NextButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal("Supermarkt Nergens", ((TransactionsViewModel)view.DataContext!).Selected!.Payee);
+            Assert.Equal("Supermarkt Elders", model.Selected!.Payee);
         }
         finally
         {

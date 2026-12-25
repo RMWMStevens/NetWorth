@@ -9,8 +9,9 @@ namespace NetWorth.App;
 /// The Overview screen: the net worth now and against 12 months ago, the net worth per month as a
 /// chart with its table, the accounts and typed values with their balances, what was left over in
 /// the last full month, the savings rate, the fixed costs per month, income against spending, that
-/// month's spending per category, what to look at (payments that wait for a category, price rises
-/// and categories far above usual) and the expected balance until the next salary.
+/// month's spending per category, what to look at (payments that wait for a category, price rises,
+/// categories far above usual and accounts whose data stops behind) and the expected balance until
+/// the next salary.
 /// The filters decide what counts and for how much; the month math is in NetWorth.Lib.
 /// </summary>
 public sealed class OverviewViewModel : INotifyPropertyChanged
@@ -30,6 +31,22 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
     private bool _isForecastTableVisible;
     private MonthlyFlows? _flows;
     private IReadOnlyList<(FixedCost Cost, CategorizedPayment Latest)> _fixedCosts = [];
+    private List<NoticeRow> _accountsStop = [];
+
+    // The bands of the chart, bottom to top: house, savings, current, investments. The month table
+    // holds one column per band, so its column count follows this enum.
+    private enum NetWorthGroup
+    {
+        House,
+        Savings,
+        Current,
+        Investments,
+    }
+
+    private static readonly int BandColumns = Enum.GetValues<NetWorthGroup>().Length;
+
+    // The band headings before the first read and after an error: one empty cell per band.
+    private static IReadOnlyList<string> EmptyBandHeaders() => Enumerable.Range(0, BandColumns).Select(_ => "").ToList();
 
     public OverviewViewModel(Func<VaultSession?> session, Func<Texts> texts, FiltersViewModel filters, TimeProvider? clock = null)
     {
@@ -65,9 +82,13 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
 
     public string In12MonthsText { get; private set; } = "-";
 
-    public IReadOnlyList<MonthBalance> Series { get; private set; } = [];
+    /// <summary>The stacked bands of the chart: house, savings, current, investments, bottom to top.</summary>
+    public IReadOnlyList<NetWorthBand> Bands { get; private set; } = [];
 
-    public IReadOnlyList<MonthRow> Months { get; private set; } = [];
+    public IReadOnlyList<OverviewMonthRow> Months { get; private set; } = [];
+
+    /// <summary>The names of the chart's bands as table headings, one cell per band; an absent band is empty.</summary>
+    public IReadOnlyList<string> BandHeaders { get; private set; } = EmptyBandHeaders();
 
     public IReadOnlyList<OverviewAccountRow> Accounts { get; private set; } = [];
 
@@ -112,7 +133,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
     /// <summary>Shows or hides the table next to the forecast chart.</summary>
     public void ToggleForecastTable() => IsForecastTableVisible = !IsForecastTableVisible;
 
-    /// <summary>What to look at: payments that wait for a category, price rises in fixed costs, then categories far above their average.</summary>
+    /// <summary>What to look at: payments that wait for a category, price rises in fixed costs, categories far above their average, then accounts whose data stops behind the newest.</summary>
     public IReadOnlyList<NoticeRow> Notices { get; private set; } = [];
 
     public bool HasNotices => Notices.Count > 0;
@@ -141,6 +162,9 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
     public IReadOnlyList<FlowMonthRow> FlowRows { get; private set; } = [];
 
     public string SpendingTitle { get; private set; } = "";
+
+    /// <summary>The month of the spending list, as the heading of its amount column.</summary>
+    public string MonthHeader { get; private set; } = "";
 
     /// <summary>The spending of the last full month per category, under the category filter.</summary>
     public IReadOnlyList<CategorySpendingRow> SpendingRows { get; private set; } = [];
@@ -190,11 +214,13 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
             HasAccounts = false;
             NetWorthText = "-";
             In12MonthsText = "-";
-            Series = [];
+            Bands = [];
+            BandHeaders = EmptyBandHeaders();
             Months = [];
             Accounts = [];
             _flows = null;
             _fixedCosts = [];
+            _accountsStop = [];
             Forecast = ForecastPanel.Empty;
             WaitingCount = 0;
             HasPayments = false;
@@ -208,7 +234,8 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         Changed(nameof(HasNoAccounts));
         Changed(nameof(NetWorthText));
         Changed(nameof(In12MonthsText));
-        Changed(nameof(Series));
+        Changed(nameof(Bands));
+        Changed(nameof(BandHeaders));
         Changed(nameof(Months));
         Changed(nameof(Accounts));
         Changed(nameof(Error));
@@ -229,6 +256,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         var session = _session();
         var accounts = session?.ListAccounts() ?? [];
         HasAccounts = accounts.Count > 0;
+        _accountsStop = [];
 
         var today = DateOnly.FromDateTime(_clock.GetLocalNow().DateTime);
         var currentMonth = BalanceSeries.MonthOf(today);
@@ -240,6 +268,10 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         var series = new List<AccountSeries>();
         var rows = new List<OverviewAccountRow>();
         var balancesNow = new List<ForecastAccount>();
+        // The accounts and typed values grouped by what they are for, for the bands of the chart.
+        var groups = new Dictionary<NetWorthGroup, List<AccountSeries>>();
+        var rowData = new List<(string Name, string OwnerName, DateOnly? UpTo, string Balance, bool IsEuro)>();
+        var accountDates = new List<(string Name, DateOnly UpTo)>();
         foreach (var account in accounts)
         {
             var share = _filters.ShareOf(account);
@@ -254,23 +286,44 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
             // account stays in the list, with its own currency on its balance.
             if (account.Currency == "EUR")
             {
-                series.Add(new AccountSeries(carried, share));
+                var accountSeries = new AccountSeries(carried, share);
+                series.Add(accountSeries);
+                AddToGroup(groups, GroupOf(account), accountSeries);
                 if (balances.Count > 0 && dataUpTo is { } upTo)
                 {
                     var ibanKeys = CategorizationInputs.IbanKeysOf(account).ToList();
                     balancesNow.Add(new ForecastAccount(account.Id, share, balances[^1].BalanceCents, upTo, ibanKeys));
+                }
+
+                if (dataUpTo is { } dated)
+                {
+                    accountDates.Add((account.DisplayName(), dated));
                 }
             }
 
             var balance = carried.Count > 0
                 ? AmountText.InCurrency(account.Currency, (long)Math.Round(share * carried[^1].BalanceCents, MidpointRounding.AwayFromZero), withCents: true)
                 : "-";
-            rows.Add(new OverviewAccountRow(
-                account.DisplayName(),
-                account.Owner.NameIn(Texts),
-                dataUpTo is { } last ? DisplayText.Date(last, today) : "-",
-                balance));
+            rowData.Add((account.DisplayName(), account.Owner.NameIn(Texts), dataUpTo, balance, account.Currency == "EUR"));
         }
+
+        // A euro account whose data stops more than StaleDays before the newest euro account shows
+        // its date amber, and gets a line to look at. Only euro accounts count, as in the forecast.
+        // The forecast also needs payments, so an account that saves only balances can set the pace
+        // here while the forecast leaves it out.
+        var newest = accountDates.Count == 0 ? (DateOnly?)null : accountDates.Max(dated => dated.UpTo);
+        bool Behind(DateOnly? upTo) => upTo is { } date && newest is { } fresh && date < fresh.AddDays(-SalaryForecast.StaleDays);
+        foreach (var (name, ownerName, upTo, balance, isEuro) in rowData)
+        {
+            rows.Add(new OverviewAccountRow(
+                name,
+                ownerName,
+                upTo is { } last ? DisplayText.Date(last, today) : "-",
+                balance,
+                IsBehind: isEuro && Behind(upTo)));
+        }
+
+        _accountsStop = BuildAccountsStop(accountDates.Where(dated => Behind(dated.UpTo)).ToList(), today);
 
         // Values typed by hand belong to no account, so a picked account leaves them out. A pension
         // is an amount per year and never counts.
@@ -294,7 +347,9 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
             foreach (var item in items)
             {
                 var carried = BalanceSeries.CarryForward(HandValues.PerMonth(item), firstMonth, currentMonth);
-                series.Add(new AccountSeries(carried, share));
+                var typedSeries = new AccountSeries(carried, share);
+                series.Add(typedSeries);
+                AddToGroup(groups, GroupOf(item.Key), typedSeries);
                 last += carried[^1].BalanceCents;
             }
 
@@ -314,8 +369,12 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         In12MonthsText = now is null || before is null ? "-" : AmountText.SignedEuros(now.BalanceCents - before.BalanceCents);
 
         var chart = totals.Where(row => string.CompareOrdinal(row.Month, chartFirst) >= 0).ToList();
-        Series = chart;
-        Months = chart.Select(row => new MonthRow(SpendingPanels.MonthName(row.Month), AmountText.Euros(row.BalanceCents))).ToList();
+        Bands = BuildBands(groups, chart, firstMonth, currentMonth);
+        BandHeaders = Enumerable.Range(0, BandColumns).Select(index => index < Bands.Count ? Bands[index].Name : "").ToList();
+        Months = chart.Select((row, index) => new OverviewMonthRow(
+            SpendingPanels.MonthName(row.Month),
+            Enumerable.Range(0, BandColumns).Select(band => band < Bands.Count ? AmountText.Euros(Bands[band].Points[index].BalanceCents) : "").ToList(),
+            AmountText.Euros(row.BalanceCents))).ToList();
         Accounts = rows;
 
         var (flows, payments, balancesOnly) = session is null ? (null, [], 0) : SpendingPanels.Read(session, _filters);
@@ -336,10 +395,76 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         BuildFlows();
     }
 
+    // What an account is for, as a band of the chart: a Trade Republic account is investments.
+    private static NetWorthGroup GroupOf(Account account) =>
+        account.Bank == Bank.TradeRepublic ? NetWorthGroup.Investments
+        : account.Kind == AccountKind.Savings ? NetWorthGroup.Savings
+        : NetWorthGroup.Current;
+
+    // What a value typed by hand is for, as a band of the chart; a mortgage belongs to its house.
+    private static NetWorthGroup GroupOf(HandValueKind kind) =>
+        kind is HandValueKind.House or HandValueKind.Mortgage ? NetWorthGroup.House
+        : kind == HandValueKind.Investments ? NetWorthGroup.Investments
+        : NetWorthGroup.Savings;
+
+    private static void AddToGroup(Dictionary<NetWorthGroup, List<AccountSeries>> groups, NetWorthGroup group, AccountSeries series)
+    {
+        if (!groups.TryGetValue(group, out var list))
+        {
+            list = [];
+            groups[group] = list;
+        }
+
+        list.Add(series);
+    }
+
+    // The bands of the chart, bottom to top: house, savings, current, investments. A group without
+    // accounts or values gives no band. Every band's points sit on the chart's months; a month
+    // before the group's first balance counts as zero, the group was not there yet.
+    private List<NetWorthBand> BuildBands(Dictionary<NetWorthGroup, List<AccountSeries>> groups, List<MonthBalance> chart, string firstMonth, string currentMonth)
+    {
+        var bands = new List<NetWorthBand>();
+        if (chart.Count == 0)
+        {
+            return bands;
+        }
+
+        foreach (var (group, name, colorKey) in new[]
+        {
+            (NetWorthGroup.House, Texts.ValueHouse, "Warn"),
+            (NetWorthGroup.Savings, Texts.KindSavings, "Good"),
+            (NetWorthGroup.Current, Texts.KindCurrent, "Accent"),
+            (NetWorthGroup.Investments, Texts.KindInvestments, "Violet"),
+        })
+        {
+            if (!groups.TryGetValue(group, out var groupSeries) || groupSeries.Count == 0)
+            {
+                continue;
+            }
+
+            var byMonth = NetWorthSeries.TotalPerMonth(groupSeries, firstMonth, currentMonth)
+                .ToDictionary(row => row.Month, row => row.BalanceCents);
+            var points = chart
+                .Select(row => new MonthBalance(row.Month, byMonth.TryGetValue(row.Month, out var cents) ? cents : 0))
+                .ToList();
+            bands.Add(new NetWorthBand(name, AmountText.Euros(points[^1].BalanceCents), colorKey, points));
+        }
+
+        return bands;
+    }
+
+    // One line to look at per account whose data stops behind the newest. The month to import from
+    // is the month of the day after its stop: that day is already missing, and later months are too.
+    private List<NoticeRow> BuildAccountsStop(List<(string Name, DateOnly UpTo)> behind, DateOnly today) =>
+        behind.Select(dated => new NoticeRow(
+            string.Format(Texts.AccountStopsAt, dated.Name, DisplayText.Date(dated.UpTo, today)),
+            string.Format(Texts.AccountStopsDetail, dated.UpTo.AddDays(1).ToString("MMMM", CultureInfo.CurrentCulture)))).ToList();
+
     // The strip numbers, the income and spending months and the spending per category.
     private void BuildFlows()
     {
         var month = SpendingPanels.LastFullMonth(_clock);
+        MonthHeader = SpendingPanels.MonthHeading(month);
         LeftOverLabel = string.Format(Texts.LeftOverIn, SpendingPanels.MonthName(month));
         var flows = _flows;
         DataUpToNote = flows is null ? null : SpendingPanels.PaymentsUpToNote(Texts, flows, month, _clock);
@@ -352,7 +477,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
             SpendingTitle = string.Format(Texts.SpendingIn, SpendingPanels.MonthName(month));
             SpendingRows = [];
             FixedCostsText = "-";
-            Notices = [];
+            Notices = _accountsStop;
             MoreNoticesText = null;
             return;
         }
@@ -399,6 +524,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
             .. spikes.Take(listedSpikes).Select(spike => new NoticeRow(
                 string.Format(Texts.HigherThanUsual, CategoryNames.Of(Texts, spike.Category)),
                 string.Format(Texts.HigherThanUsualDetail, AmountText.Euros(spike.MoreCents), SpendingPanels.MonthName(month)))),
+            .. _accountsStop,
         ];
 
         List<string> more = [];
@@ -453,6 +579,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         Changed(nameof(FlowBars));
         Changed(nameof(FlowRows));
         Changed(nameof(SpendingTitle));
+        Changed(nameof(MonthHeader));
         Changed(nameof(SpendingRows));
         Changed(nameof(HasNoSpending));
         Changed(nameof(BalancesOnlyNote));

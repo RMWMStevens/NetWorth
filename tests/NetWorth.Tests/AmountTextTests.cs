@@ -59,4 +59,35 @@ public class AmountTextTests
             CultureInfo.CurrentCulture = previous;
         }
     }
+
+    [Fact]
+    public void Axis_FromTenThousandEuroOn_UsesThousands()
+    {
+        Assert.Equal("€ 24k", AmountText.Axis(2_400_000));
+        Assert.Equal("€ 22,5k", AmountText.Axis(2_250_000));
+        Assert.Equal("€ 10k", AmountText.Axis(1_000_000));
+        Assert.Equal("-€ 22,5k", AmountText.Axis(-2_250_000));
+    }
+
+    [Fact]
+    public void Axis_BelowTenThousandEuro_UsesFullEuros()
+    {
+        Assert.Equal("€ 9.000", AmountText.Axis(900_000));
+        Assert.Equal("€ 0", AmountText.Axis(0));
+        Assert.Equal("€ 2,50", AmountText.Axis(250));
+    }
+
+    [Fact]
+    public void Axis_WithHiddenAmounts_ShowsDots()
+    {
+        try
+        {
+            AmountText.Hidden = true;
+            Assert.Equal("€ •••", AmountText.Axis(2_400_000));
+        }
+        finally
+        {
+            AmountText.Hidden = false;
+        }
+    }
 }

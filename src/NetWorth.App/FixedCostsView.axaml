@@ -79,12 +79,9 @@
                             <TextBlock Grid.Column="2" Classes="cell" Text="{Binding Account}" />
                             <TextBlock Grid.Column="3" Classes="cell" Text="{Binding Day}" />
                             <TextBlock Grid.Column="4" Classes="cell" Text="{Binding Change}"
-                                       Classes.Bad="{Binding IsMore}"
+                                       Classes.rise="{Binding IsMore}"
                                        Classes.Good="{Binding IsLess}">
                               <TextBlock.Styles>
-                                <Style Selector="TextBlock.Bad">
-                                  <Setter Property="Foreground" Value="{StaticResource Bad}" />
-                                </Style>
                                 <Style Selector="TextBlock.Good">
                                   <Setter Property="Foreground" Value="{StaticResource Good}" />
                                 </Style>

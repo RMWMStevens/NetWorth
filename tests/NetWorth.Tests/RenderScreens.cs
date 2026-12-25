@@ -36,6 +36,7 @@ public sealed class RenderScreens
         ("Sportschool Voorbeeld", -3250, 15, Category.Leisure),
         ("Pizzeria Voorbeeld", -5453, 7, Category.Leisure),
         ("Warenhuis Voorbeeld", -6100, 18, Category.Personal),
+        ("Indexfonds Voorbeeld", -20000, 20, Category.Moved),
         ("Pizzeria Nieuw", -2350, 19, null),
     ];
 
@@ -160,9 +161,13 @@ public sealed class RenderScreens
 
     private static void Fill(VaultSession session, TempFolder temp, DateOnly today)
     {
-        ImportAccount(session, temp, "joint.csv", FakeData.Account(11), AccountOwner.Both, 400000, Joint, 330000, today, 100);
+        ImportAccount(session, temp, "joint.csv", FakeData.Account(11), AccountOwner.Both, 400000, Joint, 330000, today, 100, risingPayee: "Energie Voorbeeld");
         ImportAccount(session, temp, "me.csv", FakeData.Account(12), AccountOwner.Me, 900000, Own, -120000, today, 100);
-        ImportAccount(session, temp, "partner.csv", FakeData.Account(13), AccountOwner.Partner, 700000, Own, -110000, today, 30);
+        // The partner's data stops 25 days back, so the overview shows her date amber and a line to look at.
+        ImportAccount(session, temp, "partner.csv", FakeData.Account(13), AccountOwner.Partner, 700000, Own, -110000, today.AddDays(-25), 30);
+        NameAccount(session, FakeData.Account(11), "Joint current", AccountKind.Current);
+        NameAccount(session, FakeData.Account(12), "Alex current", AccountKind.Current);
+        NameAccount(session, FakeData.Account(13), "Sam savings", AccountKind.Savings);
         session.SetMetaValue(SettingKeys.MyName, "Alex");
         session.SetMetaValue(SettingKeys.PartnerName, "Sam");
         session.SetMetaValue(SettingKeys.LastBackup, today.AddDays(-19).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
@@ -173,8 +178,17 @@ public sealed class RenderScreens
         session.AddOwnIban(new OwnIban(FakeData.Account(21), "Savings elsewhere", AccountOwner.Me));
     }
 
+    private static void NameAccount(VaultSession session, string iban, string name, AccountKind kind)
+    {
+        var account = session.FindAccount(iban, "EUR")!;
+        account.Name = name;
+        account.Kind = kind;
+        session.UpdateAccount(account);
+    }
+
     // One CSV per account, so the balances add up as in a real export; then categories by hand.
-    private static void ImportAccount(VaultSession session, TempFolder temp, string file, string iban, AccountOwner owner, long start, (string Payee, long Cents, int Day, Category? Category)[] costs, long transfer, DateOnly today, int months)
+    // A rising payee costs a quarter more in the last four months, so the fixed costs show a price rise.
+    private static void ImportAccount(VaultSession session, TempFolder temp, string file, string iban, AccountOwner owner, long start, (string Payee, long Cents, int Day, Category? Category)[] costs, long transfer, DateOnly today, int months, string? risingPayee = null)
     {
         // The column names of the made-up Rabobank export the import tests use.
         var header = File.ReadLines(TestFiles.PathOf("rabobank.csv")).First();
@@ -201,12 +215,15 @@ public sealed class RenderScreens
             lines.Add(string.Join(',', fields.Select(field => $"\"{field}\"")));
         }
 
+        long CentsOf((string Payee, long Cents, int Day, Category? Category) cost, int month) =>
+            cost.Payee == risingPayee && month >= months - 4 ? cost.Cents * 5 / 4 : Vary(cost.Cents, month, cost.Day);
+
         var first = new DateOnly(today.Year, today.Month, 1).AddMonths(1 - months);
         for (var month = 0; month < months; month++)
         {
             var from = first.AddMonths(month);
-            var payments = costs.Select(cost => (Date: from.AddDays(cost.Day - 1 + (IsFixed(cost.Cents, cost.Day) ? 0 : ((month * 5) + cost.Day) % 7)), Cents: Vary(cost.Cents, month, cost.Day), cost.Payee, Other: ""))
-                .Append((Date: from.AddDays(24), Cents: transfer, Payee: "Eigen rekening Voorbeeld", Other: owner == AccountOwner.Both ? FakeData.Account(12) : FakeData.Account(11)));
+            var payments = costs.Select(cost => (Date: from.AddDays(cost.Day - 1 + (IsFixed(cost.Cents, cost.Day) ? 0 : ((month * 5) + cost.Day) % 7)), Cents: CentsOf(cost, month), cost.Payee, Other: ""))
+                .Append((Date: from.AddDays(24), Cents: transfer, Payee: "Eigen rekening Voorbeeld", Other: owner == AccountOwner.Both ? (month % 2 == 0 ? FakeData.Account(12) : FakeData.Account(13)) : FakeData.Account(11)));
             foreach (var payment in payments.Where(payment => payment.Date <= today).OrderBy(payment => payment.Date))
             {
                 Row(payment.Date, payment.Cents, payment.Payee, payment.Other);

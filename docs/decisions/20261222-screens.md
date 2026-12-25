@@ -181,3 +181,35 @@ Source: the first design of the app, own transfers by IBAN and by hand, the fore
 - Change something first.
 
 **Why:** not recorded. **Undo:** easy, texts.
+
+## 18. Do controls the mockups do not show stay on the screens?
+
+**Decision:** they stay, and the PR lists each difference next to the pictures (the owner, 2026-12-25).
+
+**Alternatives**
+- **Keep them, list the differences (chosen):** the mockup sets layout, order and finish; the controls are working features.
+- Remove them: the screens match the mockups part for part; the year picker, Remove newest value, the Of box and the table buttons go, with their features.
+- Decide per screen at review: build with them kept, the owner marks in the review which ones go.
+
+**Why:** not recorded. **Undo:** easy, a later PR removes a control.
+
+## 19. May the built pictures become the approved reference for the screens?
+
+**Decision:** yes; the differences from the mockups stay and are listed in the PR (the owner, 2026-12-25).
+
+**Alternatives**
+- **Approve the pictures as they are (chosen):** the built pictures become the reference for the review.
+- Change the screens first: the owner names what to fix.
+
+**Why:** not recorded. **Undo:** easy, a later PR changes a screen and lists the new difference.
+
+## 20. How does the spending list hold under a wider font?
+
+**Decision:** the bar column's header shortens to "Bar: month, mark: average" (Dutch "Balk en streep: gemiddeld"), and the name and bar columns share the space left over after the month and difference columns, the bar keeping a floor of 60 px (the owner, 2026-12-25, through the autopilot's question).
+
+**Alternatives**
+- **Shorter header, name and bar share the width (chosen):** nothing is cut at 1920; at 1360 long category names trim with an ellipsis, which was already accepted; the three panels keep their widths, the bars get narrower.
+- A wider spending panel, all texts kept: the accounts and To-look-at panels get narrower at every width, account names trim at 1360 and To look at wraps taller.
+- Move the bar explanation out of the table: a note under the title costs about 20 px of height and may break the exact 1080p fit; a tooltip is invisible until hover.
+
+**Why:** on Linux (CI) the app draws with a wider font than on Windows; at 1920 the spending panel's grid has about 730 px while its texts need about 820 px under a wide font, so the header row grew to 36 px and the bars shrank to 15 px at 1360. **Undo:** easy, a later PR restores the header text and the column widths.

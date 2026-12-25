@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -32,9 +33,9 @@ public class SpendingWindowTests
             Assert.True(Find<FiltersView>(window, "FiltersView").IsVisible);
             var model = (SpendingViewModel)view.DataContext!;
 
-            var list = Find<ListBox>(view, "CategoryList");
-            Assert.Equal(model.Rows.Count, list.ItemCount);
-            var row = (ListBoxItem)list.ContainerFromIndex(1)!;
+            var box = Find<ComboBox>(view, "CategoryBox");
+            Assert.Equal(model.Rows.Count, box.ItemCount);
+            var row = view.GetVisualDescendants().OfType<CategorySpendingRowView>().First();
             Assert.True(row.Bounds.Height >= 30, $"a row is {row.Bounds.Height} high");
 
             var chart = view.GetVisualDescendants().OfType<MonthBarsChart>().Single();
@@ -49,8 +50,8 @@ public class SpendingWindowTests
             else
                 Assert.True(detailStart.X >= categoriesEnd.X, "the picked category does not sit next to the table");
 
-            // A real selection in the list reaches the model.
-            list.SelectedIndex = 1;
+            // A real pick in the box reaches the model.
+            box.SelectedIndex = 1;
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(model.Rows[1].Category, model.Selected!.Category);
             Assert.Contains(model.DetailTitle, view.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text));
@@ -64,7 +65,30 @@ public class SpendingWindowTests
             // A refresh replaces the rows and keeps the pick.
             model.Refresh();
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal(1, list.SelectedIndex);
+            Assert.Equal(1, box.SelectedIndex);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+            session.Dispose();
+        }
+    }
+
+    [AvaloniaFact]
+    public void SpendingRow_HasAnAutomationPeerThatCarriesItsName()
+    {
+        using var temp = new TempFolder();
+        var (window, session) = Open(temp, 1920, 1080);
+        try
+        {
+            var view = Find<SpendingView>(window, "SpendingView");
+            var row = view.GetVisualDescendants().OfType<CategorySpendingRowView>().First();
+            var data = (CategorySpendingRow)row.DataContext!;
+            var border = row.GetVisualDescendants().OfType<Border>().First(item => item.Classes.Contains("row"));
+
+            // A screen reader announces this name for the row, not the record's ToString.
+            Assert.Equal($"{data.Name}, {data.Amount}, {data.Difference}", ControlAutomationPeer.CreatePeerForElement(border).GetName());
         }
         finally
         {

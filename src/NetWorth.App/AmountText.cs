@@ -4,8 +4,8 @@ namespace NetWorth.App;
 
 /// <summary>
 /// Amounts as text, in the Dutch notation in both languages: a dot for the thousands, a comma for
-/// the cents. The account rows show whole cents; the strip, the month table and the chart round to
-/// whole euros.
+/// the cents. The account rows show whole cents; the strip and the month table round to whole euros,
+/// and the chart axes write thousands from 10.000 euro up.
 /// </summary>
 public static class AmountText
 {
@@ -40,6 +40,27 @@ public static class AmountText
         var text = Euros(cents);
         // A plus would still tell whether there is more or less.
         return !Hidden && Math.Round(cents / 100.0, MidpointRounding.ToEven) > 0 ? $"+{text}" : text;
+    }
+
+    /// <summary>
+    /// An amount on a chart axis: from 10.000 euro on in thousands ("€ 22,5k"), below that in full
+    /// euros ("€ 9.000"), with cents when the amount is not whole euros. Hidden amounts show dots,
+    /// as everywhere.
+    /// </summary>
+    public static string Axis(long cents)
+    {
+        if (Hidden)
+            return Euros(cents);
+
+        var euros = cents / 100.0;
+        if (Math.Abs(euros) >= 10_000)
+        {
+            var thousands = (Math.Abs(euros) / 1000.0).ToString("0.#", Dutch);
+            var sign = euros < 0 ? "-" : "";
+            return $"{sign}{SymbolOf("EUR")} {thousands}k";
+        }
+
+        return cents % 100 == 0 ? Euros(cents) : Euros(cents, withCents: true);
     }
 
     private static string SymbolOf(string currency) => currency switch

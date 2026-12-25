@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -79,6 +80,67 @@ public class OverviewWindowTests
     }
 
     [AvaloniaFact]
+    public void Overview_WithMovedAppearingWhileOpen_LaysTheStripOutAgain()
+    {
+        using var temp = new TempFolder();
+        var (vault, session) = OpenWithData(temp);
+        var window = new MainWindow(session, vault, Language.English, _ => { });
+        try
+        {
+            window.Show();
+            window.Width = 1920;
+            window.Height = 1080;
+            Dispatcher.UIThread.RunJobs();
+
+            var overview = Find<OverviewView>(window, "OverviewView");
+            var model = (OverviewViewModel)overview.DataContext!;
+            var strip = Find<UniformGrid>(overview, "Strip");
+            var moved = Find<Border>(overview, "StripMoved");
+            Assert.False(model.HasMoved);
+            Assert.False(moved.IsVisible);
+
+            // A Moved payment appears while the window is open.
+            var account = session.FindAccount("NL00TEST0000000001", "EUR")!;
+            var firstOfMonth = new DateOnly(DateTime.Today.Year, DateTime.Today.Month, 1);
+            session.Pay(account, firstOfMonth.AddMonths(-1).AddDays(5), -45_000, Category.Moved, "Indexfonds Voorbeeld");
+            model.Refresh();
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(model.HasMoved);
+            Assert.True(moved.IsVisible);
+            AssertStripCellsSitSideBySide(strip);
+
+            // The payment loses its Moved category: the cell goes and no empty column stays.
+            var payment = session.ListTransactions(account.Id).Single(transaction => transaction.CounterpartyName == "Indexfonds Voorbeeld");
+            session.SetManualCategory(payment.Id, Category.Groceries);
+            model.Refresh();
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.False(model.HasMoved);
+            Assert.False(moved.IsVisible);
+            AssertStripCellsSitSideBySide(strip);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    // No two visible cells of the strip share a column: a cell that appears sits beside the others,
+    // not on top of them, and no empty column is left behind.
+    private static void AssertStripCellsSitSideBySide(UniformGrid strip)
+    {
+        var cells = strip.Children.OfType<Border>().Where(cell => cell.IsVisible).ToList();
+        Assert.Equal(cells.Count, cells.Select(cell => cell.Bounds.X).Distinct().Count());
+        Assert.All(cells, cell => Assert.True(cell.Bounds.Width > 0, "a strip cell has no width"));
+    }
+
+    [AvaloniaFact]
     public void Overview_At1360_StillWorksWithReadableControls()
     {
         using var temp = new TempFolder();
@@ -111,10 +173,100 @@ public class OverviewWindowTests
         }
     }
 
+    [AvaloniaFact]
+    public void Overview_At1360_KeepsTheSpendingBarsWideEnoughToRead()
+    {
+        using var temp = new TempFolder();
+        var (vault, session) = OpenWithData(temp);
+        var account = session.FindAccount("NL00TEST0000000001", "EUR")!;
+        var lastFullMonth = new DateOnly(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(-1);
+        session.Pay(account, lastFullMonth.AddDays(4), -100_000, Category.Housing);
+        session.Pay(account, lastFullMonth.AddDays(5), -50_000, Category.Groceries);
+        session.Pay(account, lastFullMonth.AddDays(6), 300_000, Category.Income);
+
+        var window = new MainWindow(session, vault, Language.English, _ => { });
+        try
+        {
+            window.Show();
+            window.Width = 1360;
+            window.Height = 850;
+            Dispatcher.UIThread.RunJobs();
+
+            var overview = Find<OverviewView>(window, "OverviewView");
+            var bars = Find<Border>(overview, "SpendingPanel").GetVisualDescendants().OfType<ShareBar>().ToList();
+            Assert.NotEmpty(bars);
+            Assert.All(bars, bar => Assert.True(bar.Bounds.Width >= 60, $"a spending bar is only {bar.Bounds.Width:0} px wide at 1360"));
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public void Overview_WithoutPayments_GivesTheVisiblePanelsTheWholeWidth()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        var session = MemoryDatabase.Open();
+        // Two accounts that share only their month balances, the first one's data stopping two
+        // months before the second: no payments, but a line to look at.
+        var january = temp.PathTo("rabobank.csv");
+        File.Copy(TestFiles.PathOf("rabobank.csv"), january);
+        ImportBalancesOnly(session, january, "NL00TEST0000000001");
+        var march = temp.PathTo("rabobank-march.csv");
+        var lines = File.ReadAllLines(TestFiles.PathOf("rabobank.csv"));
+        var row = lines[1]
+            .Replace("NL00TEST0000000001", "NL00TEST0000000009", StringComparison.Ordinal)
+            .Replace("\"1\",\"2026-01-02\"", "\"6\",\"2026-03-02\"", StringComparison.Ordinal)
+            .Replace("\"+1000,00\",\"+1000,00\"", "\"+100,00\",\"+100,00\"", StringComparison.Ordinal);
+        File.WriteAllLines(march, [lines[0], row]);
+        ImportBalancesOnly(session, march, "NL00TEST0000000009");
+
+        var window = new MainWindow(session, vault, Language.English, _ => { });
+        try
+        {
+            window.Show();
+            window.Width = 1920;
+            window.Height = 1080;
+            Dispatcher.UIThread.RunJobs();
+
+            var overview = Find<OverviewView>(window, "OverviewView");
+            var panels = overview.GetVisualDescendants().OfType<Border>().ToList();
+            var chart = panels.Single(border => border.Name == "ChartPanel");
+            var accounts = panels.Single(border => border.Name == "AccountsPanel");
+            var notices = panels.Single(border => border.Name == "NoticesPanel");
+            Assert.False(panels.Single(border => border.Name == "FlowsPanel").IsVisible);
+            Assert.False(panels.Single(border => border.Name == "ForecastBox").IsVisible);
+            Assert.False(panels.Single(border => border.Name == "SpendingPanel").IsVisible);
+            Assert.True(notices.IsVisible);
+
+            // The chart takes the whole row, and To look at sits directly beside Accounts.
+            var chartsRow = Find<Grid>(overview, "ChartsRow");
+            Assert.True(
+                Math.Abs(chart.Bounds.Width - chartsRow.Bounds.Width) < 1,
+                $"the chart is {chart.Bounds.Width:0} px in a row of {chartsRow.Bounds.Width:0} px");
+            var gap = notices.Bounds.X - (accounts.Bounds.X + accounts.Bounds.Width);
+            Assert.True(gap < 20, $"the gap between Accounts and To look at is {gap:0} px");
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    private static void ImportBalancesOnly(VaultSession session, string path, string iban) =>
+        new BankImporter().ImportFile(session, path, new Dictionary<AccountKey, NewAccountChoice>
+        {
+            [new AccountKey(iban, "EUR")] = new(AccountOwner.Me, AccountLevel.BalancesOnly),
+        });
+
     [AvaloniaTheory]
     [InlineData(1920, 1080)]
     [InlineData(1360, 800)]
-    public void Overview_AndItsChart_RenderWithTheAccentLine(int width, int height)
+    public void Overview_AndItsChart_RenderWithTheAccentBand(int width, int height)
     {
         using var temp = new TempFolder();
         var (vault, session) = OpenWithData(temp);
@@ -131,7 +283,7 @@ public class OverviewWindowTests
             using var frame = window.CaptureRenderedFrame();
             Assert.NotNull(frame);
 
-            // The chart must actually draw: the accent line leaves its colour inside the chart.
+            // The chart must actually draw: the accent band leaves its colour inside the chart.
             var chart = Find<OverviewView>(window, "OverviewView").GetVisualDescendants().OfType<NetWorthChart>().Single();
             var origin = chart.TranslatePoint(new Point(0, 0), window);
             Assert.NotNull(origin);
@@ -203,13 +355,16 @@ public class OverviewWindowTests
                 Assert.True(block.Bounds.Width + 1 >= needed, $"'{block.Text}' needs {needed:0} px but its cell has {block.Bounds.Width:0} px");
             }
 
-            // The strip wraps: none of its visible numbers falls off the window. A hidden line,
-            // such as the moved one without such a payment, has no bounds to check.
-            foreach (var block in Find<WrapPanel>(overview, "Strip").GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible))
+            // The strip lays its cells out for the width: none of its visible numbers falls off
+            // the window, and no unwrapped text is clipped.
+            foreach (var block in Find<UniformGrid>(overview, "Strip").GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible))
             {
                 var end = block.TranslatePoint(new Point(block.Bounds.Width, 0), overview)!.Value.X;
                 Assert.True(end <= overview.Bounds.Width, $"'{block.Text}' ends at {end:0} px in a view of {overview.Bounds.Width:0} px");
-                Assert.True(block.Bounds.Width + 1 >= TextWidth(block), $"'{block.Text}' is clipped");
+                if (block.TextWrapping == TextWrapping.NoWrap)
+                {
+                    Assert.True(block.Bounds.Width + 1 >= TextWidth(block), $"'{block.Text}' is clipped");
+                }
             }
 
             // The header and the rows share their column widths, so the columns line up.

@@ -327,7 +327,11 @@ public sealed record Texts(
     string NoBackupYet,
     string NoInternet,
     string HideAmounts,
-    string ShowAmounts)
+    string ShowAmounts,
+    string CategoryToShow,
+    string Part,
+    string AccountStopsAt,
+    string AccountStopsDetail)
 {
     private static readonly Texts English = new(
         Overview: "Overview",
@@ -501,7 +505,7 @@ public sealed record Texts(
         SuggestionScore: "Right on {0} of {1} suggestions you answered.",
         SuggestionScoreEmpty: "Answer suggestions to see how often they are right.",
         SpendingIn: "Spending in {0}",
-        CategoryBarHeader: "Bar: this month, mark: average",
+        CategoryBarHeader: "Bar: month, mark: average",
         AgainstAverage: "Against average",
         AsUsual: "as usual",
         MoreThanUsual: "{0} more",
@@ -572,7 +576,7 @@ public sealed record Texts(
         IbanAlreadyOwn: "That IBAN is already one of your own accounts.",
         OwnIbanBalanceNote: "The app does not know the balance of these accounts. It counts in your net worth only once you type it as Savings on the Values screen. Remove an account here once you import its file. For Trade Republic, first fill in this IBAN at that account above and save.",
         OwnIbanOldPaymentsNote: "Payments already saved at “Amounts and categories” are not counted here. After you add an IBAN they change only when you import their file again; after you remove one they stay own transfers until you correct them.",
-        ValuesByHand: "Values typed by hand",
+        ValuesByHand: "Values you enter by hand",
         What: "What",
         ValueDate: "Value of",
         InNetWorth: "In net worth",
@@ -650,7 +654,11 @@ public sealed record Texts(
         NoBackupYet: "No backup yet.",
         NoInternet: "The app sends nothing over the internet.",
         HideAmounts: "Hide amounts",
-        ShowAmounts: "Show amounts");
+        ShowAmounts: "Show amounts",
+        CategoryToShow: "Category to show",
+        Part: "Part",
+        AccountStopsAt: "{0} stops at {1}",
+        AccountStopsDetail: "Import its file from {0} on.");
 
     private static readonly Texts Dutch = new(
         Overview: "Overzicht",
@@ -824,7 +832,7 @@ public sealed record Texts(
         SuggestionScore: "Goed bij {0} van {1} voorstellen die u beantwoordde.",
         SuggestionScoreEmpty: "Beantwoord voorstellen om te zien hoe vaak ze kloppen.",
         SpendingIn: "Uitgaven in {0}",
-        CategoryBarHeader: "Balk: deze maand, streep: gemiddeld",
+        CategoryBarHeader: "Balk en streep: gemiddeld",
         AgainstAverage: "Tegen gemiddeld",
         AsUsual: "zoals gewoonlijk",
         MoreThanUsual: "{0} meer",
@@ -973,7 +981,11 @@ public sealed record Texts(
         NoBackupYet: "Nog geen back-up.",
         NoInternet: "De app verstuurt niets over het internet.",
         HideAmounts: "Bedragen verbergen",
-        ShowAmounts: "Bedragen tonen");
+        ShowAmounts: "Bedragen tonen",
+        CategoryToShow: "Categorie om te tonen",
+        Part: "Aandeel",
+        AccountStopsAt: "{0} loopt tot {1}",
+        AccountStopsDetail: "Importeer het bestand ervan vanaf {0}.");
 
     public static Texts For(Language language) => language == Lib.Language.Dutch ? Dutch : English;
 
