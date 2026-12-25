@@ -96,6 +96,15 @@ public static class TradeRepublicCsvReader
         };
     }
 
+    /// <summary>
+    /// Whether a row is a bank transfer, so that its counterparty is a bank account's holder and not
+    /// a fund, a shop or a creditor. <paramref name="description"/> starts with the row type.
+    /// </summary>
+    public static bool IsTransfer(string? description) =>
+        description is not null
+        && description.StartsWith("TRANSFER_", StringComparison.Ordinal)
+        && !description.StartsWith("TRANSFER_DIRECT_DEBIT", StringComparison.Ordinal);
+
     // What the type alone settles. Buying and selling moves own money between cash and investments;
     // the other types go through the rules like any payment.
     private static Category? FixedCategoryOf(string category, string type) => type switch

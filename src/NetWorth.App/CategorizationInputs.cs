@@ -20,6 +20,24 @@ internal static class CategorizationInputs
         return (accounts, ibanKeys, session.ListRules());
     }
 
+    /// <summary>
+    /// Whose each of the household's IBANs is, or null when that is not said. An account with a bank
+    /// file says so itself and comes after the typed list, so it wins.
+    /// </summary>
+    public static Dictionary<string, AccountOwner?> OwnersByIban(VaultSession session)
+    {
+        var owners = session.ListOwnIbans().ToDictionary(own => own.Iban, own => own.Owner, StringComparer.Ordinal);
+        foreach (var account in session.ListAccounts())
+        {
+            foreach (var key in IbanKeysOf(account))
+            {
+                owners[key] = account.Owner;
+            }
+        }
+
+        return owners;
+    }
+
     // A Trade Republic account is named without an IBAN; its typed IBAN is what a bank transfer shows.
     public static IEnumerable<string> IbanKeysOf(Account account) =>
         new[] { account.Iban, account.TransferIban }.OfType<string>().Select(Ibans.KeyOf);

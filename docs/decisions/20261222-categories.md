@@ -26,6 +26,8 @@ Source: the first design of the app, and own transfers by IBAN and by hand. Only
 
 **Why:** the design names this order, and the mockup shows the same steps as the "why" of a row. **Undo:** easy, rules are data and a choice sits on its own payment.
 
+**Changed by:** record 11 (2026-12-25), which adds the payee name to a rule on an IBAN or creditor ID.
+
 ## 3. What happens on a payment processor's IBAN?
 
 **Decision:** a payment processor's IBAN (Mollie, Adyen, Buckaroo) never keys a rule, because one IBAN serves many shops. The app knows the processor names; when the counterparty name or the description holds one, an "always" correction keys the rule on the shop name, else on the description as a keyword (the owner, 2026-12-24).
@@ -37,6 +39,8 @@ Source: the first design of the app, and own transfers by IBAN and by hand. Only
 - Real IBANs with a guard exception: the processors' real IBANs in the app, with an exception in the data guard.
 
 **Why:** one processor IBAN would catch all its shops; real IBANs may not be committed to the repo, the data guard refuses them. **Undo:** easy, the list of names is one place in the code.
+
+**Changed by:** record 11 (2026-12-25), which lengthens the list of services and matches a name as a whole word.
 
 ## 4. What shape has the category tree?
 
@@ -108,3 +112,35 @@ Source: the first design of the app, and own transfers by IBAN and by hand. Only
 - Both numbers.
 
 **Why:** not recorded. **Undo:** easy, two counters.
+
+## 11. How does a rule stay with one shop?
+
+**Decision:** a new "always" rule on an IBAN or creditor ID holds the payee name too, and changes only payments with both the same; the list of known payment services grows, and a name matches as a whole word. When a company writes its name differently, you correct it once more (the owner, 2026-12-25). Changes records 2 and 3.
+
+**Alternatives**
+- **IBAN and name together (chosen):** two shops on one unknown service's IBAN keep their own category; a service not on the list keeps the old bug until its shops are corrected.
+- Only a longer list of services: a service not on it keeps the bug.
+- Always on the name only: two payees with one name share a rule.
+
+**Why:** the app can never know every service. **Undo:** easy, an extra column that is then not used.
+
+## 12. What does "always" look for when the payee is only the payment service?
+
+**Decision:** words you can change: the correction panel shows a text box, filled with the longest run of words in the description without numbers or a service's name, with the count of changing payments while you type (the owner, 2026-12-25).
+
+**Alternatives**
+- **Words you can change (chosen).**
+- The app picks the words, no text box.
+- No "always" there.
+
+**Why:** the whole description holds an order number, so a rule on it never finds the next payment. **Undo:** easy, rules are data.
+
+## 13. How does the app know a payment goes to an investment platform?
+
+**Decision:** you mark it once, with "always" and the category Moved; it works for any platform, also through a payment service (the owner, 2026-12-25).
+
+**Alternatives**
+- **You mark it once (chosen).**
+- Also a built-in list of names such as Meesman, Bitvavo and DEGIRO: no click, but upkeep, and a wrong match hides spending.
+
+**Why:** works for any platform, also through a payment service. **Undo:** easy.

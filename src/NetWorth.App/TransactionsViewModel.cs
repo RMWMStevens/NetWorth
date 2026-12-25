@@ -33,7 +33,16 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
     private bool _canOnlyThisOne;
     private bool _showOwnTransferNote;
     private bool _showOwnTransferPickNote;
+    private bool _showMovedPickNote;
+    private bool _showKeywordBox;
+    private string _keywordText = "";
     private (int Right, int Answered) _score;
+    private Counted? _counted;
+
+    private sealed record Counted(
+        HashSet<string> IbanKeys,
+        IReadOnlyList<CategoryRule> Rules,
+        List<(PaymentFields Fields, Category? Manual, Category? Saved, Category? Before)> Payments);
 
     // Below this the panel asks to check the suggestion.
     private const double SureEnough = 0.75;
@@ -98,10 +107,13 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
             // accepts a suggestion. Without one it starts at nothing picked (-1), so one click
             // cannot save a category nobody saw.
             _categoryIndex = value?.CurrentCategory is { } current ? Array.IndexOf(PickerCategories, current) : -1;
+            // A new payment starts the keyword box with the words the description offers.
+            _keywordText = RuleKey.KeywordDefault(value?.Fields.Description);
             Changed(nameof(Selected));
             Changed(nameof(HasSelection));
             Changed(nameof(ShowPickHint));
             Changed(nameof(CategoryIndex));
+            Changed(nameof(KeywordText));
             ChangedSelectedSuggestion();
             UpdatePreview();
         }
@@ -231,6 +243,49 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         }
     }
 
+    /// <summary>Whether the panel shows the text box for the words a keyword rule keys on.</summary>
+    public bool ShowKeywordBox
+    {
+        get => _showKeywordBox;
+        private set
+        {
+            if (value == _showKeywordBox)
+                return;
+
+            _showKeywordBox = value;
+            Changed(nameof(ShowKeywordBox));
+            Changed(nameof(AlwaysButtonText));
+        }
+    }
+
+    /// <summary>The words a keyword rule keys on; typing moves the count of payments that change.</summary>
+    public string KeywordText
+    {
+        get => _keywordText;
+        set
+        {
+            if (value == _keywordText)
+                return;
+
+            _keywordText = value;
+            Changed(nameof(KeywordText));
+            // Only the words changed, so the payments read for the count still hold.
+            UpdatePreview(typing: true);
+        }
+    }
+
+    public string AlwaysButtonText => ShowKeywordBox ? Texts.AlwaysForWords : Texts.AlwaysForPayee;
+
+    public bool ShowMovedPickNote
+    {
+        get => _showMovedPickNote;
+        private set
+        {
+            _showMovedPickNote = value;
+            Changed(nameof(ShowMovedPickNote));
+        }
+    }
+
     public string? Error
     {
         get => _error;
@@ -340,12 +395,19 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
             return;
         }
 
+        // A keyword rule saves the words in the box, not the whole description with its order number.
+        var ruleKey = key.Kind == RuleKind.Keyword ? _keywordText.Trim() : key.Key;
+        if (key.Kind == RuleKind.Keyword && !RuleKey.KeywordIsUsable(ruleKey, row.Fields.Description))
+        {
+            return;
+        }
+
         var position = IndexInWaiting(row.Id);
         Exception? failed = null;
         try
         {
             using var transaction = session.BeginTransaction();
-            session.AddOrUpdateRule(row.AccountId, key.Kind, key.Key, category.Value);
+            session.AddOrUpdateRule(row.AccountId, key.Kind, ruleKey, category.Value, key.PayeeName);
             CountAnswer(session, row, category.Value);
             transaction.Commit();
         }
@@ -513,15 +575,25 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
     // category, over every account, because a rule works everywhere. Choices made by hand and own
     // transfers found by IBAN never change, so the categorizer itself keeps them out of the count. A
     // suggestion counts as no category here, so a payment the rule confirms counts too.
-    private void UpdatePreview()
+    private void UpdatePreview(bool typing = false)
     {
         var row = Selected;
         var category = PickedCategory;
+        if (!typing)
+        {
+            _counted = null;
+        }
+
         CanAlways = false;
         CanOnlyThisOne = false;
         PreviewText = null;
         ShowOwnTransferNote = false;
         ShowOwnTransferPickNote = false;
+        ShowMovedPickNote = false;
+        // A rule never overrules a saved category, so it could not change such a payment. The box
+        // is set once: hiding it for a moment would take the focus from the one who types in it.
+        var key = row is { OwnByIban: false, HasSavedCategory: false } && category is not null ? RuleKey.For(row.Fields) : null;
+        ShowKeywordBox = key is { Kind: RuleKind.Keyword };
         // A message is about the payment and the pick it came with.
         Error = null;
         Note = null;
@@ -544,16 +616,18 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         }
 
         ShowOwnTransferPickNote = category == Category.OwnTransfer;
+        ShowMovedPickNote = category == Category.Moved;
 
         CanOnlyThisOne = true;
         try
         {
-            // A rule never overrules a saved category, so it could not change this payment.
-            var key = row.HasSavedCategory ? null : RuleKey.For(row.Fields);
-            CanAlways = key is not null;
-            if (key is { } ruleKey)
+            // A keyword rule needs words that are in this payment's description.
+            var ruleKey = key is { Kind: RuleKind.Keyword } ? _keywordText.Trim() : key?.Key;
+            CanAlways = key is not null
+                && (key.Kind != RuleKind.Keyword || RuleKey.KeywordIsUsable(ruleKey, row.Fields.Description));
+            if (key is { } match && CanAlways)
             {
-                PreviewText = string.Format(Texts.PaymentsChange, CountChanges(row.AccountId, ruleKey.Kind, ruleKey.Key, category.Value));
+                PreviewText = string.Format(Texts.PaymentsChange, CountChanges(row.AccountId, match.Kind, ruleKey!, category.Value, match.PayeeName));
             }
         }
         catch (Exception error)
@@ -565,7 +639,7 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
         }
     }
 
-    private int CountChanges(long accountId, RuleKind kind, string key, Category category)
+    private int CountChanges(long accountId, RuleKind kind, string key, Category category, string? payeeName)
     {
         var session = _session();
         if (session is null)
@@ -573,26 +647,30 @@ public sealed class TransactionsViewModel : INotifyPropertyChanged
             return 0;
         }
 
-        var (accounts, ibanKeys, rules) = CategorizationInputs.Of(session);
-        var withRule = rules.Where(rule => !(rule.Kind == kind && RuleKey.IsSame(kind, rule.Key, key))).ToList();
-        withRule.Add(new CategoryRule(0, accountId, kind, key, category));
+        var (ibanKeys, rules, payments) = _counted ??= ReadForCount(session);
+        var withRule = rules.Where(rule => !(rule.Kind == kind && RuleKey.IsSame(kind, rule.Key, key) && RuleKey.IsSamePayee(rule.PayeeName, payeeName))).ToList();
+        // The highest ID, as the saved rule gets: it wins over an older rule that matches too.
+        withRule.Add(new CategoryRule(long.MaxValue, accountId, kind, key, category, payeeName));
 
-        var changed = 0;
+        return payments.Count(payment => Categorizer.Of(payment.Fields, ibanKeys, withRule, payment.Manual, payment.Saved).Category != payment.Before);
+    }
+
+    // Every payment of every account with the category it has now, read once per selection and pick.
+    private static Counted ReadForCount(VaultSession session)
+    {
+        var (accounts, ibanKeys, rules) = CategorizationInputs.Of(session);
+        var payments = new List<(PaymentFields, Category?, Category?, Category?)>();
         foreach (var account in accounts)
         {
             foreach (var transaction in session.ListTransactions(account.Id))
             {
                 var fields = CategorizationInputs.FieldsOf(transaction);
                 var before = Categorizer.Of(fields, ibanKeys, rules, transaction.ManualCategory, transaction.SavedCategory).Category;
-                var after = Categorizer.Of(fields, ibanKeys, withRule, transaction.ManualCategory, transaction.SavedCategory).Category;
-                if (before != after)
-                {
-                    changed++;
-                }
+                payments.Add((fields, transaction.ManualCategory, transaction.SavedCategory, before));
             }
         }
 
-        return changed;
+        return new Counted(ibanKeys, rules, payments);
     }
 
     private void ChangedSelectedSuggestion()

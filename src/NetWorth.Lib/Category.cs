@@ -2,8 +2,8 @@ namespace NetWorth.Lib;
 
 /// <summary>
 /// The categories a payment can get, in the order of the tree: the Nibud groups first, then income
-/// and own transfer, which sit outside the tree. The database stores the number, so new categories
-/// go at the end, never between existing ones.
+/// and own transfer, which sit outside the tree, then moved, money sent to an investment platform.
+/// The database stores the number, so new categories go at the end, never between existing ones.
 /// </summary>
 public enum Category
 {
@@ -20,4 +20,5 @@ public enum Category
     Transport,
     Income,
     OwnTransfer,
+    Moved,
 }

@@ -65,3 +65,24 @@ The second person can pick another level per account. **Why:** not recorded. **U
 - Store the agreed split, picked on the screen.
 
 **Why:** not recorded. **Undo:** easy.
+
+## 7. What if the app cannot tell whose file it is?
+
+**Decision:** you must choose: nothing is filled in, the app shows the name it found and Import waits, once per new account (the owner, 2026-12-25).
+
+**Alternatives**
+- **You must choose (chosen).**
+- Start at Me with a warning.
+- Also type names once under Household.
+
+**Why:** a partner's file never lands with the wrong person without a choice. **Undo:** easy.
+
+## 8. Do file names matter?
+
+**Decision:** no: the app works out whose file it is, and nobody renames a download (the owner, 2026-12-25).
+
+**Alternatives**
+- **File names decide nothing (chosen).**
+- Not recorded.
+
+**Why:** not recorded. **Undo:** easy.

@@ -109,12 +109,14 @@ public sealed class CategoryClassifier
     {
         var words = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         // A processor's own payee name, such as a foundation behind it, is the same for many shops.
-        if (!RuleKey.ContainsProcessor(fields.CounterpartyName))
+        // A payee named "{shop} via {service}" still teaches the shop's words.
+        var payee = RuleKey.ShopNameOf(fields.CounterpartyName) ?? fields.CounterpartyName;
+        if (!RuleKey.ContainsProcessor(payee))
         {
-            AddWords(words, fields.CounterpartyName);
+            AddWords(words, payee);
         }
 
-        AddWords(words, fields.Description);
+        AddWords(words, fields.Description is { } description ? RuleKey.MaskProcessors(description) : null);
         return words;
     }
 
@@ -135,11 +137,7 @@ public sealed class CategoryClassifier
 
             if (index - start >= MinWordLength)
             {
-                var word = text[start..index];
-                if (!RuleKey.ContainsProcessor(word))
-                {
-                    words.Add(word);
-                }
+                words.Add(text[start..index]);
             }
 
             start = index + 1;

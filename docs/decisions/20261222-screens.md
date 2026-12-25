@@ -85,3 +85,26 @@ Source: the first design of the app, own transfers by IBAN and by hand, and the 
 - Leave it out, as in the mockup: only fixed costs and usual spending, so the expected amount is too high by such a transfer.
 
 **Why:** not recorded. **Undo:** easy.
+
+## 9. Where does moved money show?
+
+**Decision:** as drawn: one number on the Overview and a panel per platform on Spending, out and back side by side (the owner, 2026-12-25).
+
+**Alternatives**
+- **As drawn (chosen).**
+- The panel on Values.
+- Only the Overview number.
+
+**Why:** not recorded. **Undo:** easy.
+
+## 10. What is the category called?
+
+**Decision:** "Moved" / "Verplaatst" (the owner, 2026-12-25).
+
+**Alternatives**
+- **Moved / Verplaatst (chosen).**
+- Moved out / Weggezet.
+- Invested / Belegd.
+- Moved out / Overgeboekt.
+
+**Why:** not recorded. **Undo:** easy, two texts.

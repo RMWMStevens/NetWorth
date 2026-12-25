@@ -60,4 +60,20 @@ public class SharedSplitTests
         Assert.Equal(6_000, split.FromOthersCents);
         Assert.Equal(0, split.CostCents);
     }
+
+    [Fact]
+    public void Payments_MovedToAPlatform_AreNoCostAndNotFromOthers()
+    {
+        // Money out to a platform is no cost, and money back from it is still the person's own.
+        var split = new SharedSplit(
+        [
+            new(null, Category.Moved, -10_000),
+            new(null, Category.Moved, 4_000),
+        ]);
+
+        Assert.Equal(0, split.CostCents);
+        Assert.Equal(0, split.FromOthersCents);
+        Assert.Empty(split.Costs);
+        Assert.Equal(new SplitParts(0, 0), split.PaidIn);
+    }
 }

@@ -124,6 +124,11 @@ public sealed class SpendingViewModel : INotifyPropertyChanged
 
     public IReadOnlyList<SpendingYearRow> YearRows { get; private set; } = [];
 
+    /// <summary>The platforms money went out to, with what came back; hidden without such a payment.</summary>
+    public IReadOnlyList<MovedRow> MovedRows { get; private set; } = [];
+
+    public bool HasMoved => MovedRows.Count > 0;
+
     public bool IsTableVisible
     {
         get => _isTableVisible;
@@ -212,6 +217,8 @@ public sealed class SpendingViewModel : INotifyPropertyChanged
         DataUpToNote = flows is null ? null : SpendingPanels.PaymentsUpToNote(Texts, flows, month);
         PaymentsTitle = string.Format(Texts.PaymentsIn, SpendingPanels.MonthName(month));
         Rows = flows is null ? [] : SpendingPanels.Rows(flows, month, filter, Texts);
+        // A month the payments do not reach shows a dash, as in the rest of the screen.
+        MovedRows = MovedPanels.Rows(Texts, _payments, month, YearMonths, flows?.Known([month]).Count > 0);
         BuildYear(flows, month, filter);
 
         _replacingRows = true;
@@ -228,6 +235,8 @@ public sealed class SpendingViewModel : INotifyPropertyChanged
         Changed(nameof(PaymentsTitle));
         Changed(nameof(HasRows));
         Changed(nameof(HasNoRows));
+        Changed(nameof(MovedRows));
+        Changed(nameof(HasMoved));
         BuildDetail();
     }
 

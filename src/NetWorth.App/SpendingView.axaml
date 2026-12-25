@@ -138,6 +138,92 @@
           </Border>
         </Grid>
 
+        <!-- Money sent to an investment platform: not spending, and what comes back is not income. -->
+        <Border x:Name="MovedPanel"
+                Background="{StaticResource Surface}"
+                BorderBrush="{StaticResource Line}"
+                BorderThickness="1"
+                CornerRadius="5"
+                Padding="16,12"
+                IsVisible="{Binding HasMoved}">
+          <StackPanel Spacing="8">
+            <TextBlock Text="{Binding Texts.MovedStillYours}" FontSize="16" FontWeight="SemiBold" AutomationProperties.HeadingLevel="2" />
+            <TextBlock Text="{Binding Texts.MovedExplanation}" TextWrapping="Wrap" Foreground="{StaticResource Muted}" />
+            <!-- Focusable, so the arrow keys reach the columns that a narrow window cuts off. -->
+            <ScrollViewer x:Name="MovedScroll"
+                          HorizontalScrollBarVisibility="Auto"
+                          VerticalScrollBarVisibility="Disabled"
+                          Focusable="True"
+                          KeyDown="MovedScrollKeyDown"
+                          AutomationProperties.Name="{Binding Texts.MovedStillYours}">
+              <ScrollViewer.FocusAdorner>
+                <FocusAdornerTemplate>
+                  <Border BorderBrush="{StaticResource Accent}" BorderThickness="2" />
+                </FocusAdornerTemplate>
+              </ScrollViewer.FocusAdorner>
+              <StackPanel Grid.IsSharedSizeScope="True" MinWidth="720">
+                <Grid MinHeight="30">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="Moved1" />
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="Moved2" />
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="Moved3" />
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="Moved4" />
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="Moved5" />
+                  </Grid.ColumnDefinitions>
+                  <Grid.Styles>
+                    <Style Selector="TextBlock">
+                      <Setter Property="Foreground" Value="{StaticResource Muted}" />
+                      <Setter Property="VerticalAlignment" Value="Center" />
+                      <Setter Property="HorizontalAlignment" Value="Right" />
+                      <Setter Property="Margin" Value="12,0,0,0" />
+                    </Style>
+                  </Grid.Styles>
+                  <TextBlock Text="{Binding Texts.MovedPlatform}" HorizontalAlignment="Left" Margin="0" />
+                  <TextBlock Grid.Column="1" Text="{Binding MonthHeader}" />
+                  <TextBlock Grid.Column="2" Text="{Binding Texts.MovedYearOut}" />
+                  <TextBlock Grid.Column="3" Text="{Binding Texts.MovedYearBack}" />
+                  <TextBlock Grid.Column="4" Text="{Binding Texts.MovedAllOut}" />
+                  <TextBlock Grid.Column="5" Text="{Binding Texts.MovedAllBack}" />
+                </Grid>
+                <ItemsControl ItemsSource="{Binding MovedRows}" AutomationProperties.Name="{Binding Texts.MovedStillYours}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="local:MovedRow">
+                      <Grid MinHeight="30" Classes.total="{Binding IsTotal}">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*" />
+                          <ColumnDefinition Width="Auto" SharedSizeGroup="Moved1" />
+                          <ColumnDefinition Width="Auto" SharedSizeGroup="Moved2" />
+                          <ColumnDefinition Width="Auto" SharedSizeGroup="Moved3" />
+                          <ColumnDefinition Width="Auto" SharedSizeGroup="Moved4" />
+                          <ColumnDefinition Width="Auto" SharedSizeGroup="Moved5" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.Styles>
+                          <Style Selector="TextBlock">
+                            <Setter Property="VerticalAlignment" Value="Center" />
+                            <Setter Property="HorizontalAlignment" Value="Right" />
+                            <Setter Property="Margin" Value="12,0,0,0" />
+                          </Style>
+                          <Style Selector="Grid.total TextBlock">
+                            <Setter Property="FontWeight" Value="Bold" />
+                          </Style>
+                        </Grid.Styles>
+                        <TextBlock Text="{Binding Platform}" HorizontalAlignment="Left" Margin="0" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="1" Text="{Binding MonthOut}" />
+                        <TextBlock Grid.Column="2" Text="{Binding YearOut}" />
+                        <TextBlock Grid.Column="3" Text="{Binding YearBack}" />
+                        <TextBlock Grid.Column="4" Text="{Binding AllOut}" />
+                        <TextBlock Grid.Column="5" Text="{Binding AllBack}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </ScrollViewer>
+            <TextBlock Text="{Binding Texts.MovedWorthNote}" TextWrapping="Wrap" Foreground="{StaticResource Muted}" />
+          </StackPanel>
+        </Border>
+
         <!-- Twelve months per category. It scrolls sideways on a narrow window. -->
         <Border Background="{StaticResource Surface}"
                 BorderBrush="{StaticResource Line}"

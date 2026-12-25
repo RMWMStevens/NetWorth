@@ -14,7 +14,7 @@ public static class Categories
         _ => throw new ArgumentOutOfRangeException(nameof(group), group, "A group without categories."),
     };
 
-    /// <summary>The group of a category, or null for income and own transfer, which sit outside the tree.</summary>
+    /// <summary>The group of a category, or null for income, own transfer and Moved, which sit outside the tree.</summary>
     public static CategoryGroup? GroupOf(Category category)
     {
         foreach (var group in Enum.GetValues<CategoryGroup>())

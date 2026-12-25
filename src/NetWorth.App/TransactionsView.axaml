@@ -176,6 +176,21 @@
                          TextWrapping="Wrap"
                          Foreground="{StaticResource Muted}"
                          AutomationProperties.LiveSetting="Polite" />
+              <TextBlock Text="{Binding Texts.MovedPickNote}"
+                         IsVisible="{Binding ShowMovedPickNote}"
+                         TextWrapping="Wrap"
+                         Foreground="{StaticResource Muted}"
+                         AutomationProperties.LiveSetting="Polite" />
+              <Label Content="{Binding Texts.KeywordLabel}"
+                     Target="KeywordBox"
+                     Foreground="{StaticResource Muted}"
+                     IsVisible="{Binding ShowKeywordBox}" />
+              <TextBox x:Name="KeywordBox"
+                       MinHeight="44" MinWidth="240"
+                       HorizontalAlignment="Left"
+                       Text="{Binding KeywordText}"
+                       IsVisible="{Binding ShowKeywordBox}"
+                       AutomationProperties.Name="{Binding Texts.KeywordLabel}" />
               <TextBlock Text="{Binding PreviewText}"
                          IsVisible="{Binding HasPreview}"
                          TextWrapping="Wrap"
@@ -191,7 +206,8 @@
                         Click="OnlyThisOneClick"
                         IsEnabled="{Binding CanOnlyThisOne}"
                         Margin="0,0,8,8" />
-                <Button Content="{Binding Texts.AlwaysForPayee}"
+                <Button x:Name="AlwaysButton"
+                        Content="{Binding AlwaysButtonText}"
                         Click="AlwaysClick"
                         IsEnabled="{Binding CanAlways}"
                         Margin="0,0,0,8" />

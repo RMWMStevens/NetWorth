@@ -78,7 +78,43 @@ public sealed class TransactionsViewModelTests : IDisposable
         new BankImporter().ImportFile(Session, path, choices);
     }
 
+    // The same file, but the shop rows name the shop "via" the payment service, so a rule keys on
+    // the shop words and finds the next payment with another order number.
+    private void ImportTwoAccountsWithAViaPayee()
+    {
+        var path = _temp.PathTo("rabobank-via-payee.csv");
+        var lines = File.ReadAllLines(TestFiles.PathOf("rabobank-two-accounts.csv"));
+        var transformed = lines.Select(line => line.Contains("\"NL00TEST0000000005\"", StringComparison.Ordinal)
+            ? line.Replace("\"Winkel Voorbeeld\"", "\"Winkel Voorbeeld via Mollie\"", StringComparison.Ordinal)
+            : line);
+        File.WriteAllLines(path, transformed);
+        var choices = new Dictionary<AccountKey, NewAccountChoice>
+        {
+            [new AccountKey("NL00TEST0000000001", "EUR")] = new(AccountOwner.Me, AccountLevel.Everything),
+            [new AccountKey("NL00TEST0000000002", "EUR")] = new(AccountOwner.Me, AccountLevel.Everything),
+        };
+        new BankImporter().ImportFile(Session, path, choices);
+    }
+
     private static int PickerIndex(TransactionsViewModel model, string name) => model.PickerNames.ToList().IndexOf(name);
+
+    // The same file, but the shop rows name only the payment service, so a rule for them keys on
+    // the words of the description.
+    private void ImportTwoAccountsWithAServicePayee()
+    {
+        var path = _temp.PathTo("rabobank-service-payee.csv");
+        var lines = File.ReadAllLines(TestFiles.PathOf("rabobank-two-accounts.csv"));
+        var transformed = lines.Select(line => line.Contains("\"NL00TEST0000000005\"", StringComparison.Ordinal)
+            ? line.Replace("\"Winkel Voorbeeld\"", "\"Stichting Mollie Payments\"", StringComparison.Ordinal)
+            : line);
+        File.WriteAllLines(path, transformed);
+        var choices = new Dictionary<AccountKey, NewAccountChoice>
+        {
+            [new AccountKey("NL00TEST0000000001", "EUR")] = new(AccountOwner.Me, AccountLevel.Everything),
+            [new AccountKey("NL00TEST0000000002", "EUR")] = new(AccountOwner.Me, AccountLevel.Everything),
+        };
+        new BankImporter().ImportFile(Session, path, choices);
+    }
 
     [Fact]
     public void Refresh_WithImportedRows_ListsThemNewestFirstWithTheirTexts()
@@ -249,6 +285,93 @@ public sealed class TransactionsViewModelTests : IDisposable
         Assert.Equal(RuleKind.Iban, rule.Kind);
         Assert.Equal("NL00TEST0000000005", rule.Key);
         Assert.Equal(Category.Groceries, rule.Category);
+        Assert.Equal("Winkel Voorbeeld", rule.PayeeName);
+    }
+
+    [Fact]
+    public void Selected_OnAServicePayee_ShowsTheKeywordBoxAndAlwaysFollowsTheTyping()
+    {
+        ImportTwoAccountsWithAServicePayee();
+        var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
+        model.Selected = model.Rows.First(row => row.Payee == "Stichting Mollie Payments" && row.Account == "NL00TEST0000000001");
+        model.CategoryIndex = PickerIndex(model, _texts.CategoryGroceries);
+
+        // The rule would key on the description, so the panel offers its words, filled in from it.
+        Assert.True(model.ShowKeywordBox);
+        Assert.Equal("Eerste rekening drie", model.KeywordText);
+        Assert.Equal(_texts.AlwaysForWords, model.AlwaysButtonText);
+        Assert.Equal(string.Format(_texts.PaymentsChange, 1), model.PreviewText);
+        Assert.True(model.CanAlways);
+
+        // The count follows the typing: these words sit in every description.
+        model.KeywordText = "rekening";
+        Assert.Equal(string.Format(_texts.PaymentsChange, 5), model.PreviewText);
+        Assert.True(model.CanAlways);
+
+        // Below 3 letters or digits Always is off.
+        model.KeywordText = "Ee";
+        Assert.False(model.CanAlways);
+        Assert.Null(model.PreviewText);
+
+        // A text that is not in this payment's description is off too, even when another
+        // payment's description holds it.
+        model.KeywordText = "Tweede rekening twee";
+        Assert.False(model.CanAlways);
+        Assert.Null(model.PreviewText);
+
+        model.KeywordText = "Eerste rekening drie";
+        model.ApplyAlways();
+
+        var rule = Assert.Single(Session.ListRules());
+        Assert.Equal(RuleKind.Keyword, rule.Kind);
+        Assert.Equal("Eerste rekening drie", rule.Key);
+        var corrected = model.Rows.First(row => row.Payee == "Stichting Mollie Payments" && row.Account == "NL00TEST0000000001");
+        Assert.Equal(_texts.CategoryGroceries, corrected.Category);
+        Assert.Equal(_texts.WhyRuleKeyword, corrected.Why);
+        var other = model.Rows.First(row => row.Payee == "Stichting Mollie Payments" && row.Account == "NL00TEST0000000002");
+        Assert.Equal("-", other.Category);
+    }
+
+    [Fact]
+    public void KeywordText_WithAnOlderRuleThatMatchesToo_CountsThePaymentTheNewRuleTakesOver()
+    {
+        ImportTwoAccountsWithAServicePayee();
+        var account = Session.ListAccounts()[0];
+        Session.AddOrUpdateRule(account.Id, RuleKind.Keyword, "Eerste rekening drie", Category.Transport);
+        var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
+        model.Selected = model.Rows.First(row => row.Payee == "Stichting Mollie Payments" && row.Account == "NL00TEST0000000001");
+        model.CategoryIndex = PickerIndex(model, _texts.CategoryGroceries);
+
+        model.KeywordText = "rekening drie";
+
+        Assert.Equal(string.Format(_texts.PaymentsChange, 1), model.PreviewText);
+    }
+
+    [Fact]
+    public void ApplyAlways_WithMoved_ThroughAService_LaterPaymentsFollow()
+    {
+        ImportTwoAccountsWithAViaPayee();
+        var (model, _) = NewModel(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
+
+        // Moved sits in the picker, next to income and own transfer.
+        Assert.Contains(_texts.CategoryMoved, model.PickerNames);
+        model.Selected = model.Rows.First(row => row.Payee == "Winkel Voorbeeld via Mollie" && row.Account == "NL00TEST0000000001");
+        model.CategoryIndex = PickerIndex(model, _texts.CategoryMoved);
+
+        Assert.True(model.ShowMovedPickNote);
+        // The rule keys on the shop words and finds both payments, with their own order numbers.
+        Assert.Equal(string.Format(_texts.PaymentsChange, 2), model.PreviewText);
+        model.ApplyAlways();
+
+        var rule = Assert.Single(Session.ListRules());
+        Assert.Equal(RuleKind.Name, rule.Kind);
+        Assert.Equal("Winkel Voorbeeld", rule.Key);
+        Assert.Equal(Category.Moved, rule.Category);
+        foreach (var row in model.Rows.Where(row => row.Payee == "Winkel Voorbeeld via Mollie"))
+        {
+            Assert.Equal(_texts.CategoryMoved, row.Category);
+            Assert.Equal(_texts.WhyRuleName, row.Why);
+        }
     }
 
     [Fact]

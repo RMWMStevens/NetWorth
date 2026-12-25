@@ -86,16 +86,68 @@ public sealed class ImportHouseholdScreenTests
         var import = (ImportViewModel)window.FindControl<ImportView>("ImportView")!.DataContext!;
         import.UseFiles([other]);
         var preview = import.Accounts.Single(item => item.Account.Iban == "NL00TEST0000000002");
-        preview.OwnerIndex = (int)AccountOwner.Partner;
+        preview.ChooseOwner(AccountOwner.Partner);
         preview.LevelIndex = (int)AccountLevel.BalancesOnly;
 
         window.FindControl<ComboBox>("LanguageBox")!.SelectedIndex = (int)Language.English;
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal((int)AccountOwner.Partner, preview.OwnerIndex);
+        Assert.Equal(AccountOwner.Partner, preview.Owner);
         Assert.Equal((int)AccountLevel.BalancesOnly, preview.LevelIndex);
         window.Close();
         Dispatcher.UIThread.RunJobs();
+    }
+
+    [AvaloniaFact]
+    public void Import_WithoutProof_WaitsForAnOwnerAndSaysWhy()
+    {
+        using var temp = new TempFolder();
+        var vault = new Vault(temp.PathTo("data"), new FakeKeyProtector());
+        vault.Create(RecoveryKey.Generate());
+        using var session = vault.OpenWithWindowsKey();
+        var path = temp.PathTo("rabobank.csv");
+        File.Copy(TestFiles.PathOf("rabobank.csv"), path);
+        var window = new MainWindow(session, vault, Language.English, _ => { });
+        try
+        {
+            window.Show();
+            window.Width = 1920;
+            window.Height = 1080;
+            var main = (MainViewModel)window.DataContext!;
+            main.Selected = main.Screens.Single(item => item.Screen == Screen.Import);
+            Dispatcher.UIThread.RunJobs();
+
+            var view = window.FindControl<ImportView>("ImportView")!;
+            var model = (ImportViewModel)view.DataContext!;
+            model.UseFiles([path]);
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+
+            // Nothing proves whose the account is: Import waits and says why.
+            var import = view.GetVisualDescendants().OfType<Button>().First(button => Equals(button.Content, model.Texts.ImportButton));
+            Assert.False(import.IsEnabled);
+            var drawn = view.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text).ToList();
+            Assert.Contains(string.Format(model.Texts.ChooseOwnerFirst, "NL00TEST0000000001"), drawn);
+
+            // The owner box starts at "Choose…", is 44 px high and has a name for a screen reader.
+            var ownerBox = view.GetVisualDescendants().OfType<ComboBox>().First(box => box.Name == "OwnerBox");
+            Assert.True(ownerBox.Bounds.Height >= 44, $"the owner box is {ownerBox.Bounds.Height} high");
+            Assert.Equal(model.Accounts[0].OwnerBoxName, AutomationProperties.GetName(ownerBox));
+            Assert.Equal(model.Texts.OwnerChoose, model.Accounts[0].OwnerNames[0]);
+            Assert.Equal(0, ownerBox.SelectedIndex);
+
+            // Choosing an owner enables Import and clears the reason.
+            model.Accounts[0].ChooseOwner(AccountOwner.Me);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(import.IsEnabled);
+            Assert.Null(model.ImportHint);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
     }
 
     // 960 by 520 is a full screen of 1920 by 1080 at 200% zoom.

@@ -66,6 +66,7 @@ internal sealed class BankImporter
             var accountReport = new AccountImportReport
             {
                 Account = new AccountKey(account.Iban, account.Currency),
+                Owner = account.Owner,
                 SumsAllRows = bank == Bank.TradeRepublic,
                 AsksTransferIban = bank == Bank.TradeRepublic && account.TransferIban is null,
             };

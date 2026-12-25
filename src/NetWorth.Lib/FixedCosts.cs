@@ -2,7 +2,9 @@ namespace NetWorth.Lib;
 
 /// <summary>
 /// Finds the fixed costs in a list of payments: the same payee on the same account, about the same
-/// amount, at a regular interval. A payee is what a rule would key on (<see cref="RuleKey"/>).
+/// amount, at a regular interval. A payee is what a rule would key on (<see cref="RuleKey"/>),
+/// except that a payment a rule would key on words is grouped by its creditor ID or IBAN, when it
+/// has one.
 /// </summary>
 public static class FixedCosts
 {
@@ -78,9 +80,30 @@ public static class FixedCosts
         return found;
     }
 
-    internal static (RuleKind Kind, string Key)? PayeeOf(PaymentFields fields) => RuleKey.For(fields) is { } match
-        ? (match.Kind, match.Kind == RuleKind.Iban ? Ibans.KeyOf(match.Key) : match.Key.ToUpperInvariant())
-        : null;
+    internal static (RuleKind Kind, string Key)? PayeeOf(PaymentFields fields)
+    {
+        if (RuleKey.For(fields) is not { } match)
+        {
+            return null;
+        }
+
+        // A keyword key is the whole description, which can hold another number on every payment.
+        // The amounts and the interval keep the shops of one service apart.
+        if (match.Kind == RuleKind.Keyword)
+        {
+            if (fields.CreditorId is { Length: > 0 } creditorId)
+            {
+                return (RuleKind.CreditorId, creditorId.ToUpperInvariant());
+            }
+
+            if (fields.CounterpartyIban is { Length: > 0 } iban)
+            {
+                return (RuleKind.Iban, Ibans.KeyOf(iban));
+            }
+        }
+
+        return (match.Kind, match.Kind == RuleKind.Iban ? Ibans.KeyOf(match.Key) : match.Key.ToUpperInvariant());
+    }
 
     private static bool IsShop(IReadOnlyList<CostPayment> payments)
     {

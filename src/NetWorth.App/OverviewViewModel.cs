@@ -126,6 +126,13 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
 
     public string LeftOverText { get; private set; } = "-";
 
+    /// <summary>What went out to investment platforms in the last full month; hidden without such a payment.</summary>
+    public string MovedLabel { get; private set; } = "";
+
+    public string MovedText { get; private set; } = "-";
+
+    public bool HasMoved { get; private set; }
+
     public string SavingsRateText { get; private set; } = "-";
 
     /// <summary>Income and spending of the last full months, for the chart and its table.</summary>
@@ -192,6 +199,7 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
             WaitingCount = 0;
             HasPayments = false;
             BalancesOnlyNote = null;
+            HasMoved = false;
             BuildFlows();
         }
 
@@ -311,6 +319,12 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
 
         var (flows, payments, balancesOnly) = session is null ? (null, [], 0) : SpendingPanels.Read(session, _filters);
         _flows = flows;
+        // What went out to investment platforms in the last full month, only when such a payment exists.
+        var movedMonth = SpendingPanels.LastFullMonth(_clock);
+        var moved = payments.Where(payment => payment.Categorization.Category == Category.Moved).ToList();
+        HasMoved = MovedPanels.HasInMonth(moved, movedMonth);
+        MovedLabel = string.Format(Texts.MovedIn, SpendingPanels.MonthName(movedMonth));
+        MovedText = AmountText.Euros(MovedPanels.OutInMonth(moved, movedMonth));
         WaitingCount = payments.Count(payment => payment.Categorization.Why == CategoryWhy.Suggested
             && string.CompareOrdinal(BalanceSeries.MonthOf(payment.Transaction.BookingDate), chartFirst) >= 0);
         _fixedCosts = FixedCostPanels.Find(payments);
@@ -424,6 +438,9 @@ public sealed class OverviewViewModel : INotifyPropertyChanged
         Changed(nameof(HasPayments));
         Changed(nameof(LeftOverLabel));
         Changed(nameof(LeftOverText));
+        Changed(nameof(MovedLabel));
+        Changed(nameof(MovedText));
+        Changed(nameof(HasMoved));
         Changed(nameof(SavingsRateText));
         Changed(nameof(FixedCostsText));
         Changed(nameof(Forecast));

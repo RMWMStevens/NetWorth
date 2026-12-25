@@ -263,7 +263,7 @@ public sealed class VaultSession : IDisposable
     public IReadOnlyList<CategoryRule> ListRules()
     {
         using var command = _connection.CreateCommand();
-        command.CommandText = "SELECT Id, AccountId, Kind, Key, Category FROM CategoryRules ORDER BY Id";
+        command.CommandText = "SELECT Id, AccountId, Kind, Key, Category, PayeeName FROM CategoryRules ORDER BY Id";
         using var reader = command.ExecuteReader();
         var rules = new List<CategoryRule>();
         while (reader.Read())
@@ -273,37 +273,39 @@ public sealed class VaultSession : IDisposable
                 reader.GetInt64(1),
                 (RuleKind)reader.GetInt64(2),
                 reader.GetString(3),
-                (Category)reader.GetInt64(4)));
+                (Category)reader.GetInt64(4),
+                reader.IsDBNull(5) ? null : reader.GetString(5)));
         }
 
         return rules;
     }
 
     /// <summary>
-    /// Saves a learned rule. A rule with the same kind and key gets the new category instead of a
-    /// second row, so a correction can move a payee to another category. "Same" is decided by
-    /// <see cref="RuleKey.IsSame"/>: the case is ignored, and an IBAN is compared without its spaces.
+    /// Saves a learned rule. It takes the place of a rule with the same kind, key and payee name,
+    /// and gets a new, higher ID: the rule saved last wins over another rule that matches too.
+    /// "Same" is decided by <see cref="RuleKey.IsSame"/> and <see cref="RuleKey.IsSamePayee"/>: the
+    /// case is ignored, and an IBAN is compared without its spaces. A caller that may not lose the
+    /// old rule when the save fails runs this inside <see cref="BeginTransaction"/>.
     /// </summary>
-    public void AddOrUpdateRule(long accountId, RuleKind kind, string key, Category category)
+    public void AddOrUpdateRule(long accountId, RuleKind kind, string key, Category category, string? payeeName = null)
     {
-        var existing = ListRules().FirstOrDefault(rule => rule.Kind == kind && RuleKey.IsSame(kind, rule.Key, key));
+        var existing = ListRules().FirstOrDefault(rule =>
+            rule.Kind == kind && RuleKey.IsSame(kind, rule.Key, key) && RuleKey.IsSamePayee(rule.PayeeName, payeeName));
         if (existing is not null)
         {
-            using var update = _connection.CreateCommand();
-            update.CommandText = "UPDATE CategoryRules SET AccountId = $accountId, Category = $category WHERE Id = $id";
-            update.Parameters.AddWithValue("$accountId", accountId);
-            update.Parameters.AddWithValue("$category", (long)category);
-            update.Parameters.AddWithValue("$id", existing.Id);
-            update.ExecuteNonQuery();
-            return;
+            using var delete = _connection.CreateCommand();
+            delete.CommandText = "DELETE FROM CategoryRules WHERE Id = $id";
+            delete.Parameters.AddWithValue("$id", existing.Id);
+            delete.ExecuteNonQuery();
         }
 
         using var command = _connection.CreateCommand();
-        command.CommandText = "INSERT INTO CategoryRules (AccountId, Kind, Key, Category) VALUES ($accountId, $kind, $key, $category)";
+        command.CommandText = "INSERT INTO CategoryRules (AccountId, Kind, Key, Category, PayeeName) VALUES ($accountId, $kind, $key, $category, $payeeName)";
         command.Parameters.AddWithValue("$accountId", accountId);
         command.Parameters.AddWithValue("$kind", (long)kind);
         command.Parameters.AddWithValue("$key", key);
         command.Parameters.AddWithValue("$category", (long)category);
+        command.Parameters.AddWithValue("$payeeName", payeeName is null ? DBNull.Value : payeeName);
         command.ExecuteNonQuery();
     }
 
