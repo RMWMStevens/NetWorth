@@ -185,6 +185,24 @@ public sealed class FixedCostsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Overview_AFixedCostWhosePaymentsStopBeforeTheFilesCoverage_IsNotCounted()
+    {
+        var account = Session.AddAccount(1);
+        // A monthly cost whose last payment is 2 October. The file covers the account to
+        // 20 December, so the cost has stopped: the forecast sees that, and the strip must agree.
+        for (var month = 8; month <= 10; month++)
+        {
+            Session.Pay(account, new DateOnly(2026, month, 2), -100_000, Category.Housing, "Verhuur Voorbeeld");
+        }
+
+        Session.SetFileDataUpTo(account.Id, new DateOnly(2026, 12, 20));
+
+        var model = NewOverview();
+
+        Assert.Equal("€ 0", model.FixedCostsText);
+    }
+
+    [Fact]
     public void Overview_MorePriceRisesThanItLists_SaysHowManyMore()
     {
         var account = Session.AddAccount(1);
