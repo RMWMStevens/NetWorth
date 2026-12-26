@@ -114,6 +114,22 @@ public sealed class ValuesViewModelTests : IDisposable
     }
 
     [Fact]
+    public void January_WithTheFilesCoveragePastDecember_ShowsNoDate()
+    {
+        var account = _session.AddAccount(1);
+        Balance(account, new DateOnly(2025, 12, 20), 150_000);
+        _session.SetFileDataUpTo(account.Id, new DateOnly(2026, 6, 1));
+
+        var model = NewModel();
+
+        // The newest row is 20 December 2025, but the file covers the account past 31 December,
+        // so the balance on 1 January 2026 is not old and the row shows no date.
+        Assert.Equal(
+            [new JanuaryRow("Rabobank ··0001", _texts.OwnerMe, "", "€ 1.500,00")],
+            model.JanuaryRows);
+    }
+
+    [Fact]
     public void Save_Savings_CountsInNetWorthAndOnJanuary()
     {
         var model = NewModel();

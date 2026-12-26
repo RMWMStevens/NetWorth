@@ -119,6 +119,23 @@ public sealed class OverviewViewModelTests : IDisposable
         new BankImporter().ImportFile(Session, path, choices);
     }
 
+    // A payment with the balance after it, so the account also counts in the forecast.
+    private void PayWithBalance(Account account, DateOnly date, long cents, Category category, string payee, long balanceAfterCents)
+    {
+        var transaction = new Transaction
+        {
+            AccountId = account.Id,
+            DedupKey = Guid.NewGuid().ToString("N"),
+            ContentHash = "made-up",
+            BookingDate = date,
+            AmountCents = cents,
+            BalanceAfterCents = balanceAfterCents,
+            CounterpartyName = payee,
+        };
+        Session.AddTransaction(transaction);
+        Session.SetManualCategory(transaction.Id, category);
+    }
+
     [Fact]
     public void Refresh_WithOneAccount_ShowsTheNetWorthAndTheAccount()
     {
@@ -567,6 +584,34 @@ public sealed class OverviewViewModelTests : IDisposable
         Assert.False(row.IsBehind);
         Assert.Equal("20 Dec", row.DataUpTo);
         Assert.DoesNotContain(model.Notices, notice => notice.Title.Contains(savings.DisplayName(), StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Refresh_WithACoveredAccountWhosePaymentsAreOld_CountsItInTheForecast()
+    {
+        var fresh = Session.AddAccount(1);
+        var covered = Session.AddAccount(2);
+        // A salary on the fresh account, and a monthly rent on the covered account whose newest
+        // payment is 15 November, over 14 days before 20 December. The file covers the covered
+        // account to 20 December.
+        for (var month = 8; month <= 11; month++)
+        {
+            PayWithBalance(fresh, new DateOnly(2026, month, 24), 300_000, Category.Income, "Werkgever Voorbeeld", 300_000);
+            PayWithBalance(covered, new DateOnly(2026, month, 15), -100_000, Category.Housing, "Verhuur Voorbeeld", 900_000);
+        }
+
+        PayWithBalance(fresh, new DateOnly(2026, 12, 20), -5_000, Category.Groceries, "Markt Voorbeeld", 295_000);
+        Session.SetFileDataUpTo(covered.Id, new DateOnly(2026, 12, 20));
+
+        var (model, _) = NewModel(new DateTimeOffset(2026, 12, 21, 12, 0, 0, TimeSpan.Zero));
+
+        // The coverage keeps the covered account live, so the forecast counts it and leaves out
+        // nothing, though its own newest payment is over 14 days old.
+        Assert.True(model.HasForecast);
+        Assert.Contains(
+            string.Format(_texts.ForecastAccounts, $"{fresh.DisplayName()}, {covered.DisplayName()}"),
+            model.Forecast.More);
+        Assert.DoesNotContain("Left out", model.Forecast.More, StringComparison.Ordinal);
     }
 
     [Fact]
