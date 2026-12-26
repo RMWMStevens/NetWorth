@@ -21,6 +21,7 @@
 !/Directory.Build.props
 !/Directory.Packages.props
 !/docs/decisions/*.md
+!/docs/screens.md
 !/docs/logo.svg
 !/src/**/*.cs
 !/src/**/*.axaml

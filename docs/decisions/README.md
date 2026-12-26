@@ -28,3 +28,4 @@ A later decision on the same topic goes into the same page with its own date. Wh
 | [20261223-app-logo.md](20261223-app-logo.md) | The app logo, and how the data guard takes the icon file |
 | [20261224-spending.md](20261224-spending.md) | How spending, income and the savings rate are counted |
 | [20261225-tests-and-builds.md](20261225-tests-and-builds.md) | Where the tests keep their data, what a build copies, and how table columns cope with a wider font |
+| [20261226-readme-style.md](20261226-readme-style.md) | The README's text: what stays in it, what moves to the docs, and in what style |
