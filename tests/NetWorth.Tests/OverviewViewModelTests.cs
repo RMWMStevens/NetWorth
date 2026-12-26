@@ -119,23 +119,6 @@ public sealed class OverviewViewModelTests : IDisposable
         new BankImporter().ImportFile(Session, path, choices);
     }
 
-    // A payment with the balance after it, so the account also counts in the forecast.
-    private void PayWithBalance(Account account, DateOnly date, long cents, Category category, string payee, long balanceAfterCents)
-    {
-        var transaction = new Transaction
-        {
-            AccountId = account.Id,
-            DedupKey = Guid.NewGuid().ToString("N"),
-            ContentHash = "made-up",
-            BookingDate = date,
-            AmountCents = cents,
-            BalanceAfterCents = balanceAfterCents,
-            CounterpartyName = payee,
-        };
-        Session.AddTransaction(transaction);
-        Session.SetManualCategory(transaction.Id, category);
-    }
-
     [Fact]
     public void Refresh_WithOneAccount_ShowsTheNetWorthAndTheAccount()
     {
@@ -596,11 +579,11 @@ public sealed class OverviewViewModelTests : IDisposable
         // account to 20 December.
         for (var month = 8; month <= 11; month++)
         {
-            PayWithBalance(fresh, new DateOnly(2026, month, 24), 300_000, Category.Income, "Werkgever Voorbeeld", 300_000);
-            PayWithBalance(covered, new DateOnly(2026, month, 15), -100_000, Category.Housing, "Verhuur Voorbeeld", 900_000);
+            Session.Pay(fresh, new DateOnly(2026, month, 24), 300_000, Category.Income, "Werkgever Voorbeeld", balanceAfterCents: 300_000);
+            Session.Pay(covered, new DateOnly(2026, month, 15), -100_000, Category.Housing, "Verhuur Voorbeeld", balanceAfterCents: 900_000);
         }
 
-        PayWithBalance(fresh, new DateOnly(2026, 12, 20), -5_000, Category.Groceries, "Markt Voorbeeld", 295_000);
+        Session.Pay(fresh, new DateOnly(2026, 12, 20), -5_000, Category.Groceries, "Markt Voorbeeld", balanceAfterCents: 295_000);
         Session.SetFileDataUpTo(covered.Id, new DateOnly(2026, 12, 20));
 
         var (model, _) = NewModel(new DateTimeOffset(2026, 12, 21, 12, 0, 0, TimeSpan.Zero));
