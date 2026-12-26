@@ -31,6 +31,7 @@ internal static class Schema
         "ALTER TABLE CategoryRules ADD COLUMN PayeeName TEXT NULL",
         "ALTER TABLE Accounts ADD COLUMN Name TEXT NULL",
         "ALTER TABLE Accounts ADD COLUMN Kind INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE Accounts ADD COLUMN FileDataUpTo TEXT NULL",
     ];
 
     /// <summary>Runs the scripts that <c>PRAGMA user_version</c> says have not run yet, in one transaction.</summary>

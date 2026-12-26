@@ -301,7 +301,7 @@ public sealed class OwnTransfersTests : IDisposable
         {
             // A database from before the list: no table for the IBANs, none of the later columns, and
             // ten scripts run.
-            command.CommandText = "ALTER TABLE Accounts DROP COLUMN Name; ALTER TABLE Accounts DROP COLUMN Kind; ALTER TABLE CategoryRules DROP COLUMN PayeeName; DROP TABLE OwnIbans; PRAGMA user_version = 10";
+            command.CommandText = "ALTER TABLE Accounts DROP COLUMN Name; ALTER TABLE Accounts DROP COLUMN Kind; ALTER TABLE Accounts DROP COLUMN FileDataUpTo; ALTER TABLE CategoryRules DROP COLUMN PayeeName; DROP TABLE OwnIbans; PRAGMA user_version = 10";
             command.ExecuteNonQuery();
         }
 

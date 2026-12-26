@@ -317,7 +317,7 @@ public sealed class VaultTests : IDisposable
             session.AddMetaValue(new MetaValue { Key = "mark", Value = Marker });
             // One schema script more than this app knows: what a backup from a newer app looks like.
             using var command = session.Connection.CreateCommand();
-            command.CommandText = "PRAGMA user_version = 16";
+            command.CommandText = "PRAGMA user_version = 17";
             command.ExecuteNonQuery();
         }
 

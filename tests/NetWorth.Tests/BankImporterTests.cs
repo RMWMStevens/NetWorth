@@ -77,6 +77,56 @@ public sealed class BankImporterTests : IDisposable
     }
 
     [Fact]
+    public void ImportFile_SetsTheFilesCoverageOnEveryTouchedAccount()
+    {
+        using var session = OpenSession();
+
+        new BankImporter().ImportFile(session, CopyOf("rabobank-two-accounts.csv"), NoChoices());
+
+        // The file's newest row is 6 January; the first account's own newest row is 4 January.
+        // Both accounts count as covered to the file's end, not only to their own newest row.
+        var first = session.FindAccount("NL00TEST0000000001", "EUR")!;
+        var second = session.FindAccount("NL00TEST0000000002", "EUR")!;
+        Assert.Equal(new DateOnly(2026, 1, 6), first.FileDataUpTo);
+        Assert.Equal(new DateOnly(2026, 1, 6), second.FileDataUpTo);
+    }
+
+    [Fact]
+    public void ImportFile_AtBalancesOnly_SetsTheCoverageToo()
+    {
+        using var session = OpenSession();
+        var choices = new Dictionary<AccountKey, NewAccountChoice>
+        {
+            [new AccountKey("NL00TEST0000000001", "EUR")] = new(AccountOwner.Me, AccountLevel.BalancesOnly),
+        };
+
+        new BankImporter().ImportFile(session, CopyOf("rabobank.csv"), choices);
+
+        var account = session.FindAccount("NL00TEST0000000001", "EUR")!;
+        Assert.Equal(new DateOnly(2026, 1, 31), account.FileDataUpTo);
+    }
+
+    [Fact]
+    public void ImportFile_WithAnOlderFileAfterANewerOne_KeepsTheNewerCoverage()
+    {
+        using var session = OpenSession();
+        var importer = new BankImporter();
+        // The same export with one more row, in February, so the file reaches 2 February.
+        var path = _temp.PathTo("rabobank-february.csv");
+        var lines = File.ReadAllLines(TestFiles.PathOf("rabobank.csv"));
+        var february = lines[1]
+            .Replace("\"1\",\"2026-01-02\"", "\"6\",\"2026-02-02\"", StringComparison.Ordinal)
+            .Replace("\"+1000,00\",\"+1000,00\"", "\"+100,00\",\"+925,75\"", StringComparison.Ordinal);
+        File.WriteAllLines(path, [.. lines, february]);
+        importer.ImportFile(session, path, NoChoices());
+
+        importer.ImportFile(session, CopyOf("rabobank.csv"), NoChoices());
+
+        var account = session.FindAccount("NL00TEST0000000001", "EUR")!;
+        Assert.Equal(new DateOnly(2026, 2, 2), account.FileDataUpTo);
+    }
+
+    [Fact]
     public void ImportFile_MonthThenYearThenBothAgain_GivesTheSameDatabase()
     {
         var lines = File.ReadAllLines(TestFiles.PathOf("rabobank.csv"));
