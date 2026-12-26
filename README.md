@@ -8,7 +8,7 @@ I made it because I want one picture of what our money does over the years, with
 
 ## Run it
 
-You need Windows and the .NET 10 SDK, exactly 10.0.405 (`global.json` pins that version and refuses every other one). Installing also needs Git and the Visual Studio C++ build tools (the "Desktop development with C++" workload), because the installer builds the app on your PC.
+You need Windows and the .NET 10 SDK, exactly 10.0.405 (`global.json` pins that version and refuses every other one). Installing also needs Git, because the installer checks that your commit is merged, and the Visual Studio C++ build tools (the "Desktop development with C++" workload), because it builds the app on your PC.
 
 To install the app for your own account, without administrator rights, run this in the repository folder:
 
