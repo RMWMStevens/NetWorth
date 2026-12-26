@@ -52,8 +52,8 @@ public static class FixedCosts
     ];
 
     /// <summary>
-    /// The fixed costs that still run. <paramref name="dataUpTo"/> holds per account the date of its
-    /// newest payment of any kind: a cost whose next payment should be there by then has stopped.
+    /// The fixed costs that still run. <paramref name="dataUpTo"/> holds per account how far its
+    /// data goes: a cost whose next payment should be there by then has stopped.
     /// </summary>
     public static IReadOnlyList<FixedCost> Find(IEnumerable<CostPayment> payments, IReadOnlyDictionary<long, DateOnly> dataUpTo)
     {
