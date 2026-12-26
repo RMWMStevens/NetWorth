@@ -26,17 +26,17 @@ On this screen the period changes only the net worth chart and which waiting pay
 
 When there is something to look at, a list shows it: payments that wait for a category, a price rise, a category at least € 50 and 25% above its average, or a euro account whose data stops more than 14 days behind the newest euro account, with the month to import its file from. When you gave a platform the category Moved, the overview also shows what you moved in the last full month.
 
-The expected balance until the next salary shows per day, as a chart and a table. A salary is money in every month or 4 weeks, at least half as large as the largest such money in of the last two months, and the forecast runs to the first one expected. Holiday pay, a bonus or early December pay do not break it, and a salary paid into the joint account counts whoever is picked. The forecast counts the accounts with a salary or a fixed cost, subtracts the fixed costs and regular transfers to other accounts that are still to come, and the usual spending per day of the last 13 weeks. An account whose data stops more than 14 days before the newest one is left out, an account that saves no payee shows no salary or fixed cost, and when the salary should already be there, it asks for newer files. The filters pick the accounts and shares; the period and category filters change nothing on it.
+The expected balance until the next salary shows per day, as a chart and a table. A salary is money in every month or 4 weeks, at least half as large as the largest such money in of the last two months, and the forecast runs to the first one expected. Holiday pay, a bonus or early December pay don't break it, and a salary paid into the joint account counts whoever is picked. The forecast counts the accounts with a salary or a fixed cost, subtracts the fixed costs and regular transfers to other accounts that are still to come, and the usual spending per day of the last 13 weeks. An account whose data stops more than 14 days before the newest one is left out, an account that saves no payee shows no salary or fixed cost, and when the salary should already be there, it asks for newer files. The filters pick the accounts and shares; the period and category filters change nothing on it.
 
 ## Spending
 
-The Spending screen shows the last full month per category against the average of the 12 months before, the picked category per month with its payments, and 12 months per category in a table. A month the payments do not reach shows a dash.
+The Spending screen shows the last full month per category against the average of the 12 months before, the picked category per month with its payments, and 12 months per category in a table. A month the payments don't reach shows a dash.
 
 When you gave platforms the category Moved, this screen lists per platform what went out and what came back.
 
 ## Import
 
-The Import screen reads Rabobank CSV exports (a Dutch or English header, UTF-8 or Windows-1252, several accounts in one file) and Trade Republic CSV exports into the database. It skips rows that are already there and reports where a Rabobank balance does not add up.
+The Import screen reads Rabobank CSV exports (a Dutch or English header, UTF-8 or Windows-1252, several accounts in one file) and Trade Republic CSV exports into the database. It skips rows that are already there and reports where a Rabobank balance doesn't add up.
 
 An import also saves how far the file's data goes for each account it holds, and an account's data counts up to the later of that date and its newest row. Importing a file again also saves the category anew for payments already there, on an account that keeps only amounts and categories; a choice you made stays.
 
@@ -48,7 +48,7 @@ A Trade Republic file names no account and no balance: each person has one accou
 
 The Household screen sets for each account a name (also asked at import; without one it is the bank and the last four digits), its kind (current or savings), the owner and what the household sees of it. It takes the names of the two people, which then replace "Me" and "Partner". A stricter level deletes what it hides from the rows already saved, and the rules learned from that account's payments (those rules work on every account).
 
-It also takes the IBAN of a Trade Republic account, so money sent to it is not spending. A second list there takes own IBANs of accounts you import no file for, each with a name if you like and the number of payments to or from it: every such payment is an own transfer, also one imported before (on an account that keeps only amounts and categories, after you import its file again).
+It also takes the IBAN of a Trade Republic account, so money sent to it isn't spending. A second list there takes own IBANs of accounts you import no file for, each with a name if you like and the number of payments to or from it: every such payment is an own transfer, also one imported before (on an account that keeps only amounts and categories, after you import its file again).
 
 The data lives in an encrypted database on this PC, and this screen makes and restores its backups.
 
@@ -62,7 +62,7 @@ The payments that wait are listed with how sure the app is. Their number shows n
 
 A correction sets the category for one payment or makes a rule for its payee, after showing how many payments the rule changes, and a rule never overrules a choice you made. Where two rules of the same sort match a payment, the one you saved last wins. A rule on an IBAN or creditor ID also holds the payee name, so two shops on one IBAN keep their own rule. When the payee is only a payment service, the rule keys on words of the description, which you can change in a text box.
 
-To mark an investment platform, give one of its payments the category Moved, with Always for the later ones. Own transfer is one of the categories you can pick; a payment found by its IBAN cannot be corrected.
+To mark an investment platform, give one of its payments the category Moved, with Always for the later ones. Own transfer is one of the categories you can pick; a payment found by its IBAN can't be corrected.
 
 ## Values
 
@@ -80,6 +80,6 @@ The Fixed costs screen lists the costs the app finds itself: the same payee on t
 
 The Shared account screen shows, for the accounts in euro that both own, what they paid for per category, who paid in, and each person's fair share, half each and by income side by side.
 
-Money from a person's own account counts as paid in by that person, minus what goes back to it; for an account you import no file of, say whose it is in that list on the Household screen. Money in from anyone else is its own line, unless it has a spending category: then it lowers that cost. Money in the category Moved is no cost, and what comes back from a platform is not in that line.
+Money from a person's own account counts as paid in by that person, minus what goes back to it; for an account you import no file of, say whose it is in that list on the Household screen. Money in from anyone else is its own line, unless it has a spending category: then it lowers that cost. Money in the category Moved is no cost, and what comes back from a platform isn't in that line.
 
-By income uses what the Spending screen counts as income on each person's own accounts, over the months both have payments, and shows a dash with the reason when it cannot. The period filter picks the full months, the account filter picks one joint account, and the category filter narrows only the costs; the person filter only moves where "All" starts there.
+By income uses what the Spending screen counts as income on each person's own accounts, over the months both have payments, and shows a dash with the reason when it can't. The period filter picks the full months, the account filter picks one joint account, and the category filter narrows only the costs; the person filter only moves where "All" starts there.
