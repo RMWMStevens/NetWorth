@@ -124,6 +124,19 @@ public sealed class VaultSessionTests
     }
 
     [Fact]
+    public void SetFileDataUpTo_WithAnOlderDate_KeepsTheNewer()
+    {
+        using var session = MemoryDatabase.Open();
+        var account = session.AddAccount(1);
+        session.SetFileDataUpTo(account.Id, new DateOnly(2026, 1, 15));
+
+        session.SetFileDataUpTo(account.Id, new DateOnly(2026, 1, 10));
+        session.SetFileDataUpTo(account.Id, new DateOnly(2026, 1, 20));
+
+        Assert.Equal(new DateOnly(2026, 1, 20), Assert.Single(session.ListAccounts()).FileDataUpTo);
+    }
+
+    [Fact]
     public void ListBalanceRows_WithPayments_ReadsDateAmountAndBalance()
     {
         using var session = MemoryDatabase.Open();

@@ -146,6 +146,16 @@ public sealed class VaultSession : IDisposable
         command.ExecuteNonQuery();
     }
 
+    /// <summary>Sets how far the imported files' data goes for an account, never moving it back.</summary>
+    public void SetFileDataUpTo(long accountId, DateOnly upTo)
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = "UPDATE Accounts SET FileDataUpTo = $upTo WHERE Id = $accountId AND (FileDataUpTo IS NULL OR FileDataUpTo < $upTo)";
+        command.Parameters.AddWithValue("$upTo", TextOf(upTo));
+        command.Parameters.AddWithValue("$accountId", accountId);
+        command.ExecuteNonQuery();
+    }
+
     /// <summary>Finds a payment by its dedup key within an account, or null when it is not there.</summary>
     public Transaction? FindTransaction(long accountId, string dedupKey)
     {
@@ -196,18 +206,21 @@ public sealed class VaultSession : IDisposable
         return transactions;
     }
 
-    /// <summary>The first and last date of an account's payments and saved month balances; null without either.</summary>
+    /// <summary>The first date of an account's payments and saved month balances, and the last date of those and its file coverage; null without any.</summary>
     public (DateOnly? From, DateOnly? UpTo) FindDates(long accountId)
     {
         using var command = _connection.CreateCommand();
         command.CommandText =
             "SELECT MIN(First), MAX(Last) FROM (" +
             "SELECT MIN(BookingDate) AS First, MAX(BookingDate) AS Last FROM Transactions WHERE AccountId = $accountId " +
-            "UNION ALL SELECT MIN(BalanceDate), MAX(BalanceDate) FROM MonthlyBalances WHERE AccountId = $accountId)";
+            "UNION ALL SELECT MIN(BalanceDate), MAX(BalanceDate) FROM MonthlyBalances WHERE AccountId = $accountId " +
+            "UNION ALL SELECT NULL, FileDataUpTo FROM Accounts WHERE Id = $accountId)";
         command.Parameters.AddWithValue("$accountId", accountId);
         using var reader = command.ExecuteReader();
         reader.Read();
-        return reader.IsDBNull(0) ? (null, null) : (DateOf(reader.GetString(0)), DateOf(reader.GetString(1)));
+        var from = reader.IsDBNull(0) ? (DateOnly?)null : DateOf(reader.GetString(0));
+        var upTo = reader.IsDBNull(1) ? (DateOnly?)null : DateOf(reader.GetString(1));
+        return (from, upTo);
     }
 
     /// <summary>
@@ -512,7 +525,7 @@ public sealed class VaultSession : IDisposable
     /// <summary>Closes the connection and releases the lock on the database file.</summary>
     public void Dispose() => _connection.Dispose();
 
-    private const string AccountColumns = "Id, Iban, Currency, Owner, Level, Bank, TransferIban, Name, Kind";
+    private const string AccountColumns = "Id, Iban, Currency, Owner, Level, Bank, TransferIban, Name, Kind, FileDataUpTo";
 
     private const string TransactionColumns = "Id, AccountId, DedupKey, ContentHash, BookingDate, ValueDate, AmountCents, BalanceAfterCents, Volgnr, CounterpartyIban, CounterpartyName, CreditorId, Description, ManualCategory, SavedCategory";
 
@@ -534,6 +547,7 @@ public sealed class VaultSession : IDisposable
         TransferIban = reader.IsDBNull(6) ? null : reader.GetString(6),
         Name = reader.IsDBNull(7) ? null : reader.GetString(7),
         Kind = (AccountKind)reader.GetInt64(8),
+        FileDataUpTo = reader.IsDBNull(9) ? null : DateOf(reader.GetString(9)),
     };
 
     private static Transaction ReadTransaction(SqliteDataReader reader) => new()

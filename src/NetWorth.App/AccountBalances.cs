@@ -9,7 +9,7 @@ internal static class AccountBalances
     /// <summary>
     /// From both sources: the payments of the account and its saved monthly balances. Per month the
     /// row with the later date wins, so a re-import at a wider level cannot move a balance back.
-    /// Also how far its data goes.
+    /// Also how far its data goes: the newest row or the coverage of the imported files.
     /// </summary>
     public static (List<MonthBalance> Balances, DateOnly? DataUpTo) Of(VaultSession session, Account account)
     {
@@ -34,6 +34,7 @@ internal static class AccountBalances
             .ToList();
         var dataUpTo = rows.Select(row => (DateOnly?)row.Date)
             .Concat(monthly.Select(balance => (DateOnly?)balance.BalanceDate))
+            .Concat([account.FileDataUpTo])
             .Max();
         return (balances, dataUpTo);
     }

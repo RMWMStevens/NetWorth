@@ -1,8 +1,8 @@
 namespace NetWorth.Lib;
 
 /// <summary>
-/// The expected balance until the next salary. It runs from the newest payment to the day before the
-/// salary, over the accounts with a salary or a fixed cost.
+/// The expected balance until the next salary. It runs from the newest date the data reaches to the
+/// day before the salary, over the accounts with a salary or a fixed cost.
 /// <list type="bullet">
 /// <item>A salary is money in that counts as income, comes every month or 4 weeks and is at least
 /// half as large as the largest such money in paid in the last two months.</item>
@@ -43,7 +43,7 @@ public sealed record SalaryForecast(ForecastStatus Status)
 
     public IReadOnlyList<long> AccountIds { get; init; } = [];
 
-    /// <summary>The accounts left out because their payments stop long before the newest one.</summary>
+    /// <summary>The accounts left out because their data stops long before the newest one.</summary>
     public IReadOnlyList<long> LeftOutAccountIds { get; init; } = [];
 
     public int PaymentsToCome { get; init; }
@@ -137,7 +137,7 @@ public sealed record SalaryForecast(ForecastStatus Status)
             foreach (var date in DatesOf(cost, from.DataUpTo.AddDays(-LateDays), target))
             {
                 var change = -cost.AmountCents * from.Share;
-                // The receiving account may already hold it, when its payments go further.
+                // The receiving account may already hold it, when its data goes further.
                 if (to is not null && date > to.DataUpTo)
                 {
                     change += cost.AmountCents * to.Share;
@@ -154,7 +154,7 @@ public sealed record SalaryForecast(ForecastStatus Status)
             }
         }
 
-        // A transfer to an account whose payments stop before it: the money is out of the balance of
+        // A transfer to an account whose data stops before it: the money is out of the balance of
         // the sender and not in that of the receiver yet. The sender may be an account that does not
         // count, such as savings.
         foreach (var payment in own.Where(payment => payment.AmountCents < 0))
@@ -165,7 +165,7 @@ public sealed record SalaryForecast(ForecastStatus Status)
             }
         }
 
-        // A salary that arrived after the payments of its account stop, such as the partner's from an
+        // A salary that arrived after the data of its account stops, such as the partner's from an
         // older file.
         foreach (var salary in salaries)
         {
@@ -204,7 +204,8 @@ public sealed record SalaryForecast(ForecastStatus Status)
             : salary.NextDateFrom(newest.AddDays(-LateDays));
     }
 
-    // The balance at the end of each day, from the newest payment to the day before the salary.
+    // The balance at the end of each day, from the newest date the data reaches to the day before
+    // the salary.
     private static List<ForecastDay> DaysFrom(
         DateOnly newest,
         DateOnly target,

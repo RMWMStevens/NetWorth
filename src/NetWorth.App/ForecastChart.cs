@@ -8,8 +8,8 @@ using NetWorth.Lib;
 namespace NetWorth.App;
 
 /// <summary>
-/// The expected balance per day as a dashed line, from the newest payment to the day before the
-/// salary. The same numbers sit in the table next to it.
+/// The expected balance per day as a dashed line, from the newest date the data reaches to the day
+/// before the salary. The same numbers sit in the table next to it.
 /// </summary>
 public sealed class ForecastChart : Control
 {

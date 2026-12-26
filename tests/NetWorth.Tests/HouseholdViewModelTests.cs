@@ -89,6 +89,21 @@ public sealed class HouseholdViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Save_KeepsTheFilesCoverage()
+    {
+        ImportRabobank();
+        var model = NewModel();
+        model.Refresh();
+        model.Name = "Spaarpot";
+
+        model.Save();
+
+        var saved = Session.FindAccount("NL00TEST0000000001", "EUR")!;
+        Assert.Equal("Spaarpot", saved.Name);
+        Assert.Equal(new DateOnly(2026, 1, 31), saved.FileDataUpTo);
+    }
+
+    [Fact]
     public void Save_OwnerChange_UpdatesTheAccount()
     {
         var id = ImportRabobank();

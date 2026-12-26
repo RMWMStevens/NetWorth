@@ -13,13 +13,17 @@ internal static class FixedCostPanels
 
     /// <summary>
     /// The fixed costs in the money that leaves as spending, each with its newest payment, the
-    /// largest per month first.
+    /// largest per month first. How far an account's data goes is the later of its newest payment
+    /// and the coverage of its files, so the strip agrees with the forecast.
     /// </summary>
     public static IReadOnlyList<(FixedCost Cost, CategorizedPayment Latest)> Find(IReadOnlyList<CategorizedPayment> payments)
     {
         var dataUpTo = payments
             .GroupBy(payment => payment.Account.Id)
-            .ToDictionary(account => account.Key, account => account.Max(payment => payment.Transaction.BookingDate));
+            .ToDictionary(account => account.Key, account => account
+                .Select(payment => (DateOnly?)payment.Transaction.BookingDate)
+                .Append(account.First().Account.FileDataUpTo)
+                .Max()!.Value);
         var costs = payments
             .Where(payment => payment.AmountCents < 0
                 && MonthlyFlows.KindOf(payment.Categorization.Category, payment.AmountCents) == FlowKind.Spending)

@@ -135,6 +135,18 @@ internal sealed class BankImporter
             }
         }
 
+        // How far this file's data goes, for every account it touches: the newest booking date in
+        // the file. An account with few payments counts as up to date after a complete import, not
+        // only up to its own newest row.
+        if (rows.Count > 0)
+        {
+            var fileUpTo = rows.Max(row => row.BookingDate);
+            foreach (var (account, _) in touched)
+            {
+                session.SetFileDataUpTo(account.Id, fileUpTo);
+            }
+        }
+
         SaveComputedCategories(session, savedCategoryRows);
         transaction.Commit();
 

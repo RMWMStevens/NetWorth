@@ -27,4 +27,7 @@ public sealed class Account
     public string? Name { get; set; }
 
     public AccountKind Kind { get; set; }
+
+    /// <summary>How far the imported files' data goes for this account, or null when no file covered it yet.</summary>
+    public DateOnly? FileDataUpTo { get; set; }
 }

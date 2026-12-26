@@ -527,6 +527,77 @@ public sealed class OverviewViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Refresh_AfterACompleteImport_DoesNotMarkAnAccountWithFewPaymentsAmber()
+    {
+        // One complete file: a current account with payments to 20 December, and a savings account
+        // whose own newest payment is 2 October. The file covers both to 20 December.
+        var lines = File.ReadAllLines(TestFiles.PathOf("rabobank-two-accounts.csv"));
+        var moved = lines.Select(line =>
+        {
+            if (line.StartsWith("\"NL00TEST0000000001\"", StringComparison.Ordinal))
+            {
+                return line.Replace("\"2026-01-02\"", "\"2026-12-18\"", StringComparison.Ordinal)
+                    .Replace("\"2026-01-03\"", "\"2026-12-19\"", StringComparison.Ordinal)
+                    .Replace("\"2026-01-04\"", "\"2026-12-20\"", StringComparison.Ordinal);
+            }
+
+            if (line.StartsWith("\"NL00TEST0000000002\"", StringComparison.Ordinal))
+            {
+                return line.Replace("\"2026-01-02\"", "\"2026-10-01\"", StringComparison.Ordinal)
+                    .Replace("\"2026-01-06\"", "\"2026-10-02\"", StringComparison.Ordinal);
+            }
+
+            return line;
+        }).ToArray();
+        var path = _temp.PathTo("complete.csv");
+        File.WriteAllLines(path, moved);
+        var choices = new Dictionary<AccountKey, NewAccountChoice>
+        {
+            [new AccountKey("NL00TEST0000000001", "EUR")] = new(AccountOwner.Me, AccountLevel.Everything),
+            [new AccountKey("NL00TEST0000000002", "EUR")] = new(AccountOwner.Me, AccountLevel.Everything),
+        };
+        new BankImporter().ImportFile(Session, path, choices);
+        var savings = Session.FindAccount("NL00TEST0000000002", "EUR")!;
+
+        var (model, _) = NewModel(new DateTimeOffset(2026, 12, 24, 12, 0, 0, TimeSpan.Zero));
+
+        // The complete import covers the savings account to 20 December, so its own old newest
+        // payment does not put it behind: no amber date and no line to look at.
+        var row = model.Accounts.Single(item => item.Name == savings.DisplayName());
+        Assert.False(row.IsBehind);
+        Assert.Equal("20 Dec", row.DataUpTo);
+        Assert.DoesNotContain(model.Notices, notice => notice.Title.Contains(savings.DisplayName(), StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Refresh_WithACoveredAccountWhosePaymentsAreOld_CountsItInTheForecast()
+    {
+        var fresh = Session.AddAccount(1);
+        var covered = Session.AddAccount(2);
+        // A salary on the fresh account, and a monthly rent on the covered account whose newest
+        // payment is 15 November, over 14 days before 20 December. The file covers the covered
+        // account to 20 December.
+        for (var month = 8; month <= 11; month++)
+        {
+            Session.Pay(fresh, new DateOnly(2026, month, 24), 300_000, Category.Income, "Werkgever Voorbeeld", balanceAfterCents: 300_000);
+            Session.Pay(covered, new DateOnly(2026, month, 15), -100_000, Category.Housing, "Verhuur Voorbeeld", balanceAfterCents: 900_000);
+        }
+
+        Session.Pay(fresh, new DateOnly(2026, 12, 20), -5_000, Category.Groceries, "Markt Voorbeeld", balanceAfterCents: 295_000);
+        Session.SetFileDataUpTo(covered.Id, new DateOnly(2026, 12, 20));
+
+        var (model, _) = NewModel(new DateTimeOffset(2026, 12, 21, 12, 0, 0, TimeSpan.Zero));
+
+        // The coverage keeps the covered account live, so the forecast counts it and leaves out
+        // nothing, though its own newest payment is over 14 days old.
+        Assert.True(model.HasForecast);
+        Assert.Contains(
+            string.Format(_texts.ForecastAccounts, $"{fresh.DisplayName()}, {covered.DisplayName()}"),
+            model.Forecast.More);
+        Assert.DoesNotContain("Left out", model.Forecast.More, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Refresh_WithAStopInMidMonth_AsksToImportFromThatMonthOn()
     {
         var newest = Session.AddAccount(1);
